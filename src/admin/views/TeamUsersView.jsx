@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
-  CheckCircle2,
   KeyRound,
   Pencil,
   Plus,
@@ -350,7 +349,6 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                     </td>
                     <td>
                       <span className={`ka-badge ${u.isActive ? 'ka-badge-ok' : 'ka-badge-err'}`}>
-                        {u.isActive ? <CheckCircle2 size={12} /> : <UserX size={12} />}
                         {u.isActive ? 'Ativo' : 'Bloqueado'}
                       </span>
                     </td>

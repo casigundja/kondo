@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Lock } from 'lucide-react';
 import { AdminModals } from './components/AdminModals';
 import { AdminShell } from './components/AdminShell';
 import { useKondoStore } from './store/useKondoStore';
@@ -15,7 +14,7 @@ import { ServicesView } from './views/ServicesView';
 import { TeamUsersView } from './views/TeamUsersView';
 import './styles/admin.css';
 
-export function KondoAdminApp({ onNavigateSite, onLogout }) {
+export function KondoAdminApp({ onLogout }) {
   const { activeRole, roleConfig, effectiveAllowedTabs } = useKondoStore();
   const [selectedTab, setSelectedTab] = useState(roleConfig.defaultTab);
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,9 +35,7 @@ export function KondoAdminApp({ onNavigateSite, onLogout }) {
       return (
         <section className="ka-card">
           <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '12px' }}>
-            <span className="ka-badge ka-badge-err">
-              <Lock size={12} /> Acesso Restrito pelo Perfil RBAC
-            </span>
+            <span className="ka-badge ka-badge-err">Acesso Restrito pelo Perfil RBAC</span>
             <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#142B4A' }}>
               O perfil {roleConfig.product} não tem permissão para aceder a este módulo.
             </h2>
@@ -102,7 +99,6 @@ export function KondoAdminApp({ onNavigateSite, onLogout }) {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         onOpenModal={openModal}
-        onNavigateSite={onNavigateSite}
         onLogout={onLogout}
       >
         {renderContent()}

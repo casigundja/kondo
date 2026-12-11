@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Copy, CreditCard, Layers, Plus, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Copy, Layers, Plus, Send } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
@@ -122,9 +122,7 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
               </button>
             ))}
           </div>
-          <span className="ka-badge ka-badge-teal">
-            <CreditCard size={12} /> {filtered.length} lançamentos
-          </span>
+          <span className="ka-badge ka-badge-teal">{filtered.length} lançamentos</span>
         </div>
 
         <div className="ka-table-wrap">

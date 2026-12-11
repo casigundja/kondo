@@ -3,14 +3,12 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Building2,
-  CheckCircle2,
   CreditCard,
   KeyRound,
   Megaphone,
   Plus,
   Shield,
   Users,
-  Wrench,
 } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
 import { formatKz } from '../data/mockTenants';
@@ -473,7 +471,6 @@ export function DashboardView({ onNavigate, onOpenModal }) {
                       : 'ka-badge-teal'
                   }`}
                 >
-                  {t.status === 'Concluída' ? <CheckCircle2 size={12} /> : <Wrench size={12} />}
                   {t.status}
                 </span>
               </div>

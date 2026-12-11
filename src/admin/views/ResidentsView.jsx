@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Car, CheckCircle2, Clock, Pencil, Plus, ScanFace, Trash2, UserCheck, X } from 'lucide-react';
+import { Car, Clock, Pencil, Plus, ScanFace, Trash2, UserCheck, X } from 'lucide-react';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
@@ -243,7 +243,6 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
                   </td>
                   <td>
                     <span className={`ka-badge ${r.biometricStatus === 'Validada' ? 'ka-badge-ok' : 'ka-badge-warn'}`}>
-                      {r.biometricStatus === 'Validada' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                       {r.biometricStatus}
                     </span>
                   </td>

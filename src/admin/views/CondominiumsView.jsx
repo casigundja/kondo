@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   Building2,
-  CheckCircle2,
   CreditCard,
   MapPin,
   Pencil,
@@ -245,9 +244,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <span className="ka-badge ka-badge-navy">{c.code}</span>
                       {isCurrent && (
-                        <span className="ka-badge ka-badge-mint">
-                          <CheckCircle2 size={12} /> Selecionado
-                        </span>
+                        <span className="ka-badge ka-badge-mint">Selecionado</span>
                       )}
                       {c.isArchived && <span className="ka-badge ka-badge-warn">Arquivado</span>}
                     </div>

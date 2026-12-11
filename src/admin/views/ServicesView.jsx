@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, Clock, MapPin, Phone, Send, Star } from 'lucide-react';
+import { Clock, MapPin, Phone, Send, Star } from 'lucide-react';
 import { useKondoStore } from '../store/useKondoStore';
 
 export function ServicesView({ searchQuery }) {
@@ -57,9 +57,7 @@ export function ServicesView({ searchQuery }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span className="ka-badge ka-badge-teal">{p.category}</span>
                   {p.verified && (
-                    <span className="ka-badge ka-badge-ok">
-                      <BadgeCheck size={12} /> Verificado
-                    </span>
+                    <span className="ka-badge ka-badge-ok">Verificado</span>
                   )}
                 </div>
                 <h2 className="ka-card-title" style={{ marginTop: '8px', fontSize: '16px' }}>

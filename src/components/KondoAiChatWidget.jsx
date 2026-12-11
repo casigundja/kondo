@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -165,8 +166,35 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
   const listEndRef = useRef(null);
   const inputRef = useRef(null);
   const idleTimerRef = useRef(null);
+  const streamTimerRef = useRef(null);
   const openRef = useRef(open);
   const screenRef = useRef(screen);
+
+  // Close shortcuts popover / chat window with Escape & close popover on outside click
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (shortcutsOpen) setShortcutsOpen(false);
+      else if (keyConfigOpen) setKeyConfigOpen(false);
+      else if (open) setOpen(false);
+    };
+    const onMouseDown = (e) => {
+      if (shortcutsOpen && rootRef.current && !rootRef.current.contains(e.target)) {
+        setShortcutsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [shortcutsOpen, keyConfigOpen, open]);
+
+  // Cancel any pending streaming timer on unmount
+  useEffect(() => () => {
+    if (streamTimerRef.current) clearTimeout(streamTimerRef.current);
+  }, []);
 
   // Persist dock position & keep it inside viewport on window resize
   useEffect(() => {
@@ -363,6 +391,23 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
     setShortcutsOpen(false);
   };
 
+  const deleteThread = (id, e) => {
+    e.stopPropagation();
+    setThreads((cur) => {
+      const remaining = cur.filter((t) => t.id !== id);
+      if (remaining.length === 0) {
+        const fresh = createFreshThread();
+        fresh.unread = 0;
+        setActiveThreadId(fresh.id);
+        return [fresh];
+      }
+      if (activeThreadId === id) {
+        setActiveThreadId(remaining[0].id);
+      }
+      return remaining;
+    });
+  };
+
   const handleToggleFab = () => {
     setShortcutsOpen(false);
     setOpen((prev) => {
@@ -376,6 +421,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
 
   const streamIntoThread = (targetId, replyObj) =>
     new Promise((resolve) => {
+      if (streamTimerRef.current) clearTimeout(streamTimerRef.current);
       const fullText = String(replyObj.text || '');
       const words = fullText.split(/(\s+)/);
       let idx = 0;
@@ -385,8 +431,9 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
         idx += 2;
         if (idx < words.length) {
           setStreamingText(words.slice(0, idx).join(''));
-          setTimeout(step, 26);
+          streamTimerRef.current = setTimeout(step, 26);
         } else {
+          streamTimerRef.current = null;
           setStreamingText('');
           const replyTs = Date.now();
           const viewingThisChat = openRef.current && screenRef.current === 'chat';
@@ -418,7 +465,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
         }
       };
 
-      setTimeout(step, 24);
+      streamTimerRef.current = setTimeout(step, 24);
     });
 
   const handleSend = async (e) => {
@@ -675,11 +722,18 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
               {threads.map((t) => {
                 const isUnread = (t.unread || 0) > 0;
                 return (
-                  <button
+                  <div
                     key={t.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     className={`kc-thread${isUnread ? ' unread' : ''}`}
                     onClick={() => openThread(t.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openThread(t.id);
+                      }
+                    }}
                   >
                     {isUnread && <span className="kc-unread-dot" aria-label="Mensagem não lida" />}
                     <span className="kc-avatar">
@@ -692,7 +746,17 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
                       </div>
                       <div className="kc-thread-preview">{lastMessagePreview(t)}</div>
                     </div>
-                  </button>
+                    <button
+                      type="button"
+                      className="kc-icon-btn"
+                      onClick={(e) => deleteThread(t.id, e)}
+                      aria-label={`Apagar conversa ${t.title}`}
+                      title="Apagar conversa"
+                      style={{ width: '28px', height: '28px', color: '#7D91A8', flexShrink: 0 }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 );
               })}
             </div>

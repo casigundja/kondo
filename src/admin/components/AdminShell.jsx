@@ -79,9 +79,9 @@ function getPrimaryAction(roleId, activeTab) {
     access: { label: 'Gerar Passe QR', modal: 'access' },
     operations: { label: 'Nova Manutenção', modal: 'ticket' },
     services: { label: 'Nova Ordem', modal: 'ticket' },
-    audit: { label: 'Novo Condomínio', modal: 'condo' },
+    audit: null,
   };
-  return adminMap[activeTab] || adminMap.dashboard;
+  return activeTab in adminMap ? adminMap[activeTab] : adminMap.dashboard;
 }
 
 export function AdminShell({

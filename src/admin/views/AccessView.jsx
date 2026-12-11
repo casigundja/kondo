@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, LogIn, LogOut, Plus, QrCode, ShieldCheck, Wifi } from 'lucide-react';
+import { CheckCircle2, LogIn, LogOut, Plus, QrCode, Wifi } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
@@ -207,7 +207,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <span className="ka-badge ka-badge-mint" style={{ marginBottom: '6px' }}>
-                      <ShieldCheck size={12} /> {activePass.qrCode}
+                      {activePass.qrCode}
                     </span>
                     <div style={{ fontSize: '16px', fontWeight: 800 }}>{activePass.visitorName}</div>
                     <div style={{ fontSize: '12px', color: '#CBE7E8', marginTop: '3px' }}>

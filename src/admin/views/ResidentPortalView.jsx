@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  BadgeCheck,
   Calendar,
   CheckCircle2,
   Clock,
@@ -245,9 +244,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                           Pagar Agora
                         </button>
                       ) : (
-                        <span className="ka-badge ka-badge-ok">
-                          <CheckCircle2 size={12} /> Pago
-                        </span>
+                        <span className="ka-badge ka-badge-ok">Pago</span>
                       )}
                     </div>
                   </div>
@@ -594,7 +591,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       </div>
                       <div style={{ minWidth: 0 }}>
                         <span className="ka-badge ka-badge-mint" style={{ marginBottom: '6px' }}>
-                          <ShieldCheck size={12} /> {activePass.qrCode}
+                          {activePass.qrCode}
                         </span>
                         <div style={{ fontSize: '16px', fontWeight: 800 }}>{activePass.visitorName}</div>
                         <div style={{ fontSize: '12px', color: '#CBE7E8', marginTop: '3px' }}>
@@ -828,9 +825,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                         <span className="ka-badge ka-badge-teal">{p.category}</span>
                         {p.verified && (
-                          <span className="ka-badge ka-badge-ok">
-                            <BadgeCheck size={12} /> Verificado
-                          </span>
+                          <span className="ka-badge ka-badge-ok">Verificado</span>
                         )}
                       </div>
                       <h2 className="ka-card-title" style={{ marginTop: '8px' }}>{p.name}</h2>
