@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ANGOLAN_PARTNERS,
   AccessIconMark,
   AiBadgeLogo,
   AiChatAvatar,
@@ -16,6 +15,7 @@ import {
   QuoteMarkSvg,
 } from './BrandAssets';
 import { ContactModal, EcoDetailModal } from './Modals';
+import { ANGOLAN_PARTNERS } from './partnersData';
 
 const ADM_FEATURES = [
   {
@@ -185,23 +185,16 @@ export function DesktopView({ v }) {
             </nav>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
               <a
-                href="/admin"
+                href="/login"
+                className="x-login-btn"
                 onClick={v.openAdmin}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  height: '36px',
-                  padding: '0 14px',
-                  borderRadius: '9999px',
-                  border: '1.5px solid #DCE5EE',
-                  color: '#142B4A',
-                  fontSize: '13.5px',
-                  fontWeight: 700,
-                  background: '#FFFFFF',
-                  whiteSpace: 'nowrap',
-                }}
+                aria-label="Entrar na plataforma KONDO"
               >
-                Entrar no Painel
+                <svg className="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4.5" />
+                  <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+                </svg>
+                <span>Entrar</span>
               </a>
               <a href="#" className="x-hcta" onClick={v.openModal}>
                 Quero o KONDO agora

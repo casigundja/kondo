@@ -9,24 +9,25 @@ import {
   Home,
   KeyRound,
   LayoutDashboard,
-  Lock,
+  LogOut,
   Menu,
   Plus,
   QrCode,
-  RotateCcw,
   Search,
   ShieldCheck,
+  UserCog,
   Users,
   Wrench,
   X,
 } from 'lucide-react';
 import { BrandWordmark } from '../../components/BrandAssets';
-import { KONDO_ROLES } from '../rbac/roles';
+import { getInitials } from '../auth/accounts';
 import { useKondoStore } from '../store/useKondoStore';
 
 const VIEW_META = {
   dashboard: { title: 'Visão Geral Executiva', subtitle: 'Monitorização em tempo real' },
   condominiums: { title: 'Carteira de Condomínios', subtitle: 'KONDO Admin • Arquitetura Multiempresa' },
+  team: { title: 'Equipa & Acessos', subtitle: 'KONDO Admin • Síndicos, Portaria & Perfis' },
   residents: { title: 'Unidades & Moradores', subtitle: 'Cadastro sincronizado do condomínio' },
   finance: { title: 'Finanças & Cobranças (Kz)', subtitle: 'KONDO Pay • Multicaixa Express & Balancete' },
   access: { title: 'Portaria & Controlo de Acessos', subtitle: 'KONDO Access • Biometria Facial & Passe QR' },
@@ -68,6 +69,7 @@ function getPrimaryAction(roleId, activeTab) {
   const adminMap = {
     dashboard: { label: 'Nova Cobrança Kz', modal: 'invoice' },
     condominiums: { label: 'Novo Condomínio', modal: 'condo' },
+    team: { label: 'Novo Síndico / Equipa', modal: 'team_user' },
     residents: { label: 'Novo Morador', modal: 'resident' },
     finance: { label: 'Emitir Referência Kz', modal: 'invoice' },
     access: { label: 'Gerar Passe QR', modal: 'access' },
@@ -84,16 +86,20 @@ export function AdminShell({
   setSearchQuery,
   onOpenModal,
   onNavigateSite,
+  onLogout,
   children,
 }) {
   const {
     organizations,
     activeOrg,
     orgCondominiums,
+    teamUsers,
     activeCondo,
     activeRole,
     roleConfig,
+    effectiveAllowedTabs,
     activeResident,
+    sessionUser,
     invoices,
     accessLogs,
     tickets,
@@ -101,13 +107,11 @@ export function AdminShell({
     dismissToast,
     switchOrganization,
     switchCondominium,
-    setActiveRole,
-    resetDemoData,
   } = useKondoStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const canSee = (tabId) => roleConfig.allowedTabs.includes(tabId);
+  const canSee = (tabId) => effectiveAllowedTabs.includes(tabId);
   const isResident = activeRole === 'RESIDENT_OWNER';
   const isConcierge = activeRole === 'STAFF_CONCIERGE';
 
@@ -138,10 +142,10 @@ export function AdminShell({
   };
 
   const crumbScope = isResident
-    ? `${roleConfig.product} • ${activeCondo?.name || ''} • ${activeResident?.unit || ''}`
+    ? `${roleConfig.product} • ${activeResident?.unit || ''}${activeCondo ? ` • ${activeCondo.name}` : ''}`
     : roleConfig.canSwitchOrg
     ? `${roleConfig.product} • ${activeOrg.name}${activeCondo ? ` • ${activeCondo.name}` : ''}`
-    : `${roleConfig.product} • ${activeCondo?.name || ''} (Acesso local)`;
+    : `${roleConfig.product}${activeCondo ? ` • ${activeCondo.name}` : ''}`;
 
   return (
     <div className="ka-app">
@@ -157,72 +161,67 @@ export function AdminShell({
           <span className="ka-brand-badge">{roleConfig.shortLabel}</span>
         </div>
 
-        {/* Multi-Tenant Context Switcher (Enforced by RBAC) */}
+        {/* Context Area: Only render switchers the active profile actually has permission to use */}
         <div className="ka-switcher">
-          <div className="ka-sw-group">
-            <span className="ka-sw-label">
-              {roleConfig.canSwitchOrg ? <Globe size={11} /> : <Lock size={11} />}
-              {roleConfig.canSwitchOrg ? 'Administradora (Tenant)' : 'Administradora Vinculada'}
-            </span>
-            {roleConfig.canSwitchOrg ? (
-              <select
-                className="ka-sw-select"
-                value={activeOrg.id}
-                onChange={(e) => switchOrganization(e.target.value)}
-                aria-label="Selecionar administradora"
-              >
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div className="ka-sw-locked" title="Apenas o KONDO Admin pode alternar de administradora">
-                <span>{activeOrg.name}</span>
-                <Lock size={12} />
+          {roleConfig.canSwitchOrg && roleConfig.canSwitchCondo ? (
+            <>
+              <div className="ka-sw-group">
+                <span className="ka-sw-label">
+                  <Globe size={11} />
+                  Administradora (Tenant)
+                </span>
+                <select
+                  className="ka-sw-select"
+                  value={activeOrg.id}
+                  onChange={(e) => switchOrganization(e.target.value)}
+                  aria-label="Selecionar administradora"
+                >
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-          </div>
 
-          <div className="ka-sw-group">
-            <span className="ka-sw-label">
-              {roleConfig.canSwitchCondo ? <Building2 size={11} /> : <Lock size={11} />}
-              {roleConfig.canSwitchCondo
-                ? `Condomínio Ativo (${orgCondominiums.length})`
-                : 'Condomínio Vinculado'}
-            </span>
-            {roleConfig.canSwitchCondo ? (
-              <select
-                className="ka-sw-select"
-                value={activeCondo ? activeCondo.id : ''}
-                onChange={(e) => switchCondominium(e.target.value)}
-                aria-label="Selecionar condomínio"
-              >
-                {orgCondominiums.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div className="ka-sw-locked" title="O seu perfil tem acesso exclusivo a este condomínio">
-                <span>{activeCondo ? activeCondo.name : 'Sem condomínio'}</span>
-                <Lock size={12} />
+              <div className="ka-sw-group">
+                <span className="ka-sw-label">
+                  <Building2 size={11} />
+                  Condomínio Ativo ({orgCondominiums.length})
+                </span>
+                <select
+                  className="ka-sw-select"
+                  value={activeCondo ? activeCondo.id : ''}
+                  onChange={(e) => switchCondominium(e.target.value)}
+                  aria-label="Selecionar condomínio"
+                >
+                  {orgCondominiums.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
-          </div>
-
-          {isResident && activeResident && (
-            <div className="ka-sw-group">
-              <span className="ka-sw-label">
+            </>
+          ) : isResident && activeResident ? (
+            <div className="ka-context-card ka-context-card-mint">
+              <span className="ka-context-eyebrow">
                 <Home size={11} />
-                Minha Fracção (Privada)
+                Minha Fracção
               </span>
-              <div className="ka-sw-locked ka-sw-locked-mint">
-                <span>{activeResident.unit}</span>
-                <ShieldCheck size={13} color="#42B8A5" />
+              <div className="ka-context-title">{activeResident.unit}</div>
+              <div className="ka-context-sub">
+                {activeResident.name} • {activeCondo?.name}
               </div>
+            </div>
+          ) : (
+            <div className="ka-context-card">
+              <span className="ka-context-eyebrow">
+                <Building2 size={11} />
+                {isConcierge ? 'Portaria Ativa' : 'Meu Condomínio'}
+              </span>
+              <div className="ka-context-title">{activeCondo ? activeCondo.name : 'Sem condomínio'}</div>
+              {activeCondo?.location && <div className="ka-context-sub">{activeCondo.location}</div>}
             </div>
           )}
         </div>
@@ -240,24 +239,28 @@ export function AdminShell({
                 <Home size={17} />
                 <span>Início da Unidade</span>
               </button>
-              <button
-                type="button"
-                className={`ka-nav-btn${activeTab === 'resident_pay' ? ' active' : ''}`}
-                onClick={() => handleNav('resident_pay')}
-              >
-                <CreditCard size={17} />
-                <span>Minhas Quotas (Pay)</span>
-                {myUnpaidCount > 0 && <span className="ka-nav-pill">{myUnpaidCount}</span>}
-              </button>
-              <button
-                type="button"
-                className={`ka-nav-btn${activeTab === 'resident_access' ? ' active' : ''}`}
-                onClick={() => handleNav('resident_access')}
-              >
-                <QrCode size={17} />
-                <span>Meus Passes QR</span>
-                {myActivePassesCount > 0 && <span className="ka-nav-pill">{myActivePassesCount}</span>}
-              </button>
+              {canSee('resident_pay') && (
+                <button
+                  type="button"
+                  className={`ka-nav-btn${activeTab === 'resident_pay' ? ' active' : ''}`}
+                  onClick={() => handleNav('resident_pay')}
+                >
+                  <CreditCard size={17} />
+                  <span>Minhas Quotas (Pay)</span>
+                  {myUnpaidCount > 0 && <span className="ka-nav-pill">{myUnpaidCount}</span>}
+                </button>
+              )}
+              {canSee('resident_access') && (
+                <button
+                  type="button"
+                  className={`ka-nav-btn${activeTab === 'resident_access' ? ' active' : ''}`}
+                  onClick={() => handleNav('resident_access')}
+                >
+                  <QrCode size={17} />
+                  <span>Meus Passes QR</span>
+                  {myActivePassesCount > 0 && <span className="ka-nav-pill">{myActivePassesCount}</span>}
+                </button>
+              )}
               <button
                 type="button"
                 className={`ka-nav-btn${activeTab === 'resident_community' ? ' active' : ''}`}
@@ -293,6 +296,17 @@ export function AdminShell({
                       <Building2 size={17} />
                       <span>Condomínios</span>
                       <span className="ka-nav-pill">{orgCondominiums.length}</span>
+                    </button>
+                  )}
+                  {canSee('team') && (
+                    <button
+                      type="button"
+                      className={`ka-nav-btn${activeTab === 'team' ? ' active' : ''}`}
+                      onClick={() => handleNav('team')}
+                    >
+                      <UserCog size={17} />
+                      <span>Equipa &amp; Acessos</span>
+                      {teamUsers.length > 0 && <span className="ka-nav-pill">{teamUsers.length}</span>}
                     </button>
                   )}
                 </div>
@@ -371,20 +385,13 @@ export function AdminShell({
         </nav>
 
         <div className="ka-sidebar-foot">
-          <div className="ka-role-summary-box">
-            <div className="ka-role-summary-title">
-              <ShieldCheck size={13} color="#42B8A5" />
-              <span>{roleConfig.product}</span>
-            </div>
-            <p>{roleConfig.description}</p>
-          </div>
-          <button type="button" className="ka-back-site" onClick={resetDemoData}>
-            <RotateCcw size={14} />
-            <span>Restaurar Dados Demo</span>
-          </button>
           <button type="button" className="ka-back-site" onClick={onNavigateSite}>
             <ArrowLeft size={14} />
             <span>Ver Site Institucional</span>
+          </button>
+          <button type="button" className="ka-back-site ka-logout-side" onClick={onLogout}>
+            <LogOut size={14} />
+            <span>Terminar Sessão (Sair)</span>
           </button>
         </div>
       </aside>
@@ -419,20 +426,24 @@ export function AdminShell({
               </label>
             )}
 
-            <div className="ka-role-switcher-wrap" title="Alterne o perfil para testar a separação de acessos RBAC">
-              <ShieldCheck size={14} color="#167C80" />
-              <select
-                className="ka-role-pill"
-                value={activeRole}
-                onChange={(e) => setActiveRole(e.target.value)}
-                aria-label="Alternar perfil de acesso RBAC"
+            <div className="ka-user-chip" title={sessionUser ? `${sessionUser.name} (${sessionUser.email})` : roleConfig.product}>
+              <span className="ka-user-avatar">
+                {getInitials(sessionUser?.name || activeResident?.name || roleConfig.shortLabel)}
+              </span>
+              <div className="ka-user-meta">
+                <span className="ka-user-name">{sessionUser?.name || activeResident?.name || 'Utilizador KONDO'}</span>
+                <span className="ka-user-role">{roleConfig.shortLabel}</span>
+              </div>
+              <button
+                type="button"
+                className="ka-user-logout"
+                onClick={onLogout}
+                title="Terminar sessão e trocar de utilizador"
+                aria-label="Sair da conta"
               >
-                {Object.values(KONDO_ROLES).map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.shortLabel} — {role.label}
-                  </option>
-                ))}
-              </select>
+                <LogOut size={14} />
+                <span>Sair</span>
+              </button>
             </div>
 
             {primaryAction && (
@@ -450,7 +461,9 @@ export function AdminShell({
 
         <main className="ka-content">
           {activeCondo ? (
-            children
+            <div key={`${activeTab}-${activeCondo.id}`} className="ka-view-stage">
+              {children}
+            </div>
           ) : (
             <div className="ka-card">
               <div className="ka-card-body">

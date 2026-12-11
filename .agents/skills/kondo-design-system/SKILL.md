@@ -43,3 +43,15 @@ Importe `src/design-system/tokens.css` (CSS vars `--kondo-*`) e `src/design-syst
 - Pagamentos: Referência **Multicaixa Express** (Entidade + Referência + Montante).
 - Identidade: **BI** (Bilhete de Identidade) e **NIF** (Número de Identificação Fiscal).
 - Contacto: `+244 9XX XXX XXX`.
+
+## 5. Padrão Oficial de Card KPI Compacto (`<KpiCard />`)
+- **Componente obrigatório:** `src/admin/components/KpiCard.jsx` (classes `.ka-kpi`, `.ka-kpi-grid` / `.ka-kpi-grid-3` em `src/admin/styles/admin.css`).
+- **Dimensões aprovadas (`~76px` de altura):** `padding: 8px 14px`, `border-radius: 12px`, `gap: 2px`, fundo `#FFFFFF`, borda `1px solid var(--kondo-border)`.
+- **Anatomia em 3 linhas:**
+  1. **Topo (`.ka-kpi-top`):** rótulo `11.5px` bold à esquerda + quadrado de ícone `22×22px` (`border-radius: 6px`, ícone `13px`) à direita nos tons oficiais (`teal`, `navy`, `mint`, `danger`, `warn`, `ok`).
+  2. **Valor (`.ka-kpi-val`):** número principal `19px` extra-bold (`tabular-nums`, `line-height: 1.1`), Navy `#142B4A` por padrão.
+  3. **Rodapé (`.ka-kpi-meta`):** legenda `11px` discreta + badge de texto colorido opcional e/ou ação inline em Teal (`Cobrar →`, `Gerir Passes →`).
+
+## 6. Padrão Oficial de Badges / Estados (`.ka-badge`)
+- **Estilo limpo (texto + cor apenas):** em todo o painel, `.ka-badge` usa `background: transparent`, `padding: 0`, `border-radius: 0`, sem ícones internos (`svg { display: none }`) e `font-weight: 700`.
+- **Cores semânticas:** Verde `#0E8A5F` (`ok`), Âmbar `#B45309` (`warn`), Vermelho `#B42318` (`err`), Teal `#167C80` (`teal`), Navy `#142B4A` (`navy`), Mint escuro `#0F766E` em fundo claro (ou `#42B8A5` sobre fundo Navy escuro).

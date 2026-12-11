@@ -5,12 +5,14 @@ import { useKondoStore } from '../store/useKondoStore';
 export function AdminModals({ modalType, onClose }) {
   const {
     activeOrg,
+    orgCondominiums,
     activeCondo,
     activeRole,
     roleConfig,
     activeResident,
     residents,
     addCondominium,
+    addTeamUser,
     addResident,
     addInvoice,
     addAccessPass,
@@ -20,6 +22,7 @@ export function AdminModals({ modalType, onClose }) {
   } = useKondoStore();
 
   const [form, setForm] = useState({});
+  const [formErr, setFormErr] = useState('');
 
   if (!modalType) return null;
 
@@ -28,6 +31,7 @@ export function AdminModals({ modalType, onClose }) {
   // Enforce RBAC permission boundary on modal actions
   const modalAllowed =
     (modalType === 'condo' && roleConfig.canCreateCondo) ||
+    (modalType === 'team_user' && Boolean(roleConfig.canManageTeam)) ||
     (modalType === 'resident' && roleConfig.canManageBiometrics) ||
     (modalType === 'invoice' && (activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER')) ||
     (modalType === 'announcement' && roleConfig.canCreateAnnouncement) ||
@@ -37,18 +41,27 @@ export function AdminModals({ modalType, onClose }) {
 
   if (!modalAllowed) return null;
 
-  const set = (k, val) => setForm((cur) => ({ ...cur, [k]: val }));
+  const set = (k, val) => {
+    setForm((cur) => ({ ...cur, [k]: val }));
+    if (formErr) setFormErr('');
+  };
 
   const handleClose = () => {
     setForm({});
+    setFormErr('');
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormErr('');
     if (modalType === 'condo') {
       if (!form.name) return;
-      addCondominium({
+      if (form.syndicEmail && String(form.syndicPassword || '').trim().length < 6) {
+        setFormErr('Para criar login do Síndico, informe uma senha com mínimo de 6 caracteres.');
+        return;
+      }
+      await addCondominium({
         name: form.name,
         code: form.code || 'KND-04',
         location: form.location || 'Luanda Sul — Angola',
@@ -58,7 +71,28 @@ export function AdminModals({ modalType, onClose }) {
         monthlyFeeKz: form.monthlyFeeKz || 75000,
         syndicName: form.syndicName || 'Síndico a definir',
         syndicPhone: form.syndicPhone || '+244 923 000 000',
+        syndicEmail: form.syndicEmail || '',
+        syndicPassword: form.syndicPassword || '',
       });
+    } else if (modalType === 'team_user') {
+      const targetRole = form.role || 'CONDO_MANAGER';
+      const res = await addTeamUser({
+        role: targetRole,
+        name: form.name || '',
+        email: form.email || '',
+        phone: form.phone || '+244 923 000 000',
+        password: form.password || '',
+        title: form.title || '',
+        condominiumId:
+          targetRole === 'TENANT_ADMIN'
+            ? null
+            : form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id,
+        setAsPrimarySyndic: form.setAsPrimarySyndic !== false,
+      });
+      if (res && !res.ok) {
+        setFormErr(res.error || 'Não foi possível criar o perfil.');
+        return;
+      }
     } else if (modalType === 'resident') {
       if (!form.name || !form.unit) return;
       addResident({
@@ -132,6 +166,7 @@ export function AdminModals({ modalType, onClose }) {
 
   const titles = {
     condo: `Novo Condomínio — ${activeOrg.name}`,
+    team_user: `Cadastrar Síndico / Equipa — ${activeOrg.name}`,
     resident: `Novo Morador / Fracção — ${activeCondo?.name || ''}`,
     invoice: 'Emitir Cobrança via KONDO Pay (Multicaixa)',
     access: 'Gerar Passe QR Temporário (KONDO Access)',
@@ -236,6 +271,141 @@ export function AdminModals({ modalType, onClose }) {
                     onChange={(e) => set('syndicPhone', e.target.value)}
                   />
                 </div>
+              </div>
+              <div style={{ background: '#F4F7FA', border: '1px solid #DCE5EE', borderRadius: '12px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#142B4A' }}>
+                  Criar acesso de login para o Síndico (opcional)
+                </div>
+                <div className="ka-form-grid">
+                  <div className="ka-field">
+                    <label>E-mail do Síndico</label>
+                    <input
+                      className="ka-input"
+                      type="email"
+                      placeholder="sindico@condominio.co.ao"
+                      value={form.syndicEmail || ''}
+                      onChange={(e) => set('syndicEmail', e.target.value)}
+                    />
+                  </div>
+                  <div className="ka-field">
+                    <label>Senha inicial (mín. 6)</label>
+                    <input
+                      className="ka-input"
+                      type="password"
+                      placeholder="Ex.: kondo123"
+                      value={form.syndicPassword || ''}
+                      onChange={(e) => set('syndicPassword', e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {modalType === 'team_user' && (
+            <>
+              <div className="ka-form-grid">
+                <div className="ka-field">
+                  <label>Perfil de Acesso *</label>
+                  <select
+                    className="ka-select"
+                    value={form.role || 'CONDO_MANAGER'}
+                    onChange={(e) => set('role', e.target.value)}
+                  >
+                    <option value="CONDO_MANAGER">KONDO Síndico (Gestor do Condomínio)</option>
+                    <option value="STAFF_CONCIERGE">Portaria / Segurança (KONDO Access)</option>
+                    <option value="TENANT_ADMIN">KONDO Admin (Administradora)</option>
+                  </select>
+                </div>
+                {(form.role || 'CONDO_MANAGER') !== 'TENANT_ADMIN' && (
+                  <div className="ka-field">
+                    <label>Condomínio Vinculado *</label>
+                    <select
+                      className="ka-select"
+                      value={form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id || ''}
+                      onChange={(e) => set('condominiumId', e.target.value)}
+                    >
+                      {orgCondominiums.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="ka-form-grid">
+                <div className="ka-field">
+                  <label>Nome Completo *</label>
+                  <input
+                    className="ka-input"
+                    required
+                    placeholder="Ex.: Eng.º Paulo Kambinda"
+                    value={form.name || ''}
+                    onChange={(e) => set('name', e.target.value)}
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Cargo / Função</label>
+                  <input
+                    className="ka-input"
+                    placeholder={(form.role || 'CONDO_MANAGER') === 'CONDO_MANAGER' ? 'Síndico Eleito' : 'Operador de Guarita'}
+                    value={form.title || ''}
+                    onChange={(e) => set('title', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="ka-form-grid">
+                <div className="ka-field">
+                  <label>E-mail de Login *</label>
+                  <input
+                    className="ka-input"
+                    type="email"
+                    required
+                    placeholder="sindico@condominio.co.ao"
+                    value={form.email || ''}
+                    onChange={(e) => set('email', e.target.value)}
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Telemóvel (+244)</label>
+                  <input
+                    className="ka-input"
+                    placeholder="+244 923 000 000"
+                    value={form.phone || ''}
+                    onChange={(e) => set('phone', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="ka-field">
+                <label>Palavra-passe Inicial (mínimo 6 caracteres) *</label>
+                <input
+                  className="ka-input"
+                  type="text"
+                  required
+                  placeholder="Ex.: kondo123"
+                  value={form.password || ''}
+                  onChange={(e) => set('password', e.target.value)}
+                />
+              </div>
+
+              {(form.role || 'CONDO_MANAGER') === 'CONDO_MANAGER' && (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: 600, color: '#142B4A', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.setAsPrimarySyndic !== false}
+                    onChange={(e) => set('setAsPrimarySyndic', e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#167C80' }}
+                  />
+                  <span>Definir como Síndico titular exibido no cartão deste condomínio</span>
+                </label>
+              )}
+
+              <div style={{ background: '#E8F4F4', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: '#142B4A' }}>
+                <strong>Acesso imediato:</strong> Após guardar, o utilizador já pode entrar em <strong>/login</strong> com este e-mail e senha — verá apenas o painel permitido ao seu perfil.
               </div>
             </>
           )}
@@ -582,6 +752,12 @@ export function AdminModals({ modalType, onClose }) {
                 />
               </div>
             </>
+          )}
+
+          {formErr && (
+            <div style={{ background: '#FEE2E2', border: '1px solid #FECACA', color: '#B42318', borderRadius: '10px', padding: '10px 12px', fontSize: '12.5px', fontWeight: 700 }}>
+              {formErr}
+            </div>
           )}
 
           <div className="ka-modal-foot">

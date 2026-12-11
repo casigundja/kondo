@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -6,15 +6,39 @@ import {
   CheckCircle2,
   CreditCard,
   KeyRound,
-  Lock,
   Megaphone,
   Plus,
   Shield,
   Users,
   Wrench,
 } from 'lucide-react';
-import { MONTHLY_REVENUE_SERIES, formatKz } from '../data/mockTenants';
+import { KpiCard } from '../components/KpiCard';
+import { formatKz } from '../data/mockTenants';
 import { useKondoStore } from '../store/useKondoStore';
+
+const MONTH_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+function buildRealMonthlySeries(invoices) {
+  const byMonth = new Map();
+  for (const inv of invoices) {
+    const key = String(inv.dueDate || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(key)) continue;
+    const cur = byMonth.get(key) || { key, billed: 0, collected: 0 };
+    const amt = Number(inv.amountKz || 0);
+    cur.billed += amt;
+    if (inv.status === 'Pago') cur.collected += amt;
+    byMonth.set(key, cur);
+  }
+  const sorted = Array.from(byMonth.values())
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(-6);
+
+  return sorted.map((item) => {
+    const [yr, mo] = item.key.split('-');
+    const label = `${MONTH_PT[Math.max(0, Number(mo) - 1)] || mo}/${yr.slice(2)}`;
+    return { ...item, month: label };
+  });
+}
 
 export function DashboardView({ onNavigate, onOpenModal }) {
   const {
@@ -44,7 +68,22 @@ export function DashboardView({ onNavigate, onOpenModal }) {
   const insideCount = accessLogs.filter((a) => a.status === 'No condomínio').length;
   const openTickets = tickets.filter((t) => t.status !== 'Concluída');
 
-  const maxChartVal = 12;
+  const monthlySeries = useMemo(() => buildRealMonthlySeries(invoices), [invoices]);
+  const [focusedMonthKey, setFocusedMonthKey] = useState(null);
+  const [showBilled, setShowBilled] = useState(true);
+  const [showCollected, setShowCollected] = useState(true);
+
+  const activeMonth =
+    monthlySeries.find((m) => m.key === focusedMonthKey) ||
+    monthlySeries[monthlySeries.length - 1] ||
+    null;
+
+  const maxChartVal = useMemo(() => {
+    const vals = monthlySeries.map((m) =>
+      Math.max(showBilled ? m.billed : 0, showCollected ? m.collected : 0)
+    );
+    return Math.max(1, ...vals);
+  }, [monthlySeries, showBilled, showCollected]);
 
   return (
     <>
@@ -54,8 +93,17 @@ export function DashboardView({ onNavigate, onOpenModal }) {
             {roleConfig.canSwitchCondo ? 'Painel Geral' : 'Painel do Síndico'} — {activeCondo.name}
           </h1>
           <p>
-            Administradora <strong>{activeOrg.name}</strong> (NIF {activeOrg.nif}) • Entidade Multicaixa{' '}
-            <strong>{activeCondo.multicaixaEntity}</strong>
+            {roleConfig.canSwitchCondo ? (
+              <>
+                Administradora <strong>{activeOrg.name}</strong> (NIF {activeOrg.nif}) • Entidade Multicaixa{' '}
+                <strong>{activeCondo.multicaixaEntity}</strong>
+              </>
+            ) : (
+              <>
+                {activeCondo.location} • Síndico <strong>{activeCondo.syndicName}</strong> • Entidade Multicaixa{' '}
+                <strong>{activeCondo.multicaixaEntity}</strong>
+              </>
+            )}
           </p>
         </div>
         <div className="ka-actions-row">
@@ -79,69 +127,41 @@ export function DashboardView({ onNavigate, onOpenModal }) {
 
       {/* 4 Executive KPIs */}
       <div className="ka-kpi-grid">
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Receita KONDO Pay (Mês)</span>
-            <span className="ka-kpi-icon" style={{ background: '#E8F4F4', color: '#167C80' }}>
-              <CreditCard size={18} />
-            </span>
-          </div>
-          <div className="ka-kpi-val ka-tabular">{formatKz(paidTotal)}</div>
-          <div className="ka-kpi-meta">
-            <span className="ka-badge ka-badge-ok">{collectionRate}% cobrado</span>
-            <span>Multicaixa Express</span>
-          </div>
-        </div>
+        <KpiCard
+          label="Receita KONDO Pay (Mês)"
+          value={formatKz(paidTotal)}
+          icon={<CreditCard />}
+          tone="teal"
+          badge={`${collectionRate}% cobrado`}
+          badgeTone="ok"
+          meta="Multicaixa Express"
+        />
 
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Ocupação &amp; Fracções</span>
-            <span className="ka-kpi-icon" style={{ background: '#EBF3F9', color: '#142B4A' }}>
-              <Building2 size={18} />
-            </span>
-          </div>
-          <div className="ka-kpi-val ka-tabular">{occupancyRate}%</div>
-          <div className="ka-kpi-meta">
-            <span>
-              {activeCondo.occupiedUnits} / {activeCondo.totalUnits} fracções
-            </span>
-            <span>• {residents.length} cadastros ativos</span>
-          </div>
-        </div>
+        <KpiCard
+          label="Ocupação & Fracções"
+          value={`${occupancyRate}%`}
+          icon={<Building2 />}
+          tone="navy"
+          meta={`${activeCondo.occupiedUnits} / ${activeCondo.totalUnits} fracções • ${residents.length} cadastros ativos`}
+        />
 
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Em Atraso (Inadimplência)</span>
-            <span className="ka-kpi-icon" style={{ background: '#FEE2E2', color: '#B42318' }}>
-              <AlertTriangle size={18} />
-            </span>
-          </div>
-          <div className="ka-kpi-val ka-tabular">{formatKz(overdueTotal)}</div>
-          <div className="ka-kpi-meta">
-            <span>{invoices.filter((i) => i.status === 'Em atraso').length} quotas vencidas</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('finance')}
-              style={{ border: 0, background: 'none', color: '#167C80', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-            >
-              Cobrar →
-            </button>
-          </div>
-        </div>
+        <KpiCard
+          label="Em Atraso (Inadimplência)"
+          value={formatKz(overdueTotal)}
+          icon={<AlertTriangle />}
+          tone="danger"
+          meta={`${invoices.filter((i) => i.status === 'Em atraso').length} quotas vencidas`}
+          actionLabel="Cobrar →"
+          onAction={() => onNavigate('finance')}
+        />
 
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Portaria &amp; Operação Hoje</span>
-            <span className="ka-kpi-icon" style={{ background: '#D6F1EC', color: '#142B4A' }}>
-              <KeyRound size={18} />
-            </span>
-          </div>
-          <div className="ka-kpi-val ka-tabular">{insideCount} no local</div>
-          <div className="ka-kpi-meta">
-            <span>{openTickets.length} manutenções abertas</span>
-            <span>• {reservations.length} reservas</span>
-          </div>
-        </div>
+        <KpiCard
+          label="Portaria & Operação Hoje"
+          value={`${insideCount} no local`}
+          icon={<KeyRound />}
+          tone="mint"
+          meta={`${openTickets.length} manutenções abertas • ${reservations.length} reservas`}
+        />
       </div>
 
       {/* Main Analytics + Portfolio Isolation Overview */}
@@ -149,49 +169,110 @@ export function DashboardView({ onNavigate, onOpenModal }) {
         <section className="ka-card">
           <div className="ka-card-head">
             <div>
-              <div className="ka-card-title">Desempenho Financeiro — KONDO Pay (Milhões Kz)</div>
-              <div className="ka-card-sub">Comparativo mensal faturado vs arrecadado via Multicaixa Express</div>
+              <div className="ka-card-title">Desempenho Financeiro — KONDO Pay (Dados Reais em Kz)</div>
+              <div className="ka-card-sub">Comparativo mensal faturado vs arrecadado diretamente do banco</div>
             </div>
-            <span className="ka-badge ka-badge-teal">Últimos 6 meses</span>
+            <span className="ka-badge ka-badge-teal">
+              {monthlySeries.length} {monthlySeries.length === 1 ? 'mês' : 'meses'}
+            </span>
           </div>
           <div className="ka-card-body">
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '14px', height: '190px', paddingTop: '12px' }}>
-              {MONTHLY_REVENUE_SERIES.map((m) => (
-                <div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', height: '100%' }}>
-                  <div style={{ flex: 1, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '5px' }}>
-                    <div
-                      title={`Faturado: ${m.billed}M Kz`}
-                      style={{
-                        width: '18px',
-                        height: `${(m.billed / maxChartVal) * 100}%`,
-                        borderRadius: '6px 6px 2px 2px',
-                        background: '#142B4A',
-                        opacity: 0.2,
-                      }}
-                    />
-                    <div
-                      title={`Recebido: ${m.collected}M Kz`}
-                      style={{
-                        width: '18px',
-                        height: `${(m.collected / maxChartVal) * 100}%`,
-                        borderRadius: '6px 6px 2px 2px',
-                        background: 'linear-gradient(180deg, #42B8A5 0%, #167C80 100%)',
-                      }}
-                    />
+            {monthlySeries.length > 0 ? (
+              <>
+                {activeMonth && (
+                  <div className="ka-chart-inspector">
+                    <span className="ka-chart-insp-month">{activeMonth.month}</span>
+                    <span className="ka-chart-insp-stat">
+                      Emitido: <strong className="ka-tabular">{formatKz(activeMonth.billed)}</strong>
+                    </span>
+                    <span className="ka-chart-insp-stat">
+                      Arrecadado:{' '}
+                      <strong className="ka-tabular" style={{ color: '#167C80' }}>
+                        {formatKz(activeMonth.collected)}
+                      </strong>
+                    </span>
+                    <span className="ka-badge ka-badge-ok ka-tabular" style={{ marginLeft: 'auto' }}>
+                      {activeMonth.billed > 0
+                        ? Math.round((activeMonth.collected / activeMonth.billed) * 100)
+                        : 0}
+                      % cobrado
+                    </span>
                   </div>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#536379' }}>{m.month}</span>
+                )}
+
+                <div className="ka-chart-stage" role="img" aria-label="Gráfico interativo mensal KONDO Pay">
+                  {monthlySeries.map((m, idx) => {
+                    const isFocused = activeMonth && activeMonth.key === m.key;
+                    const billedPct = Math.max(8, Math.round((m.billed / maxChartVal) * 100));
+                    const collectedPct =
+                      m.collected > 0 ? Math.max(8, Math.round((m.collected / maxChartVal) * 100)) : 4;
+                    const rate = m.billed > 0 ? Math.round((m.collected / m.billed) * 100) : 0;
+
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        className={`ka-chart-col${isFocused ? ' active' : ''}`}
+                        style={{ '--bar-delay': `${idx * 65}ms` }}
+                        onMouseEnter={() => setFocusedMonthKey(m.key)}
+                        onFocus={() => setFocusedMonthKey(m.key)}
+                        onClick={() => setFocusedMonthKey(m.key)}
+                        aria-label={`${m.month}: Emitido ${formatKz(m.billed)}, Arrecadado ${formatKz(m.collected)} (${rate}%)`}
+                      >
+                        <div className="ka-chart-tooltip">
+                          <span className="ka-tabular">{rate}%</span>
+                        </div>
+                        <div className="ka-chart-bars">
+                          {showBilled && (
+                            <span
+                              className="ka-chart-bar ka-chart-bar-billed"
+                              style={{ height: `${billedPct}%` }}
+                            />
+                          )}
+                          {showCollected && (
+                            <span
+                              className={`ka-chart-bar ka-chart-bar-collected${m.collected === 0 ? ' empty' : ''}`}
+                              style={{ height: `${collectedPct}%` }}
+                            />
+                          )}
+                        </div>
+                        <span className="ka-chart-label">{m.month}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: '20px', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #DCE5EE', fontSize: '12px', fontWeight: 600, color: '#536379' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <i style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#167C80', display: 'inline-block' }} />
-                Arrecadado (KONDO Pay)
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <i style={{ width: '10px', height: '10px', borderRadius: '3px', background: 'rgba(20,43,74,0.22)', display: 'inline-block' }} />
-                Emitido em Quotas
-              </span>
+              </>
+            ) : (
+              <p style={{ fontSize: '13px', color: '#637792', padding: '24px 0' }}>
+                Ainda não existem cobranças emitidas para este condomínio. Emita a primeira quota em KONDO Pay.
+              </p>
+            )}
+            <div className="ka-chart-legend">
+              <button
+                type="button"
+                className={`ka-legend-pill${showCollected ? ' on' : ''}`}
+                onClick={() => {
+                  if (showCollected && !showBilled) return;
+                  setShowCollected((v) => !v);
+                }}
+                aria-pressed={showCollected}
+              >
+                <i style={{ background: '#167C80' }} />
+                <span>Arrecadado (KONDO Pay)</span>
+              </button>
+              <button
+                type="button"
+                className={`ka-legend-pill${showBilled ? ' on' : ''}`}
+                onClick={() => {
+                  if (showBilled && !showCollected) return;
+                  setShowBilled((v) => !v);
+                }}
+                aria-pressed={showBilled}
+              >
+                <i style={{ background: 'rgba(20,43,74,0.3)' }} />
+                <span>Emitido em Quotas</span>
+              </button>
+              <span className="ka-chart-hint">Passe o cursor ou clique num mês</span>
             </div>
           </div>
         </section>
@@ -216,18 +297,8 @@ export function DashboardView({ onNavigate, onOpenModal }) {
                   <button
                     key={c.id}
                     type="button"
+                    className={`ka-portfolio-item${isCurrent ? ' active' : ''}`}
                     onClick={() => switchCondominium(c.id)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '12px 14px',
-                      borderRadius: '12px',
-                      border: `1.5px solid ${isCurrent ? '#42B8A5' : '#DCE5EE'}`,
-                      background: isCurrent ? '#EDF9F6' : '#FFFFFF',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '7px',
-                    }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#142B4A' }}>{c.name}</span>
@@ -251,12 +322,10 @@ export function DashboardView({ onNavigate, onOpenModal }) {
           <section className="ka-card">
             <div className="ka-card-head">
               <div>
-                <div className="ka-card-title">Condomínio Sob Sua Gestão</div>
-                <div className="ka-card-sub">Escopo exclusivo do perfil KONDO Síndico</div>
+                <div className="ka-card-title">Ficha do Condomínio</div>
+                <div className="ka-card-sub">Dados principais e módulos ativos</div>
               </div>
-              <span className="ka-badge ka-badge-teal">
-                <Lock size={11} /> Local
-              </span>
+              <span className="ka-badge ka-badge-teal">{activeCondo.code}</span>
             </div>
             <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ padding: '14px', borderRadius: '12px', background: '#F4F7FA', border: '1px solid #DCE5EE' }}>
@@ -287,7 +356,7 @@ export function DashboardView({ onNavigate, onOpenModal }) {
 
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#637792', marginBottom: '6px' }}>
-                  Módulos Ativos pela Administradora
+                  Módulos Ativos no Condomínio
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {Object.entries(activeCondo.modules)

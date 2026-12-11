@@ -1,0 +1,123 @@
+import { getRoleConfig } from './roles.js';
+
+/**
+ * Calcula as abas efetivamente permitidas combinando:
+ * 1) Permissões do perfil RBAC (role)
+ * 2) Módulos contratados/ativados para o condomínio ativo (condo.modules)
+ */
+export function getEffectiveAllowedTabs(roleId, condoModules = null) {
+  const cfg = getRoleConfig(roleId);
+  if (!condoModules || typeof condoModules !== 'object') {
+    return [...cfg.allowedTabs];
+  }
+
+  return cfg.allowedTabs.filter((tab) => {
+    if (tab === 'finance' || tab === 'resident_pay') {
+      return condoModules.pay !== false;
+    }
+    if (tab === 'access' || tab === 'resident_access') {
+      return condoModules.access !== false;
+    }
+    if (tab === 'services') {
+      return condoModules.services !== false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Guarda de autorização a nível de domínio/store (Defesa em profundidade além da UI).
+ * Garante que nenhum perfil consiga executar mutações fora do seu escopo RBAC ou fracção.
+ */
+export function canPerformAction(roleId, action, context = {}) {
+  const cfg = getRoleConfig(roleId);
+
+  switch (action) {
+    case 'switch_org':
+      return cfg.canSwitchOrg;
+    case 'switch_condo':
+      return cfg.canSwitchCondo;
+    case 'create_condo':
+      return cfg.canCreateCondo;
+    case 'toggle_module':
+      return cfg.canToggleModules;
+    case 'manage_team':
+    case 'edit_team_user':
+      return Boolean(cfg.canManageTeam);
+    case 'delete_team_user':
+      if (!cfg.canManageTeam) return false;
+      if (context.targetUserId && context.sessionUserId && context.targetUserId === context.sessionUserId) {
+        return false;
+      }
+      return true;
+    case 'manage_residents':
+    case 'edit_resident':
+    case 'delete_resident':
+      return cfg.canManageBiometrics;
+    case 'emit_batch_billing':
+      return cfg.canEmitBatchBilling;
+    case 'create_invoice':
+      return roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
+    case 'refund_invoice':
+      return cfg.canRefundInvoice;
+    case 'pay_invoice': {
+      if (roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER') return true;
+      if (roleId === 'RESIDENT_OWNER') {
+        const { invoice, activeResident } = context;
+        if (!invoice || !activeResident) return false;
+        return (
+          invoice.unit === activeResident.unit ||
+          invoice.residentName === activeResident.name
+        );
+      }
+      return false;
+    }
+    case 'operate_gate':
+      return cfg.canOperateGate;
+    case 'create_access_pass':
+      return true; // Admin, Síndico, Portaria e Morador (forçado para a própria unidade)
+    case 'approve_reservation':
+      return cfg.canApproveReservations;
+    case 'create_reservation':
+      return roleId !== 'STAFF_CONCIERGE';
+    case 'create_announcement':
+      return cfg.canCreateAnnouncement;
+    case 'request_service':
+      return roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
+    case 'cycle_ticket':
+      return roleId !== 'RESIDENT_OWNER';
+    case 'create_ticket':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Recalcula automaticamente o `financialStatus` de cada morador com base nas faturas reais
+ * da sua fracção no respetivo condomínio/organização.
+ */
+export function reconcileResidentsFinancialStatus(residents = [], invoices = []) {
+  return residents.map((res) => {
+    const unitInvoices = invoices.filter(
+      (inv) =>
+        inv.organization_id === res.organization_id &&
+        inv.condominium_id === res.condominium_id &&
+        (inv.unit === res.unit || inv.residentName === res.name)
+    );
+
+    if (unitInvoices.length === 0) {
+      return res;
+    }
+
+    let nextStatus = 'Em dia';
+    if (unitInvoices.some((inv) => inv.status === 'Em atraso')) {
+      nextStatus = 'Em atraso';
+    } else if (unitInvoices.some((inv) => inv.status === 'Pendente')) {
+      nextStatus = 'A vencer';
+    }
+
+    if (nextStatus === res.financialStatus) return res;
+    return { ...res, financialStatus: nextStatus };
+  });
+}

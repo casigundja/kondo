@@ -145,9 +145,9 @@ export function OperationsView({ onOpenModal }) {
                   <th>Área Comum</th>
                   <th>Morador &amp; Fracção</th>
                   <th>Data &amp; Horário</th>
-                  <th>Taxa (Kz)</th>
+                  {roleConfig.canApproveReservations && <th>Taxa (Kz)</th>}
                   <th>Estado</th>
-                  <th>Decisão</th>
+                  {roleConfig.canApproveReservations && <th>Decisão</th>}
                 </tr>
               </thead>
               <tbody>
@@ -161,9 +161,11 @@ export function OperationsView({ onOpenModal }) {
                     <td className="ka-tabular">
                       {r.date} • {r.slot}
                     </td>
-                    <td className="ka-tabular" style={{ fontWeight: 700, color: '#142B4A' }}>
-                      {r.feeKz > 0 ? formatKz(r.feeKz) : 'Isento'}
-                    </td>
+                    {roleConfig.canApproveReservations && (
+                      <td className="ka-tabular" style={{ fontWeight: 700, color: '#142B4A' }}>
+                        {r.feeKz > 0 ? formatKz(r.feeKz) : 'Isento'}
+                      </td>
+                    )}
                     <td>
                       <span
                         className={`ka-badge ${
@@ -177,8 +179,8 @@ export function OperationsView({ onOpenModal }) {
                         {r.status}
                       </span>
                     </td>
-                    <td>
-                      {roleConfig.canApproveReservations ? (
+                    {roleConfig.canApproveReservations && (
+                      <td>
                         <div style={{ display: 'flex', gap: '6px' }}>
                           {r.status !== 'Confirmada' && (
                             <button
@@ -199,12 +201,8 @@ export function OperationsView({ onOpenModal }) {
                             </button>
                           )}
                         </div>
-                      ) : (
-                        <span style={{ fontSize: '12px', color: '#637792', fontWeight: 600 }}>
-                          Decisão do Síndico
-                        </span>
-                      )}
-                    </td>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

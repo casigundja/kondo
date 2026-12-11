@@ -51,7 +51,7 @@ export function ServicesView({ searchQuery }) {
 
       <div className="ka-grid-3">
         {filtered.map((p) => (
-          <article key={p.id} className="ka-card">
+          <article key={p.id} className="ka-card ka-card-interactive">
             <div className="ka-card-head">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

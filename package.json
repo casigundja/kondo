@@ -7,10 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "test": "node --test tests/*.test.js",
+    "db:migrate": "node database/migrate.js",
+    "db:check": "node database/migrate.js --check",
     "preview": "vite preview"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

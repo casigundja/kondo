@@ -1,0 +1,2170 @@
+import crypto from 'node:crypto';
+import { hashPasswordScrypt, verifyPasswordScrypt } from '../database/migrate.js';
+import { ROLE_PERMISSION_TAGS, validateRegistrationInput } from '../src/admin/auth/accounts.js';
+import { generateMulticaixaRef, generateQrCode } from '../src/admin/data/mockTenants.js';
+import { canPerformAction, reconcileResidentsFinancialStatus } from '../src/admin/rbac/permissions.js';
+import { getRoleConfig } from '../src/admin/rbac/roles.js';
+import { checkDatabaseHealth, getPool, getServerConfig, withRlsTransaction } from './db.js';
+
+const MAX_BODY_BYTES = 64 * 1024;
+const SESSION_COOKIE = 'kondo_sid';
+const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 dias
+
+function writeJson(res, statusCode, data, extraHeaders = {}) {
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    res.setHeader(k, v);
+  }
+  res.end(JSON.stringify(data));
+}
+
+async function readJsonBody(req) {
+  let raw = '';
+  let bytes = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    bytes += buf.length;
+    if (bytes > MAX_BODY_BYTES) {
+      const err = new Error('Payload too large');
+      err.statusCode = 413;
+      throw err;
+    }
+    raw += buf.toString('utf8');
+  }
+  if (!raw.trim()) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const err = new Error('Invalid JSON');
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
+function parseCookies(cookieHeader = '') {
+  const out = {};
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
+export function signSessionToken(payload, secret) {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
+  const data = Buffer.from(JSON.stringify({ ...payload, exp }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+export function verifySessionToken(token, secret) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  if (!data || !sig) return null;
+  const expectedSig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.id || !parsed.role) return null;
+    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function makeSessionCookie(token, maxAgeSec = SESSION_TTL_SEC, isSecure = false) {
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isSecure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function formatDateIso(val) {
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  return String(val).slice(0, 10);
+}
+
+// Row mappers (PostgreSQL snake_case -> KONDO UI camelCase)
+function mapOrg(r) {
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    nif: r.nif,
+    city: r.city,
+    email: r.email,
+    phone: r.phone,
+    plan: r.plan,
+  };
+}
+
+function mapCondo(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    name: r.name,
+    code: r.code,
+    location: r.location,
+    nif: r.nif,
+    totalUnits: Number(r.total_units),
+    occupiedUnits: Number(r.occupied_units),
+    monthlyFeeKz: Number(r.monthly_fee_kz),
+    syndicName: r.syndic_name,
+    syndicPhone: r.syndic_phone,
+    multicaixaEntity: r.multicaixa_entity,
+    modules: r.modules || {
+      pay: true,
+      access: true,
+      services: true,
+      reservations: true,
+      assemblies: true,
+      aiAssist: true,
+    },
+  };
+}
+
+function mapResident(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    unit: r.unit,
+    name: r.name,
+    role: r.resident_type,
+    bi: r.bi_number,
+    phone: r.phone,
+    email: r.email,
+    vehicle: r.vehicle_plate || 'Sem viatura',
+    biometricStatus: r.biometric_status,
+    financialStatus: 'Em dia',
+  };
+}
+
+function mapInvoice(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    unit: r.unit,
+    residentName: r.resident_name,
+    description: r.description,
+    amountKz: Number(r.amount_kz),
+    dueDate: formatDateIso(r.due_date),
+    paidAt: formatDateIso(r.paid_at),
+    status: r.status,
+    method: r.payment_method,
+    entity: r.multicaixa_entity,
+    reference: r.multicaixa_reference,
+  };
+}
+
+function mapAccessLog(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    visitorName: r.visitor_name,
+    documentBi: r.document_bi,
+    type: r.access_type,
+    unit: r.unit,
+    authorizedBy: r.authorized_by,
+    gate: r.gate,
+    qrCode: r.qr_code,
+    time: r.time_label || '09:00',
+    status: r.status,
+  };
+}
+
+function mapReservation(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    area: r.area,
+    unit: r.unit,
+    residentName: r.resident_name,
+    date: formatDateIso(r.reservation_date),
+    slot: r.time_slot,
+    feeKz: Number(r.fee_kz),
+    status: r.status,
+  };
+}
+
+function mapTicket(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    title: r.title,
+    category: r.category,
+    location: r.location,
+    priority: r.priority,
+    assignee: r.assignee,
+    createdAt: formatDateIso(r.created_at),
+    status: r.status,
+  };
+}
+
+function mapAnnouncement(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    title: r.title,
+    channel: r.channel,
+    audience: r.audience,
+    date: formatDateIso(r.published_at),
+    readRate: Number(r.read_rate),
+    body: r.body,
+  };
+}
+
+function mapProvider(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    city: r.city,
+    rating: Number(r.rating),
+    responseSla: r.response_sla,
+    priceHint: r.price_hint,
+    verified: Boolean(r.verified),
+    phone: r.phone,
+  };
+}
+
+function mapTeamUser(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    name: r.full_name,
+    email: r.email,
+    phone: r.phone || '',
+    role: r.role,
+    title: r.job_title || getRoleConfig(r.role).label,
+    condominiumName: r.condo_name || 'Toda a Administradora',
+    unit: r.resident_unit || null,
+    isActive: Boolean(r.is_active),
+    createdAt: formatDateIso(r.created_at),
+  };
+}
+
+async function lookupUserRow(pool, identifier) {
+  const clean = String(identifier || '').trim().toLowerCase();
+  if (!clean) return null;
+  const digits = clean.replace(/\D/g, '');
+  const phoneSuffix = digits.length >= 9 ? digits.slice(-9) : '';
+
+  const sql = `
+    SELECT up.*,
+           o.name AS org_name,
+           c.name AS condo_name,
+           c.location AS condo_location,
+           r.unit AS resident_unit
+      FROM user_profiles up
+      JOIN organizations o ON o.id = up.organization_id
+      LEFT JOIN condominiums c ON c.id = up.condominium_id
+      LEFT JOIN residents r ON r.id = up.resident_id
+     WHERE up.is_active = true
+       AND (
+         lower(up.email) = $1
+         OR ($2 <> '' AND regexp_replace(COALESCE(up.phone, ''), '\\D', '', 'g') LIKE '%' || $2)
+       )
+     LIMIT 1
+  `;
+  const res = await pool.query(sql, [clean, phoneSuffix]);
+  return res.rows[0] || null;
+}
+
+function buildPublicUserObject(row) {
+  const roleConfig = getRoleConfig(row.role);
+  return {
+    id: row.id,
+    name: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    role: row.role,
+    title: row.job_title || roleConfig.label,
+    organization_id: row.organization_id,
+    condominium_id: row.condominium_id,
+    resident_id: row.resident_id,
+    unit: row.resident_unit || null,
+    organizationName: row.org_name,
+    condominiumName: row.condo_name || '',
+    condominiumLocation: row.condo_location || '',
+    roleConfig,
+    permissions: ROLE_PERMISSION_TAGS[row.role] || [],
+  };
+}
+
+async function writeAuditLog(client, session, action, entityType, entityId, metadata = {}) {
+  try {
+    await client.query(
+      `INSERT INTO audit_logs (organization_id, condominium_id, actor_user_id, actor_role, action, entity_type, entity_id, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [
+        session.organization_id,
+        session.condominium_id || null,
+        session.id,
+        session.role,
+        action,
+        entityType,
+        entityId ? String(entityId) : null,
+        JSON.stringify(metadata),
+      ]
+    );
+  } catch {
+    // Audit logging never blocks primary transaction
+  }
+}
+
+export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {}) {
+  const cfg = getServerConfig(env);
+  const getDb = () => poolOverride || getPool(cfg.databaseUrl);
+
+  function getSession(req) {
+    const cookies = parseCookies(req.headers?.cookie || '');
+    const token = cookies[SESSION_COOKIE];
+    return verifySessionToken(token, cfg.sessionSecret);
+  }
+
+  return async function kondoApiMiddleware(req, res) {
+    const pool = getDb();
+    const urlObj = new URL(req.url || '/', 'http://localhost');
+    const pathname = urlObj.pathname.replace(/\/+$/, '') || '/';
+    const method = (req.method || 'GET').toUpperCase();
+    const isSecure = req.headers?.['x-forwarded-proto'] === 'https';
+
+    try {
+      // 1. Health Check
+      if (method === 'GET' && pathname === '/health') {
+        const health = await checkDatabaseHealth(pool);
+        writeJson(res, health.connected ? 200 : 503, health);
+        return;
+      }
+
+      if (!pool) {
+        writeJson(res, 503, { error: 'Banco de dados PostgreSQL não configurado (DATABASE_URL ausente).' });
+        return;
+      }
+
+      // 2. Public Condominiums + Demo accounts list (for /login "Criar Conta" & demo helper)
+      if (method === 'GET' && pathname === '/public/login-meta') {
+        const condosRes = await pool.query(
+          'SELECT id, organization_id, name, location FROM condominiums ORDER BY name ASC'
+        );
+        const demoRes = await pool.query(`
+          SELECT up.id, up.full_name, up.email, up.role, up.organization_id, up.condominium_id, up.resident_id,
+                 o.name AS org_name, c.name AS condo_name, r.unit AS resident_unit
+            FROM user_profiles up
+            JOIN organizations o ON o.id = up.organization_id
+            LEFT JOIN condominiums c ON c.id = up.condominium_id
+            LEFT JOIN residents r ON r.id = up.resident_id
+           WHERE up.email IN (
+             'admin@kondo.co.ao',
+             'sindico@atlanticosul.co.ao',
+             'nadia.tchissola@gmail.com',
+             'patricia.vd@unitel.co.ao',
+             'portaria@atlanticosul.co.ao'
+           )
+           ORDER BY CASE up.role
+             WHEN 'TENANT_ADMIN' THEN 1
+             WHEN 'CONDO_MANAGER' THEN 2
+             WHEN 'RESIDENT_OWNER' THEN 3
+             WHEN 'STAFF_CONCIERGE' THEN 4
+             ELSE 5
+           END, up.full_name ASC
+        `);
+
+        writeJson(res, 200, {
+          condominiums: condosRes.rows,
+          demoAccounts: demoRes.rows.map((r) => ({
+            id: r.id,
+            name: r.full_name,
+            email: r.email,
+            role: r.role,
+            roleConfig: getRoleConfig(r.role),
+            contextLine:
+              r.role === 'TENANT_ADMIN'
+                ? r.org_name
+                : r.resident_unit
+                ? `${r.resident_unit} • ${r.condo_name}`
+                : r.condo_name,
+          })),
+        });
+        return;
+      }
+
+      // 3. Identify User by Email / Phone (live identification on /login)
+      if (method === 'POST' && pathname === '/auth/identify') {
+        const body = await readJsonBody(req);
+        const row = await lookupUserRow(pool, body.identifier);
+        if (!row) {
+          writeJson(res, 200, { user: null });
+          return;
+        }
+        writeJson(res, 200, { user: buildPublicUserObject(row) });
+        return;
+      }
+
+      // 4. Login (verifies scrypt hash in PostgreSQL & sets HttpOnly signed cookie)
+      if (method === 'POST' && pathname === '/auth/login') {
+        const body = await readJsonBody(req);
+        const row = await lookupUserRow(pool, body.identifier);
+        if (!row) {
+          writeJson(res, 401, {
+            ok: false,
+            error:
+              'Utilizador não encontrado. Verifique o e-mail ou telemóvel (+244) cadastrado pela gestão do seu condomínio.',
+          });
+          return;
+        }
+
+        if (!verifyPasswordScrypt(body.password, row.password_hash)) {
+          writeJson(res, 401, {
+            ok: false,
+            error: 'Palavra-passe incorreta. Tente novamente ou clique em “Esqueceu sua senha?”.',
+          });
+          return;
+        }
+
+        const user = buildPublicUserObject(row);
+        const token = signSessionToken(
+          {
+            id: user.id,
+            role: user.role,
+            organization_id: user.organization_id,
+            condominium_id: user.condominium_id,
+            resident_id: user.resident_id,
+            email: user.email,
+          },
+          cfg.sessionSecret
+        );
+
+        await withRlsTransaction(user, async (client) => {
+          await writeAuditLog(client, user, 'LOGIN', 'user_profiles', user.id, { email: user.email });
+        }, pool);
+
+        const maxAge = body.rememberMe === false ? 60 * 60 * 8 : SESSION_TTL_SEC;
+        writeJson(
+          res,
+          200,
+          { ok: true, user },
+          { 'Set-Cookie': makeSessionCookie(token, maxAge, isSecure) }
+        );
+        return;
+      }
+
+      // 5. Register New Resident Account (Primeiro Acesso -> writes directly to PostgreSQL)
+      if (method === 'POST' && pathname === '/auth/register') {
+        const body = await readJsonBody(req);
+        const validation = validateRegistrationInput(body);
+        if (!validation.ok) {
+          writeJson(res, 400, validation);
+          return;
+        }
+
+        const { name, email, unit, password, phone } = validation.clean;
+        const condoCheck = await pool.query('SELECT * FROM condominiums WHERE id = $1', [
+          body.condominiumId,
+        ]);
+        const targetCondo = condoCheck.rows[0];
+        if (!targetCondo) {
+          writeJson(res, 400, { ok: false, error: 'Selecione um condomínio válido.' });
+          return;
+        }
+
+        const dupCheck = await pool.query('SELECT id FROM user_profiles WHERE lower(email) = $1', [
+          email,
+        ]);
+        if (dupCheck.rows.length > 0) {
+          writeJson(res, 409, {
+            ok: false,
+            error: 'Já existe uma conta registada com este e-mail. Utilize a aba “Entrar”.',
+          });
+          return;
+        }
+
+        const passwordHash = hashPasswordScrypt(password);
+        const residentType = body.residentType || 'Proprietário';
+        const client = await pool.connect();
+        let createdUser;
+        try {
+          await client.query('BEGIN');
+          const resInsert = await client.query(
+            `INSERT INTO residents (
+               organization_id, condominium_id, unit, name, resident_type, bi_number, phone, email, vehicle_plate, biometric_status
+             ) VALUES ($1, $2, $3, $4, $5, 'Em validação', $6, $7, 'Sem viatura', 'Pendente')
+             RETURNING *`,
+            [
+              targetCondo.organization_id,
+              targetCondo.id,
+              unit,
+              name,
+              residentType,
+              phone || '+244 923 000 000',
+              email,
+            ]
+          );
+          const newRes = resInsert.rows[0];
+
+          const userInsert = await client.query(
+            `INSERT INTO user_profiles (
+               organization_id, condominium_id, resident_id, role, full_name, email, phone, job_title, password_hash
+             ) VALUES ($1, $2, $3, 'RESIDENT_OWNER', $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [
+              targetCondo.organization_id,
+              targetCondo.id,
+              newRes.id,
+              name,
+              email,
+              phone || '+244 923 000 000',
+              `${residentType} • ${unit}`,
+              passwordHash,
+            ]
+          );
+          const newProfile = userInsert.rows[0];
+
+          const orgRes = await client.query('SELECT name FROM organizations WHERE id = $1', [
+            targetCondo.organization_id,
+          ]);
+          createdUser = buildPublicUserObject({
+            ...newProfile,
+            org_name: orgRes.rows[0]?.name || '',
+            condo_name: targetCondo.name,
+            condo_location: targetCondo.location,
+            resident_unit: unit,
+          });
+
+          await writeAuditLog(client, createdUser, 'REGISTER_RESIDENT', 'residents', newRes.id, {
+            unit,
+            email,
+          });
+          await client.query('COMMIT');
+        } catch (txErr) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw txErr;
+        } finally {
+          client.release();
+        }
+
+        const token = signSessionToken(
+          {
+            id: createdUser.id,
+            role: createdUser.role,
+            organization_id: createdUser.organization_id,
+            condominium_id: createdUser.condominium_id,
+            resident_id: createdUser.resident_id,
+            email: createdUser.email,
+          },
+          cfg.sessionSecret
+        );
+
+        writeJson(
+          res,
+          201,
+          { ok: true, user: createdUser },
+          { 'Set-Cookie': makeSessionCookie(token, SESSION_TTL_SEC, isSecure) }
+        );
+        return;
+      }
+
+      // 6. Logout
+      if (method === 'POST' && pathname === '/auth/logout') {
+        writeJson(
+          res,
+          200,
+          { ok: true },
+          { 'Set-Cookie': makeSessionCookie('', 0, isSecure) }
+        );
+        return;
+      }
+
+      // ----------------------------------------------------------------------
+      // AUTHENTICATED ENDPOINTS BELOW (require valid HttpOnly session cookie)
+      // ----------------------------------------------------------------------
+      const session = getSession(req);
+      if (!session) {
+        writeJson(res, 401, { error: 'Sessão não autenticada. Faça login em /login.' });
+        return;
+      }
+
+      // 7. Bootstrap Workspace Data (strictly isolated by role + org + condo + resident!)
+      if (method === 'GET' && pathname === '/bootstrap') {
+        const userRow = await lookupUserRow(pool, session.email);
+        if (!userRow) {
+          writeJson(res, 401, { error: 'Utilizador inativo ou inexistente.' });
+          return;
+        }
+        const sessionUser = buildPublicUserObject(userRow);
+
+        const data = await withRlsTransaction(session, async (client) => {
+          const isAdmin = session.role === 'TENANT_ADMIN';
+          const isResident = session.role === 'RESIDENT_OWNER';
+          const isConcierge = session.role === 'STAFF_CONCIERGE';
+
+          const orgsRes = await client.query('SELECT * FROM organizations WHERE id = $1 ORDER BY name', [
+            session.organization_id,
+          ]);
+
+          const condosRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM condominiums WHERE organization_id = $1 ORDER BY created_at ASC',
+                [session.organization_id]
+              )
+            : await client.query(
+                'SELECT * FROM condominiums WHERE organization_id = $1 AND id = $2',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const residentsRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM residents WHERE organization_id = $1 ORDER BY created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM residents WHERE organization_id = $1 AND id = $2',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM residents WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const invoicesRes = isConcierge
+            ? { rows: [] }
+            : isAdmin
+            ? await client.query(
+                'SELECT * FROM invoices WHERE organization_id = $1 ORDER BY due_date DESC, created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM invoices WHERE organization_id = $1 AND resident_id = $2 ORDER BY due_date DESC',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM invoices WHERE organization_id = $1 AND condominium_id = $2 ORDER BY due_date DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const accessRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM access_logs WHERE organization_id = $1 ORDER BY created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM access_logs WHERE organization_id = $1 AND resident_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM access_logs WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const rsvRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM reservations WHERE organization_id = $1 ORDER BY reservation_date DESC, created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM reservations WHERE organization_id = $1 AND resident_id = $2 ORDER BY reservation_date DESC',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM reservations WHERE organization_id = $1 AND condominium_id = $2 ORDER BY reservation_date DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const ticketsRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM tickets WHERE organization_id = $1 ORDER BY created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM tickets WHERE organization_id = $1 AND resident_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM tickets WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const annRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM announcements WHERE organization_id = $1 ORDER BY published_at DESC',
+                [session.organization_id]
+              )
+            : await client.query(
+                'SELECT * FROM announcements WHERE organization_id = $1 AND condominium_id = $2 ORDER BY published_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const provRes = isConcierge
+            ? { rows: [] }
+            : await client.query('SELECT * FROM service_providers ORDER BY rating DESC, name ASC');
+
+          const teamRes = isAdmin
+            ? await client.query(
+                `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
+                   FROM user_profiles up
+                   LEFT JOIN condominiums c ON c.id = up.condominium_id
+                   LEFT JOIN residents r ON r.id = up.resident_id
+                  WHERE up.organization_id = $1
+                  ORDER BY CASE up.role
+                    WHEN 'TENANT_ADMIN' THEN 1
+                    WHEN 'CONDO_MANAGER' THEN 2
+                    WHEN 'STAFF_CONCIERGE' THEN 3
+                    WHEN 'RESIDENT_OWNER' THEN 4
+                    ELSE 5
+                  END, up.created_at DESC`,
+                [session.organization_id]
+              )
+            : { rows: [] };
+
+          const invoices = invoicesRes.rows.map(mapInvoice);
+          const residents = isConcierge
+            ? residentsRes.rows.map((r) => ({ ...mapResident(r), financialStatus: '' }))
+            : reconcileResidentsFinancialStatus(residentsRes.rows.map(mapResident), invoices);
+
+          return {
+            sessionUser,
+            organizations: orgsRes.rows.map(mapOrg),
+            condominiums: condosRes.rows.map(mapCondo),
+            teamUsers: teamRes.rows.map(mapTeamUser),
+            residents,
+            invoices,
+            accessLogs: accessRes.rows.map(mapAccessLog),
+            reservations: rsvRes.rows.map((r) =>
+              isConcierge ? { ...mapReservation(r), feeKz: 0 } : mapReservation(r)
+            ),
+            tickets: ticketsRes.rows.map(mapTicket),
+            announcements: annRes.rows.map(mapAnnouncement),
+            providers: provRes.rows.map(mapProvider),
+          };
+        }, pool);
+
+        writeJson(res, 200, data);
+        return;
+      }
+
+      // 8. Create Condominium (TENANT_ADMIN only) + optional automatic Síndico login account
+      if (method === 'POST' && pathname === '/condominiums') {
+        if (!canPerformAction(session.role, 'create_condo')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode criar condomínios.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.name?.trim()) {
+          writeJson(res, 400, { error: 'Nome do condomínio obrigatório.' });
+          return;
+        }
+        const syndicEmail = String(body.syndicEmail || '').trim().toLowerCase();
+        const syndicPassword = String(body.syndicPassword || '').trim();
+        if (syndicEmail && syndicPassword.length < 6) {
+          writeJson(res, 400, { error: 'A senha do Síndico deve ter pelo menos 6 caracteres.' });
+          return;
+        }
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const code = String(body.code || `KND-${Math.floor(10 + Math.random() * 89)}`).toUpperCase();
+          const entity = String(Math.floor(10000 + Math.random() * 89999)).slice(0, 5);
+          const ins = await client.query(
+            `INSERT INTO condominiums (
+               organization_id, code, name, location, nif, total_units, occupied_units,
+               monthly_fee_kz, syndic_name, syndic_phone, multicaixa_entity
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             RETURNING *`,
+            [
+              session.organization_id,
+              code,
+              body.name.trim(),
+              String(body.location || 'Luanda Sul — Angola').trim(),
+              String(body.nif || '5417209999').trim(),
+              Math.max(1, Number(body.totalUnits) || 40),
+              Math.min(Math.max(1, Number(body.totalUnits) || 40), Math.max(0, Number(body.occupiedUnits) || 32)),
+              Math.max(0, Number(body.monthlyFeeKz) || 65000),
+              String(body.syndicName || 'A definir').trim(),
+              String(body.syndicPhone || '+244 923 000 000').trim(),
+              entity,
+            ]
+          );
+          const newCondoRow = ins.rows[0];
+          await writeAuditLog(client, session, 'CREATE_CONDOMINIUM', 'condominiums', newCondoRow.id);
+
+          let syndicUser = null;
+          if (syndicEmail) {
+            const upIns = await client.query(
+              `INSERT INTO user_profiles (
+                 organization_id, condominium_id, role, full_name, email, phone, job_title, password_hash
+               ) VALUES ($1, $2, 'CONDO_MANAGER', $3, $4, $5, 'Síndico Responsável', $6)
+               RETURNING *`,
+              [
+                session.organization_id,
+                newCondoRow.id,
+                String(body.syndicName || 'Síndico').trim(),
+                syndicEmail,
+                String(body.syndicPhone || '+244 923 000 000').trim(),
+                hashPasswordScrypt(syndicPassword),
+              ]
+            );
+            syndicUser = mapTeamUser({ ...upIns.rows[0], condo_name: newCondoRow.name });
+            await writeAuditLog(client, session, 'CREATE_TEAM_USER', 'user_profiles', upIns.rows[0].id, {
+              role: 'CONDO_MANAGER',
+              condominium_id: newCondoRow.id,
+            });
+          }
+
+          return { condominium: mapCondo(newCondoRow), syndicUser };
+        }, pool);
+        writeJson(res, 201, result);
+        return;
+      }
+
+      // 8b. Create Team User (Síndico, Portaria ou Admin — TENANT_ADMIN only)
+      if (method === 'POST' && pathname === '/team') {
+        if (!canPerformAction(session.role, 'manage_team')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode cadastrar utilizadores da equipa.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const allowedRoles = ['CONDO_MANAGER', 'STAFF_CONCIERGE', 'TENANT_ADMIN'];
+        const targetRole = allowedRoles.includes(body.role) ? body.role : 'CONDO_MANAGER';
+        const fullName = String(body.name || '').trim();
+        const email = String(body.email || '').trim().toLowerCase();
+        const phone = String(body.phone || '+244 923 000 000').trim();
+        const password = String(body.password || '').trim();
+        const jobTitle = String(body.title || '').trim() || getRoleConfig(targetRole).label;
+
+        if (fullName.length < 2) {
+          writeJson(res, 400, { error: 'Informe o nome completo do utilizador.' });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
+          writeJson(res, 400, { error: 'Informe um e-mail válido.' });
+          return;
+        }
+        if (password.length < 6) {
+          writeJson(res, 400, { error: 'A palavra-passe inicial deve ter pelo menos 6 caracteres.' });
+          return;
+        }
+
+        const created = await withRlsTransaction(session, async (client) => {
+          let condoId = body.condominiumId || session.condominium_id || null;
+          let condoName = 'Toda a Administradora';
+
+          if (targetRole !== 'TENANT_ADMIN') {
+            const condoCheck = await client.query(
+              'SELECT id, name FROM condominiums WHERE id = $1 AND organization_id = $2',
+              [condoId, session.organization_id]
+            );
+            if (!condoCheck.rows[0]) {
+              const err = new Error('Selecione um condomínio válido da sua administradora.');
+              err.statusCode = 400;
+              throw err;
+            }
+            condoId = condoCheck.rows[0].id;
+            condoName = condoCheck.rows[0].name;
+          } else if (condoId) {
+            const condoCheck = await client.query(
+              'SELECT id, name FROM condominiums WHERE id = $1 AND organization_id = $2',
+              [condoId, session.organization_id]
+            );
+            if (condoCheck.rows[0]) condoName = condoCheck.rows[0].name;
+          }
+
+          const ins = await client.query(
+            `INSERT INTO user_profiles (
+               organization_id, condominium_id, role, full_name, email, phone, job_title, password_hash
+             ) VALUES ($1, $2, $3::kondo_role, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              targetRole,
+              fullName,
+              email,
+              phone,
+              jobTitle,
+              hashPasswordScrypt(password),
+            ]
+          );
+
+          // Se for Síndico e marcado como titular, atualiza também o cartão do condomínio
+          let updatedCondo = null;
+          if (targetRole === 'CONDO_MANAGER' && condoId && body.setAsPrimarySyndic !== false) {
+            const cUpd = await client.query(
+              'UPDATE condominiums SET syndic_name = $1, syndic_phone = $2, updated_at = now() WHERE id = $3 AND organization_id = $4 RETURNING *',
+              [fullName, phone, condoId, session.organization_id]
+            );
+            if (cUpd.rows[0]) updatedCondo = mapCondo(cUpd.rows[0]);
+          }
+
+          await writeAuditLog(client, session, 'CREATE_TEAM_USER', 'user_profiles', ins.rows[0].id, {
+            role: targetRole,
+            email,
+            condominium_id: condoId,
+          });
+
+          return {
+            user: mapTeamUser({ ...ins.rows[0], condo_name: condoName }),
+            condominium: updatedCondo,
+          };
+        }, pool);
+
+        writeJson(res, 201, created);
+        return;
+      }
+
+      // 8c. Activate / Deactivate Team User (TENANT_ADMIN only)
+      const teamStatusMatch = pathname.match(/^\/team\/([^/]+)\/status$/);
+      if (method === 'PATCH' && teamStatusMatch) {
+        if (!canPerformAction(session.role, 'manage_team')) {
+          writeJson(res, 403, { error: 'Sem permissão para gerir acessos da equipa.' });
+          return;
+        }
+        const targetId = teamStatusMatch[1];
+        if (targetId === session.id) {
+          writeJson(res, 400, { error: 'Não é possível desativar a sua própria conta ativa.' });
+          return;
+        }
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE user_profiles
+                SET is_active = NOT is_active, updated_at = now()
+              WHERE id = $1 AND organization_id = $2
+              RETURNING *`,
+            [targetId, session.organization_id]
+          );
+          if (!upd.rows[0]) return null;
+          const meta = await client.query(
+            `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
+               FROM user_profiles up
+               LEFT JOIN condominiums c ON c.id = up.condominium_id
+               LEFT JOIN residents r ON r.id = up.resident_id
+              WHERE up.id = $1`,
+            [targetId]
+          );
+          await writeAuditLog(client, session, 'TOGGLE_USER_ACTIVE', 'user_profiles', targetId, {
+            isActive: upd.rows[0].is_active,
+          });
+          return mapTeamUser(meta.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Utilizador não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { user: updated });
+        return;
+      }
+
+      // 8d. Reset User Password (TENANT_ADMIN only)
+      const teamPassMatch = pathname.match(/^\/team\/([^/]+)\/password$/);
+      if (method === 'PATCH' && teamPassMatch) {
+        if (!canPerformAction(session.role, 'manage_team')) {
+          writeJson(res, 403, { error: 'Sem permissão para redefinir palavras-passe.' });
+          return;
+        }
+        const targetId = teamPassMatch[1];
+        const body = await readJsonBody(req);
+        const newPassword = String(body.password || '').trim();
+        if (newPassword.length < 6) {
+          writeJson(res, 400, { error: 'A nova palavra-passe deve ter pelo menos 6 caracteres.' });
+          return;
+        }
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE user_profiles
+                SET password_hash = $1, updated_at = now()
+              WHERE id = $2 AND organization_id = $3
+              RETURNING id, email`,
+            [hashPasswordScrypt(newPassword), targetId, session.organization_id]
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'RESET_USER_PASSWORD', 'user_profiles', targetId, {
+            email: upd.rows[0].email,
+          });
+          return upd.rows[0];
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Utilizador não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { ok: true, id: updated.id });
+        return;
+      }
+
+      // 8e. Edit Team User (TENANT_ADMIN only, with self-demotion & last-admin guards)
+      const teamItemMatch = pathname.match(/^\/team\/([^/]+)$/);
+      if (method === 'PATCH' && teamItemMatch) {
+        if (!canPerformAction(session.role, 'edit_team_user')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode editar utilizadores da equipa.' });
+          return;
+        }
+        const targetId = teamItemMatch[1];
+        const body = await readJsonBody(req);
+        const fullName = String(body.name || '').trim();
+        const email = String(body.email || '').trim().toLowerCase();
+        const phone = String(body.phone || '').trim();
+        const jobTitle = String(body.title || '').trim();
+
+        if (fullName.length < 2) {
+          writeJson(res, 400, { error: 'Informe o nome completo do utilizador.' });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
+          writeJson(res, 400, { error: 'Informe um e-mail válido.' });
+          return;
+        }
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT * FROM user_profiles WHERE id = $1 AND organization_id = $2',
+            [targetId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
+
+          const dupEmail = await client.query(
+            'SELECT id FROM user_profiles WHERE lower(email) = $1 AND id <> $2',
+            [email, targetId]
+          );
+          if (dupEmail.rows.length > 0) {
+            return { status: 409, error: 'Já existe outro utilizador registado com este e-mail.' };
+          }
+
+          const allowedRoles = ['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE', 'RESIDENT_OWNER'];
+          const nextRole = allowedRoles.includes(body.role) ? body.role : cur.role;
+
+          // Regra 1: Admin não pode rebaixar o próprio perfil
+          if (targetId === session.id && nextRole !== cur.role) {
+            return {
+              status: 400,
+              error: 'Não é possível alterar o seu próprio perfil de acesso KONDO Admin.',
+            };
+          }
+
+          // Regra 2: Morador vinculado mantém perfil KONDO Morador para preservar isolamento de fracção
+          if (cur.resident_id && nextRole !== 'RESIDENT_OWNER') {
+            return {
+              status: 400,
+              error:
+                'Contas vinculadas a uma fracção de morador mantêm o perfil KONDO Morador. Crie um novo acesso em Equipa para cargos de gestão.',
+            };
+          }
+          if (!cur.resident_id && nextRole === 'RESIDENT_OWNER') {
+            return {
+              status: 400,
+              error:
+                'Para criar um acesso KONDO Morador vinculado a uma fracção, cadastre-o em Unidades & Moradores.',
+            };
+          }
+
+          // Regra 3: Nunca deixar a administradora sem pelo menos 1 Admin ativo
+          if (cur.role === 'TENANT_ADMIN' && nextRole !== 'TENANT_ADMIN') {
+            const admCount = await client.query(
+              `SELECT COUNT(*)::int AS cnt
+                 FROM user_profiles
+                WHERE organization_id = $1 AND role = 'TENANT_ADMIN' AND is_active = true AND id <> $2`,
+              [session.organization_id, targetId]
+            );
+            if ((admCount.rows[0]?.cnt || 0) < 1) {
+              return {
+                status: 409,
+                error: 'A administradora precisa manter pelo menos 1 KONDO Admin ativo.',
+              };
+            }
+          }
+
+          // Regra 4: Validar condomínio destino para Síndico e Portaria
+          let nextCondoId =
+            nextRole === 'TENANT_ADMIN'
+              ? body.condominiumId || cur.condominium_id || null
+              : body.condominiumId || cur.condominium_id;
+
+          if (nextRole !== 'TENANT_ADMIN') {
+            const condoCheck = await client.query(
+              'SELECT id FROM condominiums WHERE id = $1 AND organization_id = $2',
+              [nextCondoId, session.organization_id]
+            );
+            if (!condoCheck.rows[0]) {
+              return { status: 400, error: 'Selecione um condomínio válido da sua administradora.' };
+            }
+            nextCondoId = condoCheck.rows[0].id;
+          }
+
+          const finalTitle = jobTitle || cur.job_title || getRoleConfig(nextRole).label;
+          const finalPhone = phone || cur.phone || '+244 923 000 000';
+
+          await client.query(
+            `UPDATE user_profiles
+                SET full_name = $1,
+                    email = $2,
+                    phone = $3,
+                    job_title = $4,
+                    role = $5::kondo_role,
+                    condominium_id = $6,
+                    updated_at = now()
+              WHERE id = $7 AND organization_id = $8`,
+            [
+              fullName,
+              email,
+              finalPhone,
+              finalTitle,
+              nextRole,
+              nextCondoId,
+              targetId,
+              session.organization_id,
+            ]
+          );
+
+          // Se for morador vinculado, mantém residents em sincronia
+          let updatedResident = null;
+          if (cur.resident_id) {
+            const rUpd = await client.query(
+              `UPDATE residents
+                  SET name = $1, email = $2, phone = $3, updated_at = now()
+                WHERE id = $4 AND organization_id = $5
+                RETURNING *`,
+              [fullName, email, finalPhone, cur.resident_id, session.organization_id]
+            );
+            if (rUpd.rows[0]) updatedResident = mapResident(rUpd.rows[0]);
+          }
+
+          // Se for Síndico e marcado como titular, sincroniza cartão do condomínio
+          let updatedCondo = null;
+          if (nextRole === 'CONDO_MANAGER' && nextCondoId && body.setAsPrimarySyndic) {
+            const cUpd = await client.query(
+              `UPDATE condominiums
+                  SET syndic_name = $1, syndic_phone = $2, updated_at = now()
+                WHERE id = $3 AND organization_id = $4
+                RETURNING *`,
+              [fullName, finalPhone, nextCondoId, session.organization_id]
+            );
+            if (cUpd.rows[0]) updatedCondo = mapCondo(cUpd.rows[0]);
+          }
+
+          const meta = await client.query(
+            `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
+               FROM user_profiles up
+               LEFT JOIN condominiums c ON c.id = up.condominium_id
+               LEFT JOIN residents r ON r.id = up.resident_id
+              WHERE up.id = $1`,
+            [targetId]
+          );
+
+          await writeAuditLog(client, session, 'UPDATE_TEAM_USER', 'user_profiles', targetId, {
+            role: nextRole,
+            email,
+            condominium_id: nextCondoId,
+          });
+
+          return {
+            status: 200,
+            user: mapTeamUser(meta.rows[0]),
+            resident: updatedResident,
+            condominium: updatedCondo,
+          };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, {
+          user: result.user,
+          resident: result.resident,
+          condominium: result.condominium,
+        });
+        return;
+      }
+
+      // 8f. Delete Team User (TENANT_ADMIN only, with self-delete, last-admin & sole-syndic guards)
+      if (method === 'DELETE' && teamItemMatch) {
+        const targetId = teamItemMatch[1];
+        if (!canPerformAction(session.role, 'manage_team')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode excluir utilizadores.' });
+          return;
+        }
+        if (targetId === session.id) {
+          writeJson(res, 400, { error: 'Não é possível excluir a sua própria conta ativa.' });
+          return;
+        }
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT * FROM user_profiles WHERE id = $1 AND organization_id = $2',
+            [targetId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
+
+          // Regra 1: Nunca excluir o último Admin ativo da administradora
+          if (cur.role === 'TENANT_ADMIN') {
+            const admCount = await client.query(
+              `SELECT COUNT(*)::int AS cnt
+                 FROM user_profiles
+                WHERE organization_id = $1 AND role = 'TENANT_ADMIN' AND is_active = true AND id <> $2`,
+              [session.organization_id, targetId]
+            );
+            if ((admCount.rows[0]?.cnt || 0) < 1) {
+              return {
+                status: 409,
+                error: 'Não é possível excluir o único KONDO Admin ativo da administradora.',
+              };
+            }
+          }
+
+          // Regra 2: Não excluir o único Síndico ativo de um condomínio sem substituto
+          if (cur.role === 'CONDO_MANAGER' && cur.condominium_id) {
+            const synCount = await client.query(
+              `SELECT COUNT(*)::int AS cnt
+                 FROM user_profiles
+                WHERE organization_id = $1
+                  AND condominium_id = $2
+                  AND role = 'CONDO_MANAGER'
+                  AND is_active = true
+                  AND id <> $3`,
+              [session.organization_id, cur.condominium_id, targetId]
+            );
+            if ((synCount.rows[0]?.cnt || 0) < 1) {
+              return {
+                status: 409,
+                error:
+                  'Este é o único Síndico ativo deste condomínio. Cadastre outro Síndico antes de excluir este acesso (ou utilize Bloquear).',
+              };
+            }
+          }
+
+          await client.query(
+            'DELETE FROM user_profiles WHERE id = $1 AND organization_id = $2',
+            [targetId, session.organization_id]
+          );
+
+          await writeAuditLog(client, session, 'DELETE_TEAM_USER', 'user_profiles', targetId, {
+            role: cur.role,
+            email: cur.email,
+            name: cur.full_name,
+          });
+
+          return { status: 200, deletedId: targetId };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { ok: true, id: result.deletedId });
+        return;
+      }
+
+      // 9. Toggle Condominium Module (TENANT_ADMIN only)
+      const toggleModMatch = pathname.match(/^\/condominiums\/([^/]+)\/modules$/);
+      if (method === 'PATCH' && toggleModMatch) {
+        if (!canPerformAction(session.role, 'toggle_module')) {
+          writeJson(res, 403, { error: 'Sem permissão para alterar módulos.' });
+          return;
+        }
+        const condoId = toggleModMatch[1];
+        const body = await readJsonBody(req);
+        const allowedKeys = ['pay', 'access', 'services', 'reservations', 'assemblies', 'aiAssist'];
+        if (!allowedKeys.includes(body.moduleKey)) {
+          writeJson(res, 400, { error: 'Módulo inválido.' });
+          return;
+        }
+        const updated = await withRlsTransaction(session, async (client) => {
+          const cur = await client.query(
+            'SELECT modules FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          if (!cur.rows[0]) return null;
+          const nextModules = { ...cur.rows[0].modules, [body.moduleKey]: !cur.rows[0].modules?.[body.moduleKey] };
+          const upd = await client.query(
+            'UPDATE condominiums SET modules = $1::jsonb, updated_at = now() WHERE id = $2 AND organization_id = $3 RETURNING *',
+            [JSON.stringify(nextModules), condoId, session.organization_id]
+          );
+          await writeAuditLog(client, session, 'TOGGLE_MODULE', 'condominiums', condoId, {
+            moduleKey: body.moduleKey,
+            enabled: nextModules[body.moduleKey],
+          });
+          return mapCondo(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Condomínio não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { condominium: updated });
+        return;
+      }
+
+      // 10. Create Resident (Admin / Síndico) -> also creates login profile with demo password!
+      if (method === 'POST' && pathname === '/residents') {
+        if (!canPerformAction(session.role, 'manage_residents')) {
+          writeJson(res, 403, { error: 'Sem permissão para registar moradores.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        if (!body.name?.trim() || !body.unit?.trim()) {
+          writeJson(res, 400, { error: 'Nome e fracção obrigatórios.' });
+          return;
+        }
+        const email = String(body.email || `morador.${Date.now()}@kondo.co.ao`).trim().toLowerCase();
+        const created = await withRlsTransaction(session, async (client) => {
+          const ins = await client.query(
+            `INSERT INTO residents (
+               organization_id, condominium_id, unit, name, resident_type, bi_number, phone, email, vehicle_plate, biometric_status
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              body.unit.trim(),
+              body.name.trim(),
+              body.role || 'Proprietário',
+              String(body.bi || '005812940LA045').trim(),
+              String(body.phone || '+244 923 000 000').trim(),
+              email,
+              String(body.vehicle || 'Sem viatura').trim(),
+              body.biometricStatus || 'Pendente',
+            ]
+          );
+          const row = ins.rows[0];
+          await client.query(
+            `INSERT INTO user_profiles (
+               organization_id, condominium_id, resident_id, role, full_name, email, phone, job_title, password_hash
+             ) VALUES ($1, $2, $3, 'RESIDENT_OWNER', $4, $5, $6, $7, $8)
+             ON CONFLICT (email) DO NOTHING`,
+            [
+              session.organization_id,
+              condoId,
+              row.id,
+              row.name,
+              email,
+              row.phone,
+              `${row.resident_type} • ${row.unit}`,
+              hashPasswordScrypt('kondo123'),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_RESIDENT', 'residents', row.id, { unit: row.unit });
+          return mapResident(row);
+        }, pool);
+        writeJson(res, 201, { resident: created });
+        return;
+      }
+
+      // 11. Toggle Resident Biometric Status (Admin / Síndico)
+      const bioMatch = pathname.match(/^\/residents\/([^/]+)\/biometric$/);
+      if (method === 'PATCH' && bioMatch) {
+        if (!canPerformAction(session.role, 'manage_residents')) {
+          writeJson(res, 403, { error: 'Sem permissão para gerir biometria.' });
+          return;
+        }
+        const resId = bioMatch[1];
+        const updated = await withRlsTransaction(session, async (client) => {
+          const scopeClause =
+            session.role === 'TENANT_ADMIN'
+              ? 'id = $1 AND organization_id = $2'
+              : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
+          const params =
+            session.role === 'TENANT_ADMIN'
+              ? [resId, session.organization_id]
+              : [resId, session.organization_id, session.condominium_id];
+
+          const upd = await client.query(
+            `UPDATE residents
+                SET biometric_status = CASE WHEN biometric_status = 'Validada' THEN 'Pendente'::biometric_status ELSE 'Validada'::biometric_status END,
+                    updated_at = now()
+              WHERE ${scopeClause}
+              RETURNING *`,
+            params
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'TOGGLE_BIOMETRIC', 'residents', resId, {
+            biometricStatus: upd.rows[0].biometric_status,
+          });
+          return mapResident(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Morador não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { resident: updated });
+        return;
+      }
+
+      // 11b. Edit Resident (Admin / Síndico — syncs linked user_profiles account in same transaction)
+      const residentItemMatch = pathname.match(/^\/residents\/([^/]+)$/);
+      if (method === 'PATCH' && residentItemMatch) {
+        if (!canPerformAction(session.role, 'edit_resident')) {
+          writeJson(res, 403, { error: 'Sem permissão para editar moradores.' });
+          return;
+        }
+        const resId = residentItemMatch[1];
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim();
+        const unit = String(body.unit || '').trim();
+        const email = String(body.email || '').trim().toLowerCase();
+        const phone = String(body.phone || '').trim();
+        const bi = String(body.bi || '').trim();
+        const vehicle = String(body.vehicle || 'Sem viatura').trim();
+        const allowedTypes = ['Proprietário', 'Proprietária', 'Inquilino', 'Inquilina'];
+        const residentType = allowedTypes.includes(body.role) ? body.role : 'Proprietário';
+        const allowedBio = ['Pendente', 'Validada', 'Expirada'];
+
+        if (name.length < 2 || unit.length < 2) {
+          writeJson(res, 400, { error: 'Nome completo e fracção são obrigatórios.' });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
+          writeJson(res, 400, { error: 'Informe um e-mail válido para o morador.' });
+          return;
+        }
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const scopeClause =
+            session.role === 'TENANT_ADMIN'
+              ? 'id = $1 AND organization_id = $2'
+              : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
+          const scopeParams =
+            session.role === 'TENANT_ADMIN'
+              ? [resId, session.organization_id]
+              : [resId, session.organization_id, session.condominium_id];
+
+          const curRes = await client.query(`SELECT * FROM residents WHERE ${scopeClause}`, scopeParams);
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Morador não encontrado neste condomínio.' };
+
+          // Verifica e-mail duplicado no condomínio
+          const dupRes = await client.query(
+            'SELECT id FROM residents WHERE condominium_id = $1 AND lower(email) = $2 AND id <> $3',
+            [cur.condominium_id, email, resId]
+          );
+          if (dupRes.rows.length > 0) {
+            return { status: 409, error: 'Já existe outro morador com este e-mail neste condomínio.' };
+          }
+
+          // Verifica e-mail duplicado noutra conta de login (exceto a conta do próprio morador)
+          const dupProfile = await client.query(
+            'SELECT id FROM user_profiles WHERE lower(email) = $1 AND (resident_id IS NULL OR resident_id <> $2)',
+            [email, resId]
+          );
+          if (dupProfile.rows.length > 0) {
+            return { status: 409, error: 'Este e-mail já está em uso por outro utilizador na plataforma.' };
+          }
+
+          const nextBio = allowedBio.includes(body.biometricStatus)
+            ? body.biometricStatus
+            : cur.biometric_status;
+
+          const upd = await client.query(
+            `UPDATE residents
+                SET unit = $1,
+                    name = $2,
+                    resident_type = $3,
+                    bi_number = $4,
+                    phone = $5,
+                    email = $6,
+                    vehicle_plate = $7,
+                    biometric_status = $8::biometric_status,
+                    updated_at = now()
+              WHERE id = $9 AND organization_id = $10
+              RETURNING *`,
+            [
+              unit,
+              name,
+              residentType,
+              bi || cur.bi_number,
+              phone || cur.phone,
+              email,
+              vehicle || 'Sem viatura',
+              nextBio,
+              resId,
+              session.organization_id,
+            ]
+          );
+
+          // Mantém conta de login do morador sincronizada (nome, e-mail, telefone e fracção)
+          const linkedUpd = await client.query(
+            `UPDATE user_profiles
+                SET full_name = $1,
+                    email = $2,
+                    phone = $3,
+                    job_title = $4,
+                    updated_at = now()
+              WHERE resident_id = $5 AND organization_id = $6
+              RETURNING id`,
+            [
+              name,
+              email,
+              phone || cur.phone,
+              `${residentType} • ${unit}`,
+              resId,
+              session.organization_id,
+            ]
+          );
+
+          let updatedTeamUser = null;
+          if (linkedUpd.rows[0]) {
+            const meta = await client.query(
+              `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
+                 FROM user_profiles up
+                 LEFT JOIN condominiums c ON c.id = up.condominium_id
+                 LEFT JOIN residents r ON r.id = up.resident_id
+                WHERE up.id = $1`,
+              [linkedUpd.rows[0].id]
+            );
+            if (meta.rows[0]) updatedTeamUser = mapTeamUser(meta.rows[0]);
+          }
+
+          await writeAuditLog(client, session, 'UPDATE_RESIDENT', 'residents', resId, {
+            unit,
+            email,
+            residentType,
+          });
+
+          return {
+            status: 200,
+            resident: mapResident(upd.rows[0]),
+            user: updatedTeamUser,
+          };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { resident: result.resident, user: result.user });
+        return;
+      }
+
+      // 11c. Delete Resident (Admin / Síndico — blocks unpaid invoices & active visitors, revokes login, keeps paid history)
+      if (method === 'DELETE' && residentItemMatch) {
+        if (!canPerformAction(session.role, 'delete_resident')) {
+          writeJson(res, 403, { error: 'Sem permissão para excluir moradores.' });
+          return;
+        }
+        const resId = residentItemMatch[1];
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const scopeClause =
+            session.role === 'TENANT_ADMIN'
+              ? 'id = $1 AND organization_id = $2'
+              : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
+          const scopeParams =
+            session.role === 'TENANT_ADMIN'
+              ? [resId, session.organization_id]
+              : [resId, session.organization_id, session.condominium_id];
+
+          const curRes = await client.query(`SELECT * FROM residents WHERE ${scopeClause}`, scopeParams);
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Morador não encontrado neste condomínio.' };
+
+          // Regra 1: Bloqueia exclusão se houver faturas Pendentes ou Em atraso
+          const openInv = await client.query(
+            `SELECT COUNT(*)::int AS cnt
+               FROM invoices
+              WHERE organization_id = $1
+                AND condominium_id = $2
+                AND status IN ('Pendente', 'Em atraso')
+                AND (resident_id = $3 OR (unit = $4 AND resident_name = $5))`,
+            [session.organization_id, cur.condominium_id, resId, cur.unit, cur.name]
+          );
+          if ((openInv.rows[0]?.cnt || 0) > 0) {
+            return {
+              status: 409,
+              error: `Não é possível excluir ${cur.name}: existem ${openInv.rows[0].cnt} quota(s) em aberto (Pendente ou Em atraso). Regularize primeiro em KONDO Pay.`,
+            };
+          }
+
+          // Regra 2: Bloqueia exclusão se houver visita/prestador da fracção atualmente dentro do condomínio
+          const activeVisits = await client.query(
+            `SELECT COUNT(*)::int AS cnt
+               FROM access_logs
+              WHERE organization_id = $1
+                AND condominium_id = $2
+                AND status = 'No condomínio'
+                AND (resident_id = $3 OR unit = $4)`,
+            [session.organization_id, cur.condominium_id, resId, cur.unit]
+          );
+          if ((activeVisits.rows[0]?.cnt || 0) > 0) {
+            return {
+              status: 409,
+              error: `Não é possível excluir ${cur.name}: há visitante ou prestador autorizado por ${cur.unit} atualmente dentro do condomínio.`,
+            };
+          }
+
+          // Regra 3: Revoga imediatamente o login KONDO Morador vinculado e exclui o registo (faturas pagas ficam preservadas)
+          const delUser = await client.query(
+            'DELETE FROM user_profiles WHERE resident_id = $1 AND organization_id = $2 RETURNING id',
+            [resId, session.organization_id]
+          );
+          await client.query(
+            'DELETE FROM residents WHERE id = $1 AND organization_id = $2',
+            [resId, session.organization_id]
+          );
+
+          await writeAuditLog(client, session, 'DELETE_RESIDENT', 'residents', resId, {
+            name: cur.name,
+            unit: cur.unit,
+            email: cur.email,
+            revokedUserIds: delUser.rows.map((r) => r.id),
+          });
+
+          return {
+            status: 200,
+            deletedId: resId,
+            removedUserIds: delUser.rows.map((r) => r.id),
+          };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, {
+          ok: true,
+          id: result.deletedId,
+          removedUserIds: result.removedUserIds,
+        });
+        return;
+      }
+
+      // 12. Create Invoice (Admin / Síndico)
+      if (method === 'POST' && pathname === '/invoices') {
+        if (!canPerformAction(session.role, 'create_invoice')) {
+          writeJson(res, 403, { error: 'Sem permissão para emitir cobranças.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          const condoRes = await client.query(
+            'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          const condo = condoRes.rows[0];
+          if (!condo) return null;
+
+          const matchedRes = await client.query(
+            'SELECT id FROM residents WHERE condominium_id = $1 AND (unit = $2 OR name = $3) LIMIT 1',
+            [condoId, String(body.unit || '').trim(), String(body.residentName || '').trim()]
+          );
+
+          const ins = await client.query(
+            `INSERT INTO invoices (
+               organization_id, condominium_id, resident_id, unit, resident_name, description,
+               amount_kz, due_date, status, payment_method, multicaixa_entity, multicaixa_reference
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Pendente', 'Referência Multicaixa', $9, $10)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              matchedRes.rows[0]?.id || null,
+              String(body.unit || 'Bloco A • Apt 101').trim(),
+              String(body.residentName || 'Condómino').trim(),
+              String(body.description || 'Quota Ordinária Mensal').trim(),
+              Math.max(100, Number(body.amountKz) || Number(condo.monthly_fee_kz)),
+              body.dueDate || '2026-12-28',
+              condo.multicaixa_entity,
+              generateMulticaixaRef(),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_INVOICE', 'invoices', ins.rows[0].id);
+          return mapInvoice(ins.rows[0]);
+        }, pool);
+        if (!created) {
+          writeJson(res, 404, { error: 'Condomínio não encontrado.' });
+          return;
+        }
+        writeJson(res, 201, { invoice: created });
+        return;
+      }
+
+      // 13. Emit Monthly Batch Invoices (TENANT_ADMIN only)
+      if (method === 'POST' && pathname === '/invoices/batch') {
+        if (!canPerformAction(session.role, 'emit_batch_billing')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode emitir quotas em lote.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const condoId = body.condominiumId || session.condominium_id;
+        const createdList = await withRlsTransaction(session, async (client) => {
+          const condoRes = await client.query(
+            'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          const condo = condoRes.rows[0];
+          if (!condo) return [];
+
+          const resRows = await client.query(
+            'SELECT * FROM residents WHERE organization_id = $1 AND condominium_id = $2',
+            [session.organization_id, condoId]
+          );
+          const out = [];
+          for (const r of resRows.rows) {
+            const ins = await client.query(
+              `INSERT INTO invoices (
+                 organization_id, condominium_id, resident_id, unit, resident_name, description,
+                 amount_kz, due_date, status, payment_method, multicaixa_entity, multicaixa_reference
+               ) VALUES ($1, $2, $3, $4, $5, 'Quota Ordinária • Janeiro 2027', $6, '2027-01-10', 'Pendente', 'Referência Multicaixa', $7, $8)
+               RETURNING *`,
+              [
+                session.organization_id,
+                condoId,
+                r.id,
+                r.unit,
+                r.name,
+                Number(condo.monthly_fee_kz),
+                condo.multicaixa_entity,
+                generateMulticaixaRef(),
+              ]
+            );
+            out.push(mapInvoice(ins.rows[0]));
+          }
+          await writeAuditLog(client, session, 'EMIT_BATCH_INVOICES', 'condominiums', condoId, {
+            count: out.length,
+          });
+          return out;
+        }, pool);
+        writeJson(res, 201, { invoices: createdList });
+        return;
+      }
+
+      // 14. Mark Invoice Paid / Refunded (RBAC + Resident Ownership Verified!)
+      const invStatusMatch = pathname.match(/^\/invoices\/([^/]+)\/status$/);
+      if (method === 'PATCH' && invStatusMatch) {
+        const invId = invStatusMatch[1];
+        const body = await readJsonBody(req);
+        const nextStatus = body.status;
+        if (!['Pago', 'Pendente', 'Em atraso'].includes(nextStatus)) {
+          writeJson(res, 400, { error: 'Estado de fatura inválido.' });
+          return;
+        }
+        const requiredAction = nextStatus === 'Pago' ? 'pay_invoice' : 'refund_invoice';
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const cur = await client.query(
+            'SELECT * FROM invoices WHERE id = $1 AND organization_id = $2',
+            [invId, session.organization_id]
+          );
+          const inv = cur.rows[0];
+          if (!inv) return { status: 404, error: 'Fatura não encontrada.' };
+
+          if (session.role === 'CONDO_MANAGER' && inv.condominium_id !== session.condominium_id) {
+            return { status: 403, error: 'Acesso negado a outro condomínio.' };
+          }
+
+          if (session.role === 'RESIDENT_OWNER') {
+            if (nextStatus !== 'Pago' || inv.resident_id !== session.resident_id) {
+              return { status: 403, error: 'Morador só pode liquidar as próprias quotas.' };
+            }
+          } else if (!canPerformAction(session.role, requiredAction)) {
+            return { status: 403, error: 'Sem permissão para alterar o estado desta fatura.' };
+          }
+
+          const today = new Date().toISOString().slice(0, 10);
+          const upd = await client.query(
+            `UPDATE invoices
+                SET status = $1::invoice_status,
+                    paid_at = CASE WHEN $1 = 'Pago' THEN $2::date ELSE NULL END,
+                    payment_method = CASE WHEN $1 = 'Pago' THEN 'Multicaixa Express' ELSE payment_method END,
+                    updated_at = now()
+              WHERE id = $3
+              RETURNING *`,
+            [nextStatus, today, invId]
+          );
+          await writeAuditLog(client, session, 'UPDATE_INVOICE_STATUS', 'invoices', invId, {
+            status: nextStatus,
+          });
+          return { status: 200, invoice: mapInvoice(upd.rows[0]) };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { invoice: result.invoice });
+        return;
+      }
+
+      // 15. Create Access QR Pass
+      if (method === 'POST' && pathname === '/access-logs') {
+        const body = await readJsonBody(req);
+        if (!body.visitorName?.trim()) {
+          writeJson(res, 400, { error: 'Nome do visitante obrigatório.' });
+          return;
+        }
+        const isResident = session.role === 'RESIDENT_OWNER';
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+
+        const created = await withRlsTransaction(session, async (client) => {
+          const condoRes = await client.query('SELECT code, syndic_name FROM condominiums WHERE id = $1', [condoId]);
+          const condo = condoRes.rows[0];
+          if (!condo) return null;
+
+          let unit = String(body.unit || '').trim();
+          let authorizedBy = String(body.authorizedBy || condo.syndic_name).trim();
+          let residentId = null;
+
+          if (isResident) {
+            const resRow = await client.query('SELECT id, unit, name FROM residents WHERE id = $1', [
+              session.resident_id,
+            ]);
+            if (!resRow.rows[0]) return null;
+            residentId = resRow.rows[0].id;
+            unit = resRow.rows[0].unit;
+            authorizedBy = resRow.rows[0].name;
+          } else {
+            const matchRes = await client.query(
+              'SELECT id FROM residents WHERE condominium_id = $1 AND unit = $2 LIMIT 1',
+              [condoId, unit]
+            );
+            residentId = matchRes.rows[0]?.id || null;
+          }
+
+          const now = new Date();
+          const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const ins = await client.query(
+            `INSERT INTO access_logs (
+               organization_id, condominium_id, resident_id, visitor_name, document_bi,
+               access_type, unit, authorized_by, gate, qr_code, time_label, status
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Autorizado')
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              residentId,
+              body.visitorName.trim(),
+              String(body.documentBi || 'BI pendente na guarita').trim(),
+              body.type || 'Visitante',
+              unit || 'Portaria',
+              authorizedBy,
+              body.gate || 'Portaria Principal (QR)',
+              generateQrCode(condo.code),
+              timeLabel,
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_ACCESS_PASS', 'access_logs', ins.rows[0].id);
+          return mapAccessLog(ins.rows[0]);
+        }, pool);
+        if (!created) {
+          writeJson(res, 404, { error: 'Condomínio ou unidade não encontrados.' });
+          return;
+        }
+        writeJson(res, 201, { accessLog: created });
+        return;
+      }
+
+      // 16. Update Access Status (Entrada / Saída — Admin / Síndico / Portaria)
+      const accMatch = pathname.match(/^\/access-logs\/([^/]+)\/status$/);
+      if (method === 'PATCH' && accMatch) {
+        if (!canPerformAction(session.role, 'operate_gate')) {
+          writeJson(res, 403, { error: 'Sem permissão para operar a portaria.' });
+          return;
+        }
+        const accId = accMatch[1];
+        const body = await readJsonBody(req);
+        if (!['Autorizado', 'No condomínio', 'Saída registada'].includes(body.status)) {
+          writeJson(res, 400, { error: 'Estado de acesso inválido.' });
+          return;
+        }
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE access_logs
+                SET status = $1::access_status,
+                    entered_at = CASE WHEN $1 = 'No condomínio' THEN now() ELSE entered_at END,
+                    exited_at = CASE WHEN $1 = 'Saída registada' THEN now() ELSE exited_at END
+              WHERE id = $2 AND organization_id = $3
+              RETURNING *`,
+            [body.status, accId, session.organization_id]
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'UPDATE_ACCESS_STATUS', 'access_logs', accId, {
+            status: body.status,
+          });
+          return mapAccessLog(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Registo de acesso não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { accessLog: updated });
+        return;
+      }
+
+      // 17. Create Reservation
+      if (method === 'POST' && pathname === '/reservations') {
+        if (!canPerformAction(session.role, 'create_reservation')) {
+          writeJson(res, 403, { error: 'Sem permissão para criar reservas.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const isResident = session.role === 'RESIDENT_OWNER';
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+
+        const created = await withRlsTransaction(session, async (client) => {
+          let unit = String(body.unit || '').trim();
+          let residentName = String(body.residentName || '').trim();
+          let residentId = null;
+
+          if (isResident) {
+            const resRow = await client.query('SELECT id, unit, name FROM residents WHERE id = $1', [
+              session.resident_id,
+            ]);
+            if (!resRow.rows[0]) return null;
+            residentId = resRow.rows[0].id;
+            unit = resRow.rows[0].unit;
+            residentName = resRow.rows[0].name;
+          } else {
+            const matchRes = await client.query(
+              'SELECT id FROM residents WHERE condominium_id = $1 AND (unit = $2 OR name = $3) LIMIT 1',
+              [condoId, unit, residentName]
+            );
+            residentId = matchRes.rows[0]?.id || null;
+          }
+
+          const status = isResident ? 'Pendente' : 'Confirmada';
+          const ins = await client.query(
+            `INSERT INTO reservations (
+               organization_id, condominium_id, resident_id, area, unit, resident_name,
+               reservation_date, time_slot, fee_kz, status
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::reservation_status)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              residentId,
+              String(body.area || 'Salão de Festas Principal').trim(),
+              unit || 'Unidade',
+              residentName || 'Morador',
+              body.date || '2026-12-27',
+              body.slot || '14:00 – 20:00',
+              Math.max(0, Number(body.feeKz) || 0),
+              status,
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_RESERVATION', 'reservations', ins.rows[0].id, {
+            status,
+          });
+          return mapReservation(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { reservation: created });
+        return;
+      }
+
+      // 18. Approve / Reject Reservation (Admin / Síndico)
+      const rsvMatch = pathname.match(/^\/reservations\/([^/]+)\/status$/);
+      if (method === 'PATCH' && rsvMatch) {
+        if (!canPerformAction(session.role, 'approve_reservation')) {
+          writeJson(res, 403, { error: 'Sem permissão para aprovar ou recusar reservas.' });
+          return;
+        }
+        const rsvId = rsvMatch[1];
+        const body = await readJsonBody(req);
+        if (!['Confirmada', 'Recusada', 'Pendente'].includes(body.status)) {
+          writeJson(res, 400, { error: 'Estado de reserva inválido.' });
+          return;
+        }
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE reservations SET status = $1::reservation_status, updated_at = now()
+              WHERE id = $2 AND organization_id = $3
+              RETURNING *`,
+            [body.status, rsvId, session.organization_id]
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'UPDATE_RESERVATION_STATUS', 'reservations', rsvId, {
+            status: body.status,
+          });
+          return mapReservation(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Reserva não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { reservation: updated });
+        return;
+      }
+
+      // 19. Create Ticket / Maintenance
+      if (method === 'POST' && pathname === '/tickets') {
+        const body = await readJsonBody(req);
+        if (!body.title?.trim()) {
+          writeJson(res, 400, { error: 'Título da ocorrência obrigatório.' });
+          return;
+        }
+        const isResident = session.role === 'RESIDENT_OWNER';
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          let location = String(body.location || 'Áreas Comuns').trim();
+          let residentId = null;
+          if (isResident) {
+            const resRow = await client.query('SELECT id, unit FROM residents WHERE id = $1', [
+              session.resident_id,
+            ]);
+            residentId = resRow.rows[0]?.id || null;
+            if (!body.location?.trim() && resRow.rows[0]?.unit) location = resRow.rows[0].unit;
+          }
+          const ins = await client.query(
+            `INSERT INTO tickets (
+               organization_id, condominium_id, resident_id, title, category, location, priority, assignee, status
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Aberta')
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              residentId,
+              body.title.trim(),
+              String(body.category || 'Manutenção Predial').trim(),
+              location,
+              ['Alta', 'Média', 'Baixa'].includes(body.priority) ? body.priority : 'Média',
+              isResident ? 'Equipa Técnica Interna' : String(body.assignee || 'Equipa Técnica Interna').trim(),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_TICKET', 'tickets', ins.rows[0].id);
+          return mapTicket(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { ticket: created });
+        return;
+      }
+
+      // 20. Cycle Ticket Status (Admin / Síndico / Portaria)
+      const tktMatch = pathname.match(/^\/tickets\/([^/]+)\/cycle$/);
+      if (method === 'PATCH' && tktMatch) {
+        if (!canPerformAction(session.role, 'cycle_ticket')) {
+          writeJson(res, 403, { error: 'Sem permissão para alterar estado da ocorrência.' });
+          return;
+        }
+        const tktId = tktMatch[1];
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE tickets
+                SET status = CASE status
+                  WHEN 'Aberta' THEN 'Em andamento'::ticket_status
+                  WHEN 'Em andamento' THEN 'Concluída'::ticket_status
+                  ELSE 'Aberta'::ticket_status
+                END,
+                updated_at = now()
+              WHERE id = $1 AND organization_id = $2
+              RETURNING *`,
+            [tktId, session.organization_id]
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'CYCLE_TICKET', 'tickets', tktId, {
+            status: upd.rows[0].status,
+          });
+          return mapTicket(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Ocorrência não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { ticket: updated });
+        return;
+      }
+
+      // 21. Create Announcement (Admin / Síndico)
+      if (method === 'POST' && pathname === '/announcements') {
+        if (!canPerformAction(session.role, 'create_announcement')) {
+          writeJson(res, 403, { error: 'Sem permissão para publicar comunicados.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.title?.trim() || !body.body?.trim()) {
+          writeJson(res, 400, { error: 'Assunto e mensagem obrigatórios.' });
+          return;
+        }
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          const ins = await client.query(
+            `INSERT INTO announcements (organization_id, condominium_id, title, channel, audience, body, read_rate)
+             VALUES ($1, $2, $3, $4, $5, $6, 18)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              body.title.trim(),
+              String(body.channel || 'KONDO Morador + WhatsApp').trim(),
+              String(body.audience || 'Todos os moradores').trim(),
+              body.body.trim(),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_ANNOUNCEMENT', 'announcements', ins.rows[0].id);
+          return mapAnnouncement(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { announcement: created });
+        return;
+      }
+
+      // 22. Request Service Provider Order (Admin / Síndico)
+      if (method === 'POST' && pathname === '/services/order') {
+        if (!canPerformAction(session.role, 'request_service')) {
+          writeJson(res, 403, { error: 'Sem permissão para solicitar ordens a fornecedores.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          const condoRes = await client.query('SELECT name FROM condominiums WHERE id = $1', [condoId]);
+          const condoName = condoRes.rows[0]?.name || 'Condomínio';
+          const ins = await client.query(
+            `INSERT INTO tickets (organization_id, condominium_id, title, category, location, priority, assignee, status)
+             VALUES ($1, $2, $3, $4, $5, 'Média', $6, 'Aberta')
+             RETURNING *`,
+            [
+              session.organization_id,
+              condoId,
+              `Solicitação ${body.category || 'Serviço'} — ${body.name || 'Parceiro'}`,
+              String(body.category || 'Serviços'),
+              condoName,
+              String(body.name || 'Parceiro KONDO Services'),
+            ]
+          );
+          await writeAuditLog(client, session, 'REQUEST_SERVICE', 'tickets', ins.rows[0].id, {
+            provider: body.name,
+          });
+          return mapTicket(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { ticket: created });
+        return;
+      }
+
+      writeJson(res, 404, { error: `Rota não encontrada: ${method} /api/kondo${pathname}` });
+    } catch (err) {
+      const code = err?.statusCode || (err?.code === '23505' ? 409 : 500);
+      writeJson(res, code, {
+        error:
+          code === 409
+            ? 'Registo duplicado (e-mail, código ou referência já existente).'
+            : err?.message || 'Erro interno no servidor KONDO.',
+      });
+    }
+  };
+}

@@ -1,0 +1,671 @@
+/* ==========================================================================
+   KONDO Login — Layout Minimalista Centrado (Identidade KONDO + Tipografia Poppins no /login)
+   Paleta: Navy #142B4A | Teal #167C80 | Mint #42B8A5 | Light #F4F7FA | White #FFFFFF
+   Tipografia do /login: Poppins (400, 500, 600, 700) conforme referência visual
+   ========================================================================== */
+@import "../design-system/tokens.css";
+
+.kl-page {
+  min-height: 100vh;
+  background: #142b4a;
+  font-family: "Poppins", var(--kondo-font-sans, "Manrope"), system-ui, sans-serif;
+  color: var(--kondo-text-body, #253447);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px 88px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Interactive KONDO Background Layer (Navy #142B4A -> Teal #167C80 -> Mint #42B8A5) */
+.kl-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 70% at 15% 15%, rgba(22, 124, 128, 0.55) 0%, rgba(20, 43, 74, 0) 62%),
+    radial-gradient(ellipse 75% 65% at 88% 85%, rgba(66, 184, 165, 0.34) 0%, rgba(20, 43, 74, 0) 60%),
+    linear-gradient(140deg, #0d1e36 0%, #142b4a 46%, #12485c 82%, #167c80 100%);
+}
+
+.kl-bg-grid {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(to right, rgba(66, 184, 165, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(66, 184, 165, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 18%, rgba(0, 0, 0, 0.14) 84%);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 18%, rgba(0, 0, 0, 0.14) 84%);
+  animation: klGridDrift 28s linear infinite;
+}
+
+.kl-bg-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(76px);
+  will-change: transform;
+}
+
+.kl-bg-orb-1 {
+  width: 520px;
+  height: 520px;
+  top: -150px;
+  left: -110px;
+  background: radial-gradient(circle, rgba(66, 184, 165, 0.42) 0%, rgba(66, 184, 165, 0) 70%);
+  animation: klOrbFloatA 16s ease-in-out infinite alternate;
+}
+
+.kl-bg-orb-2 {
+  width: 560px;
+  height: 560px;
+  right: -140px;
+  bottom: -160px;
+  background: radial-gradient(circle, rgba(22, 124, 128, 0.56) 0%, rgba(22, 124, 128, 0) 72%);
+  animation: klOrbFloatB 20s ease-in-out infinite alternate;
+}
+
+.kl-bg-orb-3 {
+  width: 400px;
+  height: 400px;
+  top: 42%;
+  right: 10%;
+  background: radial-gradient(circle, rgba(66, 184, 165, 0.24) 0%, rgba(66, 184, 165, 0) 72%);
+  animation: klOrbFloatC 18s ease-in-out infinite alternate;
+}
+
+.kl-bg-arch {
+  position: absolute;
+  width: 240px;
+  height: auto;
+  color: rgba(66, 184, 165, 0.2);
+  will-change: transform;
+}
+
+.kl-bg-arch-left {
+  left: 5%;
+  bottom: -18px;
+  animation: klArchDrift 14s ease-in-out infinite alternate;
+}
+
+.kl-bg-arch-right {
+  right: 6%;
+  top: 8%;
+  width: 190px;
+  color: rgba(255, 255, 255, 0.13);
+  animation: klArchDrift 17s ease-in-out infinite alternate-reverse;
+}
+
+.kl-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes klGridDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(48px, 48px, 0);
+  }
+}
+
+@keyframes klOrbFloatA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(70px, 54px, 0) scale(1.12);
+  }
+}
+
+@keyframes klOrbFloatB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-76px, -48px, 0) scale(1.1);
+  }
+}
+
+@keyframes klOrbFloatC {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(-44px, -60px, 0) scale(1.12);
+  }
+}
+
+@keyframes klArchDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -18px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kl-bg-grid,
+  .kl-bg-orb,
+  .kl-bg-arch {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .kl-bg-arch {
+    display: none;
+  }
+}
+
+.kl-page * {
+  box-sizing: border-box;
+}
+
+/* Discrete back link in top-left */
+.kl-back-corner {
+  position: fixed;
+  top: 20px;
+  left: 22px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.kl-back-corner:hover {
+  color: #ffffff;
+  background: rgba(66, 184, 165, 0.24);
+  border-color: #42b8a5;
+}
+
+/* Centered vertical stack: Logo above card -> White card */
+.kl-center {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 524px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kl-logo-top {
+  margin-bottom: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 20px rgba(8, 20, 38, 0.35));
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.kl-logo-top:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+/* Crisp Minimalist White Card popping against KONDO Navy -> Teal backdrop */
+.kl-card {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(66, 184, 165, 0.24);
+  box-shadow: 0 24px 64px rgba(7, 17, 32, 0.44), 0 4px 16px rgba(7, 17, 32, 0.22);
+  padding: 44px 48px 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.kl-heading {
+  text-align: center;
+  margin-bottom: 34px;
+}
+
+.kl-heading h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #142b4a;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.kl-heading p {
+  font-size: 15px;
+  font-weight: 400;
+  color: #536379;
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+
+/* Active session mini-banner (only when already signed in) */
+.kl-session-banner {
+  background: #edf9f6;
+  border: 1px solid #a8e2d8;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kl-session-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  color: #142b4a;
+}
+
+.kl-session-info strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kl-session-info span {
+  font-size: 11px;
+  color: #167c80;
+  font-weight: 700;
+}
+
+.kl-session-go {
+  border: 0;
+  border-radius: 9999px;
+  background: #142b4a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease;
+}
+
+.kl-session-go:hover {
+  background: #167c80;
+}
+
+/* Form & Floating-Label Outlined/Filled Inputs (matching screenshot exactly) */
+.kl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kl-float-field {
+  position: relative;
+  width: 100%;
+}
+
+.kl-float-input,
+.kl-float-select {
+  width: 100%;
+  height: 48px;
+  padding: 0 15px;
+  border-radius: 6px;
+  border: 1.5px solid #d5dde5;
+  background: #eef1f5;
+  color: #142b4a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  outline: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.kl-float-input:-webkit-autofill,
+.kl-float-input:-webkit-autofill:hover,
+.kl-float-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  -webkit-text-fill-color: #142b4a;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.kl-float-input.has-eye {
+  padding-right: 44px;
+}
+
+.kl-float-input:focus,
+.kl-float-input:not(:placeholder-shown),
+.kl-float-select:focus,
+.kl-float-select.filled {
+  background: #ffffff;
+}
+
+.kl-float-input:focus,
+.kl-float-select:focus {
+  border-color: #167c80;
+  box-shadow: 0 0 0 2px rgba(66, 184, 165, 0.18);
+}
+
+.kl-float-label {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #7789a3;
+  pointer-events: none;
+  padding: 0 4px;
+  line-height: 1;
+  transition: top 0.16s ease, transform 0.16s ease, font-size 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.kl-float-input:focus + .kl-float-label,
+.kl-float-input:not(:placeholder-shown) + .kl-float-label,
+.kl-float-select + .kl-float-label {
+  top: 0;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 500;
+  background: #ffffff;
+  color: #637792;
+}
+
+.kl-float-input:focus + .kl-float-label,
+.kl-float-select:focus + .kl-float-label {
+  color: #167c80;
+}
+
+.kl-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #637792;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.kl-eye-btn:hover {
+  color: #142b4a;
+  background: rgba(20, 43, 74, 0.06);
+}
+
+@keyframes klFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Primary Dark Pill Button (Navy #142B4A -> Hover Teal #167C80) */
+.kl-submit {
+  width: 100%;
+  height: 46px;
+  margin-top: 20px;
+  border-radius: 9999px;
+  border: 0;
+  background: #142b4a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.kl-submit:hover {
+  background: #167c80;
+  box-shadow: 0 6px 18px rgba(22, 124, 128, 0.22);
+}
+
+.kl-submit:active {
+  transform: translateY(1px);
+}
+
+/* Links below primary button — centered exactly like screenshot */
+.kl-forgot-row {
+  text-align: center;
+  margin-top: 18px;
+}
+
+.kl-forgot-link {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #142b4a;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.kl-forgot-link:hover {
+  color: #167c80;
+  text-decoration: underline;
+}
+
+.kl-register-row {
+  text-align: center;
+  margin-top: 32px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #536379;
+}
+
+.kl-register-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #167c80;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.kl-register-link:hover {
+  color: #142b4a;
+  text-decoration: underline;
+}
+
+/* Alerts */
+.kl-error {
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  color: #b42318;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  line-height: 1.4;
+}
+
+.kl-success {
+  background: #ecfdf5;
+  border: 1px solid #a6f4c5;
+  color: #1b993b;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Subtle collapsible demo accounts drawer below card (collapsed by default!) */
+.kl-demo-wrap {
+  width: 100%;
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kl-demo-toggle {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7789a3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.kl-demo-toggle:hover {
+  color: #167c80;
+}
+
+.kl-demo-panel {
+  width: 100%;
+  margin-top: 8px;
+  background: #ffffff;
+  border: 1px solid #dce5ee;
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(20, 43, 74, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: klFadeIn 0.2s ease both;
+}
+
+.kl-demo-caption {
+  font-size: 11px;
+  font-weight: 700;
+  color: #536379;
+  padding: 0 4px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.kl-demo-caption code {
+  background: #edf9f6;
+  color: #142b4a;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-weight: 800;
+}
+
+.kl-demo-btn {
+  width: 100%;
+  border: 1px solid #eaf0f6;
+  background: #f4f7fa;
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.kl-demo-btn:hover,
+.kl-demo-btn.active {
+  background: #edf9f6;
+  border-color: #42b8a5;
+}
+
+.kl-demo-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kl-demo-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #142b4a;
+}
+
+.kl-demo-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #d6f1ec;
+  color: #142b4a;
+}
+
+.kl-demo-mail {
+  font-size: 11px;
+  font-weight: 600;
+  color: #637792;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  .kl-page {
+    padding: 64px 14px 96px;
+  }
+  .kl-card {
+    padding: 30px 22px 26px;
+  }
+  .kl-back-corner {
+    top: 12px;
+    left: 12px;
+  }
+}

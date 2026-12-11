@@ -2,7 +2,7 @@
  * KONDO AI — Motor de Conversação Livre ao Vivo (sem menus ou SMS pré-estabelecidos)
  * 1. Chama o endpoint seguro do servidor (/api/kondo-ai) usando Gemini 2.5 Flash ou OpenAI GPT-4o-mini.
  * 2. Se nenhuma chave de API estiver configurada ainda, mantém diálogo livre multi-turno contextual
- *    lendo os dados reais do condomínio ativo em /admin (sem botões prontos nem respostas robóticas).
+ *    respeitando estritamente o isolamento de privacidade por perfil autenticado (RBAC).
  */
 
 const ADMIN_STORAGE_KEY = 'kondo_admin_state_v2';
@@ -26,52 +26,107 @@ export function setRuntimeApiKey(key) {
   }
 }
 
-export function readLiveCondoSnapshot() {
+/**
+ * Função pura e testável que gera apenas o snapshot autorizado para o perfil autenticado.
+ * - Visitante não autenticado ou fora de /admin => null (ZERO vazamento financeiro!)
+ * - TENANT_ADMIN / CONDO_MANAGER => resumo do condomínio ativo
+ * - RESIDENT_OWNER => apenas saldo/passes da própria fracção
+ * - STAFF_CONCIERGE => apenas portaria/ocorrências (sem dados financeiros)
+ */
+export function computeLiveCondoSnapshot(st, route = 'site') {
+  if (!st || route !== 'admin' || !st.sessionUser) return null;
+
+  const role = st.sessionUser.role || st.activeRole;
+  const org = st.organizations?.find((o) => o.id === st.activeOrgId) || st.organizations?.[0];
+  const condo = st.condominiums?.find((c) => c.id === st.activeCondoId) || st.condominiums?.[0];
+  if (!org || !condo) return null;
+
+  const scopedResidents = (st.residents || []).filter(
+    (r) => r.organization_id === org.id && r.condominium_id === condo.id
+  );
+  const scopedInvoices = (st.invoices || []).filter(
+    (i) => i.organization_id === org.id && i.condominium_id === condo.id
+  );
+  const scopedAccessLogs = (st.accessLogs || []).filter(
+    (a) => a.organization_id === org.id && a.condominium_id === condo.id
+  );
+  const scopedTickets = (st.tickets || []).filter(
+    (t) => t.organization_id === org.id && t.condominium_id === condo.id
+  );
+
+  // Perfil Morador: estritamente isolado à própria fracção
+  if (role === 'RESIDENT_OWNER') {
+    const res =
+      scopedResidents.find((r) => r.id === (st.sessionUser.resident_id || st.activeResidentId)) ||
+      scopedResidents[0];
+    if (!res) return null;
+
+    const myInvoices = scopedInvoices.filter(
+      (i) => i.unit === res.unit || i.residentName === res.name
+    );
+    const myUnpaid = myInvoices.filter((i) => i.status !== 'Pago');
+    const myOpenKz = myUnpaid.reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
+    const myActivePasses = scopedAccessLogs.filter(
+      (a) => (a.unit === res.unit || a.authorizedBy === res.name) && a.status !== 'Saída registada'
+    ).length;
+
+    return {
+      scope: 'resident',
+      condoName: condo.name,
+      unit: res.unit,
+      residentName: res.name,
+      entity: condo.multicaixaEntity,
+      myOpenKz,
+      myUnpaidCount: myUnpaid.length,
+      myActivePasses,
+    };
+  }
+
+  const insideNow = scopedAccessLogs.filter((a) => a.status === 'No condomínio').length;
+  const openTickets = scopedTickets.filter((t) => t.status !== 'Concluída').length;
+
+  // Perfil Portaria: apenas indicadores de portaria/manutenção (zero dados financeiros)
+  if (role === 'STAFF_CONCIERGE') {
+    return {
+      scope: 'concierge',
+      condoName: condo.name,
+      insideNow,
+      openTickets,
+    };
+  }
+
+  // Perfis Gestão (KONDO Admin / KONDO Síndico)
+  const paidKz = scopedInvoices
+    .filter((i) => i.status === 'Pago')
+    .reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
+  const overdueList = scopedInvoices.filter((i) => i.status === 'Em atraso');
+  const overdueKz = overdueList.reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
+
+  return {
+    scope: 'management',
+    orgName: org.name,
+    condoName: condo.name,
+    location: condo.location,
+    entity: condo.multicaixaEntity,
+    monthlyFeeKz: condo.monthlyFeeKz,
+    occupiedUnits: condo.occupiedUnits,
+    totalUnits: condo.totalUnits,
+    residentsCount: scopedResidents.length,
+    paidKz,
+    overdueKz,
+    overdueCount: overdueList.length,
+    insideNow,
+    openTickets,
+    syndicName: condo.syndicName,
+  };
+}
+
+export function readLiveCondoSnapshot(route = 'site') {
   try {
     const raw = window.localStorage.getItem(ADMIN_STORAGE_KEY);
     if (!raw) return null;
     const st = JSON.parse(raw);
-    const org = st.organizations?.find((o) => o.id === st.activeOrgId) || st.organizations?.[0];
-    const condo = st.condominiums?.find((c) => c.id === st.activeCondoId) || st.condominiums?.[0];
-    if (!org || !condo) return null;
-
-    const residents = (st.residents || []).filter(
-      (r) => r.organization_id === org.id && r.condominium_id === condo.id
-    );
-    const invoices = (st.invoices || []).filter(
-      (i) => i.organization_id === org.id && i.condominium_id === condo.id
-    );
-    const accessLogs = (st.accessLogs || []).filter(
-      (a) => a.organization_id === org.id && a.condominium_id === condo.id
-    );
-    const tickets = (st.tickets || []).filter(
-      (t) => t.organization_id === org.id && t.condominium_id === condo.id
-    );
-
-    const paidKz = invoices
-      .filter((i) => i.status === 'Pago')
-      .reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
-    const overdueList = invoices.filter((i) => i.status === 'Em atraso');
-    const overdueKz = overdueList.reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
-    const insideNow = accessLogs.filter((a) => a.status === 'No condomínio').length;
-    const openTickets = tickets.filter((t) => t.status !== 'Concluída').length;
-
-    return {
-      orgName: org.name,
-      condoName: condo.name,
-      location: condo.location,
-      entity: condo.multicaixaEntity,
-      monthlyFeeKz: condo.monthlyFeeKz,
-      occupiedUnits: condo.occupiedUnits,
-      totalUnits: condo.totalUnits,
-      residentsCount: residents.length,
-      paidKz,
-      overdueKz,
-      overdueCount: overdueList.length,
-      insideNow,
-      openTickets,
-      syndicName: condo.syndicName,
-    };
+    return computeLiveCondoSnapshot(st, route);
   } catch {
     return null;
   }
@@ -110,7 +165,7 @@ function extractVisitorMemory(history, currentText) {
   return { email, name, role, turns: allUser.length };
 }
 
-function buildLiveConversationalFallback(userMessage, history, route, snapshot) {
+export function buildLiveConversationalFallback(userMessage, history, route, snapshot) {
   const raw = userMessage.trim();
   const q = norm(raw);
   const mem = extractVisitorMemory(history, raw);
@@ -120,7 +175,7 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
   if (EMAIL_RE.test(raw)) {
     const foundEmail = raw.match(EMAIL_RE)[0];
     return {
-      text: `Obrigado${greetName}! Registei o e-mail ${foundEmail} nesta conversa. Você procura usar a KONDO para gerir uma administradora multi-condomínio, um condomínio específico como síndico ou acessar como morador?`,
+      text: `Obrigado${greetName}! Registei o e-mail ${foundEmail} nesta conversa. Você procura usar a KONDO para gerir uma administradora multi-condomínio, um condomínio específico como síndico ou aceder como morador?`,
       detectedEmail: foundEmail,
       provider: 'local',
     };
@@ -142,9 +197,21 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
         provider: 'local',
       };
     }
+    if (route === 'admin' && snapshot?.scope === 'resident') {
+      return {
+        text: `Olá, ${snapshot.residentName.split(' ')[0]}! Estou ligada à sua fracção (${snapshot.unit} — ${snapshot.condoName}). Posso ajudar com as suas quotas Multicaixa, Passes QR para visitas ou reservas.`,
+        provider: 'local',
+      };
+    }
+    if (route === 'admin' && snapshot?.scope === 'concierge') {
+      return {
+        text: `Olá! Estou ligada à portaria de ${snapshot.condoName}. Posso ajudar com o movimento atual da guarita, Passes QR ou ocorrências.`,
+        provider: 'local',
+      };
+    }
     return {
       text:
-        route === 'admin' && snapshot
+        route === 'admin' && snapshot?.scope === 'management'
           ? `Olá${greetName}! Estou acompanhando consigo o painel de ${snapshot.condoName}. Pode perguntar qualquer detalhe financeiro, de portaria ou operacional.`
           : `Olá${greetName}! Como posso ajudar hoje? Se já tem conta na KONDO, pode também indicar o seu e-mail de acesso ou contar o que precisa para o seu condomínio.`,
       provider: 'local',
@@ -159,22 +226,39 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
     };
   }
 
-  // 5. Real-time condominium numbers / summary
+  // 5. Real-time scoped summary (strictly RBAC-safe!)
   if (/(resumo|relatorio|quanto|receita|arrecad|inadimpl|atraso|ocupacao|fraccoes|status|situacao|hoje)/.test(q) && snapshot) {
-    return {
-      text: `Olhando agora para ${snapshot.condoName} (${snapshot.orgName}): já foram recebidos ${fmtKz(snapshot.paidKz)} via KONDO Pay, restam ${fmtKz(snapshot.overdueKz)} em atraso (${snapshot.overdueCount} quota${snapshot.overdueCount === 1 ? '' : 's'}), a ocupação está em ${snapshot.occupiedUnits}/${snapshot.totalUnits} fracções e há ${snapshot.insideNow} pessoas registadas no local com ${snapshot.openTickets} manutenções abertas. Quer aprofundar alguma dessas áreas?`,
-      provider: 'local',
-    };
+    if (snapshot.scope === 'resident') {
+      return {
+        text: `Na sua fracção (${snapshot.unit} • ${snapshot.condoName}), tem ${fmtKz(snapshot.myOpenKz)} em aberto (${snapshot.myUnpaidCount} quota${snapshot.myUnpaidCount === 1 ? '' : 's'}) e ${snapshot.myActivePasses} Passe(s) QR ativo(s). Quer ajuda para pagar via Multicaixa ou emitir um convite QR?`,
+        provider: 'local',
+      };
+    }
+    if (snapshot.scope === 'concierge') {
+      return {
+        text: `Na guarita de ${snapshot.condoName}, há agora ${snapshot.insideNow} pessoa(s) registada(s) no condomínio e ${snapshot.openTickets} ocorrência(s) operacional(is) aberta(s).`,
+        provider: 'local',
+      };
+    }
+    if (snapshot.scope === 'management') {
+      return {
+        text: `Olhando agora para ${snapshot.condoName} (${snapshot.orgName}): já foram recebidos ${fmtKz(snapshot.paidKz)} via KONDO Pay, restam ${fmtKz(snapshot.overdueKz)} em atraso (${snapshot.overdueCount} quota${snapshot.overdueCount === 1 ? '' : 's'}), a ocupação está em ${snapshot.occupiedUnits}/${snapshot.totalUnits} fracções e há ${snapshot.insideNow} pessoas registadas no local com ${snapshot.openTickets} manutenções abertas. Quer aprofundar alguma dessas áreas?`,
+        provider: 'local',
+      };
+    }
   }
 
   // 6. Payments / Multicaixa / Kwanzas / Quotas
   if (/(pay|multicaixa|quota|pagar|pagamento|boleto|referencia|kwanz|kz|financ|cobranca|fatura|lote)/.test(q)) {
-    const extra = snapshot
-      ? ` No condomínio ${snapshot.condoName}, por exemplo, a Entidade Multicaixa ativa é ${snapshot.entity} com quota base de ${fmtKz(snapshot.monthlyFeeKz)}.`
-      : '';
+    const extra =
+      snapshot?.scope === 'management'
+        ? ` No condomínio ${snapshot.condoName}, a Entidade Multicaixa ativa é ${snapshot.entity} com quota base de ${fmtKz(snapshot.monthlyFeeKz)}.`
+        : snapshot?.scope === 'resident'
+        ? ` Na sua fracção (${snapshot.unit}), a Entidade Multicaixa é ${snapshot.entity} e o saldo atual por pagar é ${fmtKz(snapshot.myOpenKz)}.`
+        : '';
     return {
-      text: `No KONDO Pay, a emissão de quotas em Kwanzas (Kz) gera automaticamente Entidade e Referência Multicaixa Express — tanto avulsa quanto em lote para todas as unidades — e reconcilia o pagamento assim que o morador liquida pelo app ou banco.${extra} Quer saber como configurar a emissão automática ou testar no painel?`,
-      action: route !== 'admin' ? { type: 'open_admin', label: 'Abrir KONDO Pay no Painel' } : null,
+      text: `No KONDO Pay, a emissão de quotas em Kwanzas (Kz) gera automaticamente Entidade e Referência Multicaixa Express e reconcilia o pagamento assim que o morador liquida pelo app ou banco.${extra} Quer saber mais sobre como funciona?`,
+      action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };
   }
@@ -183,7 +267,7 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
   if (/(access|portaria|qr|biometr|facial|visitante|acesso|guarita|cancela|seguranca|entrega|prestador)/.test(q)) {
     return {
       text: `O KONDO Access liga a portaria diretamente ao app do morador: visitantes e prestadores recebem um Passe QR temporário validado na guarita, e os moradores contam com validação do Bilhete de Identidade (BI) e reconhecimento facial compatível com Hikvision, Dahua, Intelbras e Control iD — continuando ativo mesmo se a internet oscilar. Você já utiliza algum equipamento de controlo de acesso no condomínio?`,
-      action: route !== 'admin' ? { type: 'open_admin', label: 'Ver KONDO Access no Painel' } : null,
+      action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };
   }
@@ -192,7 +276,7 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
   if (/(admin|painel|multiempresa|multi|administradora|condominio|carteira|sistema|testar|demonstracao|demo)/.test(q)) {
     return {
       text: `A KONDO opera em modelo multiempresa e multi-condomínio: cada administradora gere toda a sua carteira num só painel, com isolamento completo de dados, NIFs, equipas e módulos ativáveis individualmente por condomínio. Quantos condomínios ou fracções você gere atualmente?`,
-      action: route !== 'admin' ? { type: 'open_admin', label: 'Aceder ao Painel KONDO Admin' } : null,
+      action: route === 'site' ? { type: 'open_admin', label: 'Aceder à KONDO' } : null,
       provider: 'local',
     };
   }
@@ -216,13 +300,16 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
   // 11. Pricing / Plans / Contact / Login
   if (/(preco|plano|valor|custo|mensalidade|contratar|falar|especialista|whatsapp|telefone|login|senha|entrar|acessar)/.test(q)) {
     return {
-      text: `Os planos da KONDO são dimensionados em Kwanzas (Kz) de acordo com o número de fracções e módulos ativos, sem custos escondidos. Se deixar o seu e-mail ou número (+244) aqui mesmo, já direciono para um especialista em Luanda — ou pode abrir agora o painel interativo para conhecer tudo por dentro.`,
-      action: route !== 'admin' ? { type: 'open_admin', label: 'Explorar Painel KONDO' } : null,
+      text:
+        route === 'login'
+          ? `Para entrar na KONDO, basta digitar o seu e-mail ou telemóvel (+244) no formulário ao lado — a plataforma identifica automaticamente o seu perfil e permissões. Se ainda não tiver acesso, clique em “Criar conta” ou use uma das contas de demonstração (senha: kondo123).`
+          : `Os planos da KONDO são dimensionados em Kwanzas (Kz) de acordo com o número de fracções e módulos ativos, sem custos escondidos. Se deixar o seu e-mail ou número (+244) aqui mesmo, já direciono para um especialista em Luanda — ou pode entrar agora na plataforma para testar.`,
+      action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };
   }
 
-  // 12. Natural open-ended continuation (never repeats a canned menu!)
+  // 12. Natural open-ended continuation
   const followUp =
     mem.role === 'administradora'
       ? 'Como você atua em administradora, posso detalhar a gestão multi-condomínio, a cobrança em lote via Multicaixa ou os relatórios por carteira — o que prefere ver primeiro?'
@@ -237,7 +324,7 @@ function buildLiveConversationalFallback(userMessage, history, route, snapshot) 
 }
 
 export async function sendLiveMessageToKondoAi(userMessage, history, route) {
-  const snapshot = readLiveCondoSnapshot();
+  const snapshot = readLiveCondoSnapshot(route);
   const runtimeKey = getRuntimeApiKey();
 
   const wireMessages = [

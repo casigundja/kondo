@@ -110,31 +110,45 @@
   color: #ffffff;
 }
 
-.ka-sw-locked {
+.ka-context-card {
   width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.9);
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: var(--kondo-radius-sm);
-  padding: 9px 12px;
-  font-size: 12.5px;
-  font-weight: 700;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 12px 13px;
 }
 
-.ka-sw-locked span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ka-sw-locked-mint {
+.ka-context-card-mint {
   background: rgba(66, 184, 165, 0.14);
-  border: 1px solid rgba(66, 184, 165, 0.45);
+  border-color: rgba(66, 184, 165, 0.4);
+}
+
+.ka-context-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kondo-mint);
+}
+
+.ka-context-title {
+  font-size: 14px;
+  font-weight: 800;
   color: #ffffff;
+  line-height: 1.25;
+}
+
+.ka-context-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.35;
 }
 
 .ka-role-summary-box {
@@ -370,27 +384,82 @@
   font-family: var(--kondo-font-sans);
 }
 
-.ka-role-switcher-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 10px 0 12px;
-  border-radius: var(--kondo-radius-pill);
-  border: 1.5px solid var(--kondo-teal-200, #a7d7d8);
-  background: var(--kondo-teal-50, #e8f4f4);
+.ka-logout-side:hover {
+  border-color: #fda29b;
+  color: #fecaca;
+  background: rgba(180, 35, 24, 0.22);
 }
 
-.ka-role-pill {
-  border: 0;
-  background: transparent;
-  font-family: var(--kondo-font-sans);
+/* Authenticated User Chip in Topbar */
+.ka-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 6px;
+  border-radius: var(--kondo-radius-pill);
+  border: 1px solid var(--kondo-border);
+  background: var(--kondo-bg-canvas);
+}
+
+.ka-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--kondo-navy);
+  color: var(--kondo-mint);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ka-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  padding-right: 4px;
+}
+
+.ka-user-name {
   font-size: 12px;
   font-weight: 800;
   color: var(--kondo-navy);
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ka-user-role {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--kondo-teal);
+}
+
+.ka-user-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--kondo-radius-pill);
+  border: 1px solid #d3dfe9;
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
   cursor: pointer;
-  max-width: 230px;
-  outline: none;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-user-logout:hover {
+  border-color: #b42318;
+  color: #b42318;
+  background: #fee2e2;
 }
 
 /* Resident Portal Hero & Isolation Bar */
@@ -454,7 +523,7 @@
 }
 
 .ka-content {
-  padding: 24px 28px 48px;
+  padding: 24px 28px 96px;
   max-width: var(--kondo-container-max);
   width: 100%;
   margin: 0 auto;
@@ -526,40 +595,86 @@
   background: var(--kondo-teal-50);
 }
 
+.ka-btn-danger {
+  background: #b42318;
+  color: #ffffff;
+}
+.ka-btn-danger:hover:not(:disabled) {
+  background: #911b12;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(180, 35, 24, 0.24);
+}
+.ka-btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ka-btn-danger-outline {
+  background: #ffffff;
+  border-color: #f4c7c3;
+  color: #b42318;
+}
+.ka-btn-danger-outline:hover:not(:disabled) {
+  border-color: #b42318;
+  background: #fef2f2;
+  color: #911b12;
+}
+.ka-btn-danger-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Badges & Etiquetas de Estado (Padrão KONDO: apenas texto limpo + cor semântica, sem caixa/pílula) */
 .ka-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--kondo-radius-pill);
-  font-size: 11.5px;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
+.ka-badge svg {
+  display: none;
+}
+
 .ka-badge-ok {
-  background: var(--kondo-success-bg);
-  color: var(--kondo-success);
+  color: #0e8a5f;
 }
+
 .ka-badge-warn {
-  background: var(--kondo-warning-bg);
-  color: #92400e;
+  color: #b45309;
 }
+
 .ka-badge-err {
-  background: var(--kondo-danger-bg);
-  color: var(--kondo-danger);
+  color: #b42318;
 }
+
 .ka-badge-teal {
-  background: var(--kondo-teal-50);
   color: var(--kondo-teal);
 }
+
 .ka-badge-navy {
-  background: var(--kondo-navy-50);
   color: var(--kondo-navy);
 }
+
 .ka-badge-mint {
-  background: var(--kondo-mint-100);
-  color: var(--kondo-navy);
+  color: #0f766e;
+}
+
+/* Contraste elevado em superfícies escuras Navy (#142B4A) */
+.ka-qr-card .ka-badge,
+.ka-resident-hero .ka-badge {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ka-qr-card .ka-badge-mint,
+.ka-resident-hero .ka-badge-mint {
+  color: var(--kondo-mint);
 }
 
 /* ==========================================================================
@@ -597,23 +712,27 @@
 .ka-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
+}
+
+.ka-kpi-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ka-kpi {
   background: var(--kondo-bg-surface);
   border: 1px solid var(--kondo-border);
-  border-radius: 16px;
-  padding: 18px 20px;
+  border-radius: 12px;
+  padding: 8px 14px;
   box-shadow: var(--kondo-shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 2px;
   transition: transform var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast);
 }
 
 .ka-kpi:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: var(--kondo-shadow-sm);
 }
 
@@ -621,38 +740,114 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+}
+
+.ka-kpi-top .ka-badge {
+  padding: 0;
+  font-size: 11px;
 }
 
 .ka-kpi-label {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--kondo-text-secondary);
-}
-
-.ka-kpi-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ka-kpi-val {
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--kondo-navy);
-  letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
+.ka-kpi-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ka-kpi-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ka-kpi-icon-teal {
+  background: #e8f4f4;
+  color: var(--kondo-teal);
+}
+
+.ka-kpi-icon-navy {
+  background: #ebf3f9;
+  color: var(--kondo-navy);
+}
+
+.ka-kpi-icon-mint {
+  background: #d6f1ec;
+  color: var(--kondo-navy);
+}
+
+.ka-kpi-icon-danger {
+  background: #fee2e2;
+  color: #b42318;
+}
+
+.ka-kpi-icon-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ka-kpi-icon-ok {
+  background: #d1fadf;
+  color: #0e8a5f;
+}
+
+.ka-kpi-val {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
 .ka-kpi-meta {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--kondo-text-muted);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  line-height: 1.15;
+  flex-wrap: wrap;
+}
+
+.ka-kpi-meta-text {
+  min-width: 0;
+}
+
+.ka-kpi-meta .ka-badge {
+  padding: 0;
+  font-size: 11px;
+}
+
+.ka-kpi-action {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--kondo-teal);
+  font-family: var(--kondo-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.15;
+}
+
+.ka-kpi-action:hover {
+  text-decoration: underline;
+}
+
+.ka-kpi-action:focus-visible {
+  outline: none;
+  box-shadow: var(--kondo-shadow-focus);
+  border-radius: 4px;
 }
 
 .ka-grid-2 {
@@ -755,6 +950,140 @@
   font-size: 11.5px;
   color: var(--kondo-text-muted);
   margin-top: 2px;
+}
+
+/* Table Pagination */
+.ka-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 13px 20px;
+  border-top: 1px solid var(--kondo-border);
+  background: #fafbfd;
+}
+
+.ka-pg-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ka-pg-summary {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--kondo-text-secondary);
+}
+
+.ka-pg-summary strong {
+  font-weight: 800;
+  color: var(--kondo-navy);
+}
+
+.ka-pg-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kondo-text-muted);
+}
+
+.ka-pg-select {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast);
+}
+
+.ka-pg-select:focus {
+  outline: none;
+  border-color: var(--kondo-teal);
+  box-shadow: var(--kondo-shadow-focus);
+}
+
+.ka-pg-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ka-pg-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ka-pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-pg-nav {
+  padding: 0 11px;
+}
+
+.ka-pg-num {
+  min-width: 34px;
+  padding: 0 8px;
+}
+
+.ka-pg-btn:hover:not(:disabled):not(.active) {
+  background: #edf9f6;
+  border-color: var(--kondo-teal);
+  color: var(--kondo-teal);
+}
+
+.ka-pg-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--kondo-shadow-focus);
+}
+
+.ka-pg-btn.active {
+  background: var(--kondo-navy);
+  border-color: var(--kondo-navy);
+  color: #ffffff;
+  box-shadow: var(--kondo-shadow-xs);
+}
+
+.ka-pg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--kondo-bg-canvas);
+  color: var(--kondo-text-muted);
+}
+
+.ka-pg-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--kondo-text-muted);
+  user-select: none;
 }
 
 /* Tabs & Filters */
@@ -1039,8 +1368,17 @@
   .ka-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .ka-kpi-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .ka-grid-2,
   .ka-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 820px) {
+  .ka-kpi-grid-3 {
     grid-template-columns: 1fr;
   }
 }
@@ -1078,12 +1416,629 @@
   }
 }
 
+@media (max-width: 640px) {
+  .ka-topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .ka-top-right {
+    gap: 6px;
+  }
+  .ka-topbar .ka-btn-mint {
+    padding: 0 10px;
+    height: 36px;
+    font-size: 12px;
+  }
+  .ka-topbar .ka-btn-mint span {
+    display: none;
+  }
+  .ka-user-meta {
+    display: none;
+  }
+  .ka-content {
+    padding: 16px 14px 96px;
+  }
+  .ka-pagination {
+    padding: 12px 14px;
+    justify-content: center;
+  }
+  .ka-pg-left {
+    justify-content: center;
+    gap: 10px;
+  }
+  .ka-pg-nav span {
+    display: none;
+  }
+  .ka-pg-nav {
+    padding: 0 9px;
+  }
+}
+
 @media (max-width: 580px) {
   .ka-kpi-grid,
+  .ka-kpi-grid-3,
   .ka-form-grid {
     grid-template-columns: 1fr;
   }
-  .ka-role-pill {
-    max-width: 140px;
+}
+
+/* ==========================================================================
+   KONDO Panel Motion & Interactivity System
+   Fluido, tátil, GPU-acelerado e compatível com prefers-reduced-motion
+   ========================================================================== */
+@keyframes kaViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kaCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kaBarRise {
+  from {
+    transform: scaleY(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes kaBarShimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes kaQrScan {
+  0% {
+    top: 8px;
+    opacity: 0.9;
+  }
+  50% {
+    top: calc(100% - 10px);
+    opacity: 1;
+  }
+  100% {
+    top: 8px;
+    opacity: 0.9;
+  }
+}
+
+@keyframes kaBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kaModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kaToastIn {
+  from {
+    opacity: 0;
+    transform: translateX(22px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes kaToastDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes kaNavIndicator {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Smooth View Stage Transition on Tab / Condominium Switch */
+.ka-view-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  animation: kaViewEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Staggered KPI Entrance + Interactive Cursor Spotlight */
+.ka-kpi {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s ease,
+    border-color 0.2s ease;
+}
+
+.ka-kpi::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(66, 184, 165, 0.14),
+    rgba(22, 124, 128, 0.03) 48%,
+    transparent 74%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.ka-kpi:hover {
+  transform: translateY(-2px);
+  border-color: rgba(66, 184, 165, 0.65);
+  box-shadow: 0 10px 26px rgba(20, 43, 74, 0.08);
+}
+
+.ka-kpi:hover::before {
+  opacity: 1;
+}
+
+.ka-kpi > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ka-kpi-icon {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ka-kpi:hover .ka-kpi-icon {
+  transform: scale(1.12) rotate(-4deg);
+}
+
+.ka-view-stage .ka-kpi-grid > .ka-kpi {
+  animation: kaCardRise 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ka-view-stage .ka-kpi-grid > .ka-kpi:nth-child(2) {
+  animation-delay: 45ms;
+}
+.ka-view-stage .ka-kpi-grid > .ka-kpi:nth-child(3) {
+  animation-delay: 90ms;
+}
+.ka-view-stage .ka-kpi-grid > .ka-kpi:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.ka-view-stage .ka-card {
+  animation: kaCardRise 0.36s cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+}
+
+/* Interactive Cards (Condomínios & Fornecedores) */
+.ka-card-interactive {
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.24s ease,
+    border-color 0.22s ease;
+}
+
+.ka-card-interactive:hover {
+  transform: translateY(-3px);
+  border-color: rgba(22, 124, 128, 0.45);
+  box-shadow: 0 14px 32px rgba(20, 43, 74, 0.1);
+}
+
+.ka-card-selected {
+  border-color: var(--kondo-mint);
+  box-shadow: 0 10px 28px rgba(66, 184, 165, 0.18);
+}
+
+/* Portfolio Quick-Switcher Cards (Dashboard) */
+.ka-portfolio-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--kondo-border);
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-family: var(--kondo-font-sans);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.ka-portfolio-item:hover {
+  transform: translateX(3px);
+  border-color: var(--kondo-teal);
+  box-shadow: 0 6px 18px rgba(20, 43, 74, 0.07);
+}
+
+.ka-portfolio-item.active {
+  border-color: var(--kondo-mint);
+  background: #edf9f6;
+  box-shadow: 0 6px 20px rgba(66, 184, 165, 0.14);
+}
+
+.ka-portfolio-item:active {
+  transform: scale(0.99);
+}
+
+/* Interactive Financial Chart (KONDO Pay Real Data) */
+.ka-chart-inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--kondo-bg-canvas);
+  border: 1px solid var(--kondo-border);
+  font-size: 12px;
+  transition: border-color 0.2s ease;
+}
+
+.ka-chart-insp-month {
+  font-weight: 800;
+  color: var(--kondo-navy);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid var(--kondo-border);
+}
+
+.ka-chart-insp-stat {
+  color: var(--kondo-text-secondary);
+  font-weight: 600;
+}
+
+.ka-chart-insp-stat strong {
+  color: var(--kondo-navy);
+  font-weight: 800;
+}
+
+.ka-chart-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  height: 196px;
+  padding: 22px 4px 2px;
+}
+
+.ka-chart-col {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 4px 4px 2px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  position: relative;
+  font-family: var(--kondo-font-sans);
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.ka-chart-stage:hover .ka-chart-col:not(:hover):not(.active) {
+  opacity: 0.65;
+}
+
+.ka-chart-col:hover,
+.ka-chart-col.active {
+  background: rgba(66, 184, 165, 0.08);
+}
+
+.ka-chart-tooltip {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translate(-50%, 4px) scale(0.92);
+  opacity: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--kondo-navy);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 10px rgba(20, 43, 74, 0.2);
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ka-chart-col:hover .ka-chart-tooltip,
+.ka-chart-col.active .ka-chart-tooltip {
+  opacity: 1;
+  transform: translate(-50%, -2px) scale(1);
+}
+
+.ka-chart-bars {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ka-chart-bar {
+  width: 20px;
+  border-radius: 6px 6px 2px 2px;
+  transform-origin: bottom center;
+  animation: kaBarRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) var(--bar-delay, 0ms) both;
+  transition: height 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.2s ease;
+}
+
+.ka-chart-bar-billed {
+  background: rgba(20, 43, 74, 0.22);
+}
+
+.ka-chart-bar-collected {
+  background: linear-gradient(180deg, #42b8a5 0%, #167c80 100%);
+  box-shadow: 0 3px 10px rgba(22, 124, 128, 0.18);
+}
+
+.ka-chart-bar-collected.empty {
+  background: #dce5ee;
+  box-shadow: none;
+}
+
+.ka-chart-col:hover .ka-chart-bar,
+.ka-chart-col.active .ka-chart-bar {
+  transform: scaleX(1.1);
+  filter: brightness(1.06);
+}
+
+.ka-chart-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--kondo-text-secondary);
+  transition: color 0.18s ease;
+}
+
+.ka-chart-col.active .ka-chart-label,
+.ka-chart-col:hover .ka-chart-label {
+  color: var(--kondo-navy);
+}
+
+.ka-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--kondo-border);
+}
+
+.ka-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  font-family: var(--kondo-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--kondo-text-muted);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: all 0.18s ease;
+}
+
+.ka-legend-pill.on {
+  opacity: 1;
+  color: var(--kondo-navy);
+  border-color: rgba(22, 124, 128, 0.28);
+  background: #f8fbfd;
+}
+
+.ka-legend-pill:hover {
+  border-color: var(--kondo-teal);
+}
+
+.ka-legend-pill i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.ka-chart-hint {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--kondo-text-muted);
+}
+
+/* Sidebar Navigation & Pill Micro-Interactions */
+.ka-nav-btn {
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.ka-nav-btn svg {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ka-nav-btn:hover {
+  transform: translateX(2px);
+}
+
+.ka-nav-btn:hover svg {
+  transform: scale(1.1);
+}
+
+.ka-nav-btn.active::before {
+  transform-origin: center;
+  animation: kaNavIndicator 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tactile Press Feedback across Buttons, Tabs, Pagination & Toggles */
+.ka-btn:active:not(:disabled),
+.ka-tab:active,
+.ka-pg-btn:active:not(:disabled),
+.ka-toggle:active {
+  transform: scale(0.97);
+}
+
+.ka-btn-teal:hover,
+.ka-btn-mint:hover,
+.ka-btn-navy:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(20, 43, 74, 0.14);
+}
+
+.ka-switch-pill::after {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Animated Progress Bars with Subtle Shimmer */
+.ka-bar-fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ka-bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  animation: kaBarShimmer 2.8s ease-in-out infinite;
+}
+
+/* Table Row Hover Depth */
+.ka-table tbody tr {
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ka-table tbody tr:hover {
+  background: #f2f9f8;
+  box-shadow: inset 3px 0 0 var(--kondo-mint);
+}
+
+/* Live QR Pass Laser Scan (KONDO Access & KONDO Morador) */
+.ka-qr-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.ka-qr-box.scanning {
+  box-shadow: 0 0 0 2px rgba(66, 184, 165, 0.45), 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.ka-qr-scan-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #42b8a5 20%, #7ee4d4 50%, #42b8a5 80%, transparent);
+  box-shadow: 0 0 8px rgba(66, 184, 165, 0.9);
+  animation: kaQrScan 2.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Modals & Toasts Entrance Animations */
+.ka-modal-backdrop {
+  animation: kaBackdropIn 0.2s ease both;
+}
+
+.ka-modal {
+  animation: kaModalPop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ka-modal-close {
+  transition: transform 0.2s ease, background-color 0.18s ease;
+}
+
+.ka-modal-close:hover {
+  transform: rotate(90deg);
+  background: #e8f4f4;
+}
+
+.ka-toast {
+  position: relative;
+  overflow: hidden;
+  animation: kaToastIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ka-toast::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--kondo-mint);
+  transform-origin: left center;
+  animation: kaToastDrain 3.8s linear forwards;
+}
+
+/* Accessibility: Respect User Reduced-Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  .ka-view-stage,
+  .ka-view-stage .ka-kpi-grid > .ka-kpi,
+  .ka-view-stage .ka-card,
+  .ka-chart-bar,
+  .ka-bar-fill::after,
+  .ka-qr-scan-line,
+  .ka-modal-backdrop,
+  .ka-modal,
+  .ka-toast,
+  .ka-toast::after,
+  .ka-nav-btn.active::before {
+    animation: none !important;
+  }
+  .ka-kpi,
+  .ka-card-interactive,
+  .ka-portfolio-item,
+  .ka-btn,
+  .ka-nav-btn {
+    transition: none !important;
   }
 }

@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, LogIn, LogOut, Plus, QrCode, ShieldCheck, Wifi } from 'lucide-react';
+import { KpiCard } from '../components/KpiCard';
+import { Pagination } from '../components/Pagination';
+import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 
 export function AccessView({ searchQuery, onOpenModal }) {
@@ -18,7 +21,9 @@ export function AccessView({ searchQuery, onOpenModal }) {
     );
   }, [accessLogs, searchQuery]);
 
-  const activePass = filtered.find((a) => a.id === selectedId) || filtered[0] || null;
+  const pagination = usePagination(filtered, { defaultPageSize: 6, pageSizeOptions: [6, 10, 20] });
+
+  const activePass = filtered.find((a) => a.id === selectedId) || pagination.paginatedItems[0] || filtered[0] || null;
 
   const terminals = [
     { name: 'Portaria Principal • Facial Hikvision', status: 'Online', latency: '24 ms' },
@@ -43,19 +48,18 @@ export function AccessView({ searchQuery, onOpenModal }) {
       </div>
 
       {/* Hardware Terminals Strip */}
-      <div className="ka-grid-3">
+      <div className="ka-kpi-grid ka-kpi-grid-3">
         {terminals.map((t) => (
-          <div key={t.name} className="ka-kpi" style={{ padding: '14px 18px', gap: '6px' }}>
-            <div className="ka-kpi-top">
-              <span style={{ fontSize: '13px', fontWeight: 800, color: '#142B4A' }}>{t.name}</span>
-              <span className="ka-badge ka-badge-ok">
-                <Wifi size={11} /> {t.status}
-              </span>
-            </div>
-            <div className="ka-kpi-meta">
-              <span>Nuvem + Servidor Local ativo • {t.latency}</span>
-            </div>
-          </div>
+          <KpiCard
+            key={t.name}
+            label={t.name}
+            value={t.status}
+            icon={<Wifi />}
+            tone="teal"
+            badge={t.latency}
+            badgeTone="ok"
+            meta="Nuvem + Servidor Local ativo"
+          />
         ))}
       </div>
 
@@ -81,7 +85,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item) => (
+                {pagination.paginatedItems.map((item) => (
                   <tr
                     key={item.id}
                     onClick={() => setSelectedId(item.id)}
@@ -141,9 +145,29 @@ export function AccessView({ searchQuery, onOpenModal }) {
                     </td>
                   </tr>
                 ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
+                      Nenhum acesso encontrado para a pesquisa aplicada.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+
+          <Pagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            pageSize={pagination.pageSize}
+            pageSizeOptions={pagination.pageSizeOptions}
+            itemLabel="acessos"
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </section>
 
         {/* Visual QR Pass Inspector */}
@@ -159,7 +183,8 @@ export function AccessView({ searchQuery, onOpenModal }) {
             {activePass ? (
               <>
                 <div className="ka-qr-card">
-                  <div className="ka-qr-box" aria-hidden="true">
+                  <div className={`ka-qr-box${activePass.status !== 'Saída registada' ? ' scanning' : ''}`} aria-hidden="true">
+                    {activePass.status !== 'Saída registada' && <span className="ka-qr-scan-line" />}
                     <svg viewBox="0 0 64 64" width="66" height="66" fill="#142B4A">
                       <rect x="4" y="4" width="18" height="18" rx="3" />
                       <rect x="8" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />

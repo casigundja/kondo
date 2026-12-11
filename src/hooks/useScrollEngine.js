@@ -859,7 +859,7 @@ function createScrollEngine(initialLayout = 'desktop') {
 }
 
 export function useScrollEngine(layout) {
-  const engine = useMemo(() => createScrollEngine(layout), []);
+  const engine = useMemo(() => createScrollEngine('desktop'), []);
   useEffect(() => {
     engine.setLayout(layout);
   }, [engine, layout]);
@@ -923,10 +923,24 @@ function formatAngolaPhone(rawDigits) {
   return `+244 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
 }
 
+function validateFormState(s) {
+  let digits = (s.fPh || '').replace(/\D/g, '');
+  if (digits.startsWith('244')) digits = digits.slice(3);
+  return {
+    nm: (s.fNm || '').trim().length >= 2,
+    em: EMAIL_RE.test(s.fEm || ''),
+    ph: digits.length === 9,
+    cg: !!s.fCg,
+  };
+}
+
 export function useLandingController(engine, layout) {
   const [st, setSt] = useState(INITIAL_STATE);
   const stRef = useRef(st);
-  stRef.current = st;
+
+  useEffect(() => {
+    stRef.current = st;
+  }, [st]);
 
   const prevModalRef = useRef(0);
   const ecoIntervalRef = useRef(null);
@@ -934,18 +948,6 @@ export function useLandingController(engine, layout) {
 
   const patch = useCallback((p) => {
     setSt((cur) => ({ ...cur, ...p }));
-  }, []);
-
-  const validate = useCallback(() => {
-    const s = stRef.current;
-    let digits = (s.fPh || '').replace(/\D/g, '');
-    if (digits.startsWith('244')) digits = digits.slice(3);
-    return {
-      nm: (s.fNm || '').trim().length >= 2,
-      em: EMAIL_RE.test(s.fEm || ''),
-      ph: digits.length === 9,
-      cg: !!s.fCg,
-    };
   }, []);
 
   const closeModalImmediate = useCallback(() => {
@@ -1011,8 +1013,8 @@ export function useLandingController(engine, layout) {
   const send = useCallback(
     (e) => {
       prevent(e);
-      const v = validate();
       const s = stRef.current;
+      const v = validateFormState(s);
       if (v.nm && v.em && v.ph && v.cg && s.fAc && !s.sending) {
         patch({ sending: 1, sendErr: '' });
         // Simulação local instantânea de envio de lead (sem envio externo)
@@ -1024,7 +1026,7 @@ export function useLandingController(engine, layout) {
         patch({ tNm: 1, tEm: 1, tPh: 1 });
       }
     },
-    [validate, patch, scheduleAutoClose]
+    [patch, scheduleAutoClose]
   );
 
   const ecoOpeners = useMemo(
@@ -1156,7 +1158,7 @@ export function useLandingController(engine, layout) {
     [stopEcoTimer]
   );
 
-  const v = validate();
+  const v = validateFormState(st);
   const activeEco = st.eco >= 0 ? ECO_PRODUCTS[st.eco] : null;
   const ecoItems = activeEco
     ? activeEco.its.map((item, idx) => ({

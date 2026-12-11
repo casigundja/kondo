@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ANGOLAN_PARTNERS,
   AccessIconMark,
   AiBadgeLogo,
   AiChatAvatar,
@@ -16,6 +15,7 @@ import {
   QuoteMarkSvg,
 } from './BrandAssets';
 import { ContactModal, EcoDetailModal, MobileNavDrawer } from './Modals';
+import { ANGOLAN_PARTNERS } from './partnersData';
 
 const ADM_FEATURES = [
   { name: 'Chat', dl: '-0.0s', hidden: true },
@@ -134,16 +134,27 @@ export function ResponsiveView({ v }) {
               <a href="#ecossistema">Soluções</a>
               <a href="#marketplace">Marketplace</a>
               <a href="#numeros">Resultados</a>
-              <a href="/admin" onClick={v.openAdmin} style={{ color: '#167C80', fontWeight: 700 }}>
-                Painel Admin
-              </a>
             </nav>
-            <button type="button" className="m-menu" onClick={v.navOpen} aria-label="Abrir menu">
-              <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <line x1="4" x2="20" y1="9" y2="9" />
-                <line x1="4" x2="20" y1="15" y2="15" />
-              </svg>
-            </button>
+            <div className="m-bar-actions">
+              <a
+                href="/login"
+                className="x-login-btn x-login-btn-sm"
+                onClick={v.openAdmin}
+                aria-label="Entrar na plataforma KONDO"
+              >
+                <svg className="ic" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4.5" />
+                  <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+                </svg>
+                <span>Entrar</span>
+              </a>
+              <button type="button" className="m-menu" onClick={v.navOpen} aria-label="Abrir menu">
+                <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="4" x2="20" y1="9" y2="9" />
+                  <line x1="4" x2="20" y1="15" y2="15" />
+                </svg>
+              </button>
+            </div>
           </header>
         </div>
 

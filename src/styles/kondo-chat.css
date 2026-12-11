@@ -13,11 +13,17 @@
   -webkit-font-smoothing: antialiased;
 }
 
+.kc-root.dragging,
+.kc-root.dragging * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
 .kc-root * {
   box-sizing: border-box;
 }
 
-/* Floating Launcher Cluster (6-dot Quick Button + Main Circular FAB) */
+/* Floating Launcher Cluster (6-dot Drag Handle + Main Circular FAB) */
 .kc-dock {
   display: flex;
   align-items: center;
@@ -35,15 +41,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   box-shadow: 0 6px 20px rgba(20, 43, 74, 0.14);
-  transition: transform 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .kc-grid-btn:hover {
   transform: translateY(-2px);
   border-color: #42b8a5;
   color: #167c80;
+}
+
+.kc-grid-btn:active,
+.kc-grid-btn.grabbing {
+  cursor: grabbing;
+  transform: scale(0.97);
+  border-color: #167c80;
+  color: #167c80;
+  box-shadow: 0 0 0 3px rgba(66, 184, 165, 0.28), 0 10px 24px rgba(20, 43, 74, 0.22);
 }
 
 .kc-fab {
@@ -113,6 +129,16 @@
   animation: kcPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.kc-shortcuts.align-left {
+  right: auto;
+  left: 0;
+}
+
+.kc-shortcuts.open-down {
+  bottom: auto;
+  top: 66px;
+}
+
 .kc-shortcut-item {
   width: 100%;
   border: 0;
@@ -162,6 +188,22 @@
   height: min(740px, calc(100vh - 108px));
 }
 
+.kc-win.align-left {
+  right: auto;
+  left: 0;
+  transform-origin: bottom left;
+}
+
+.kc-win.open-down {
+  bottom: auto;
+  top: 72px;
+  transform-origin: top right;
+}
+
+.kc-win.align-left.open-down {
+  transform-origin: top left;
+}
+
 @keyframes kcPop {
   from {
     opacity: 0;
@@ -183,6 +225,12 @@
   justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.kc-head:active {
+  cursor: grabbing;
 }
 
 .kc-head-left {

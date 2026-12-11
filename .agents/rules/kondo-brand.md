@@ -31,3 +31,8 @@ Toda nova tela, componente, API, dashboard ou aplicativo construído neste repos
 5. **Arquitetura Multiempresa e Multi-Condomínio (Obrigatório desde o dia 1):**
    - Todo modelo de dados, rota e estado de painel deve ser isolado por `organization_id` (Administradora / Tenant) e `condominium_id` (Condomínio), com RBAC baseado em `KONDO_TENANCY_ROLES`.
    - Localização padrão para Angola (`pt-AO`, moeda `Kz` / `AOA`, telefone `+244 9XX XXX XXX`, documentos `BI` e `NIF`).
+
+6. **Padrão Oficial de Cards KPI, Badges e Paginação no Painel:**
+   - Todos os cards de indicadores/resumo em dashboards e módulos devem usar exclusivamente o componente `<KpiCard />` (`src/admin/components/KpiCard.jsx`, altura compacta `~76px`, `padding: 8px 14px`, `border-radius: 12px`, topo com título `11.5px` + ícone `22×22px` em tom semântico, valor tabular `19px` bold, e rodapé `11px` com badge/ação inline).
+   - Todos os badges/etiquetas de estado e prioridade (`.ka-badge`) em todo o painel devem exibir **apenas texto limpo em negrito na cor semântica** (`#0E8A5F` ok, `#B45309` warn, `#B42318` err, `#167C80` teal, `#142B4A` navy, `#0F766E` / `#42B8A5` mint), sem caixa/pílula de fundo nem ícone interno.
+   - Todas as tabelas de listagem do painel devem usar `<Pagination />` (`src/admin/components/Pagination.jsx`) + `usePagination` (`src/admin/hooks/usePagination.js`).

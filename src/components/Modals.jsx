@@ -323,14 +323,18 @@ export function MobileNavDrawer({ v }) {
           Resultados
         </a>
         <a
-          href="/admin"
+          href="/login"
           onClick={(e) => {
             v.navGo();
             if (v.openAdmin) v.openAdmin(e);
           }}
-          style={{ '--i': '6', color: '#167C80' }}
+          style={{ '--i': '6', color: '#167C80', display: 'inline-flex', alignItems: 'center', gap: '10px' }}
         >
-          Entrar no Painel Admin
+          <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4.5" />
+            <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+          </svg>
+          <span>Entrar</span>
         </a>
       </nav>
       <div className="m-nav-f">

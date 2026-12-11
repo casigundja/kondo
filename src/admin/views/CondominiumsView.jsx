@@ -39,11 +39,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
           return (
             <article
               key={c.id}
-              className="ka-card"
-              style={{
-                borderColor: isCurrent ? '#42B8A5' : undefined,
-                boxShadow: isCurrent ? '0 8px 24px rgba(66,184,165,0.16)' : undefined,
-              }}
+              className={`ka-card ka-card-interactive${isCurrent ? ' ka-card-selected' : ''}`}
             >
               <div className="ka-card-head" style={{ background: isCurrent ? '#EDF9F6' : '#FFFFFF' }}>
                 <div>

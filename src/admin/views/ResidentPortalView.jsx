@@ -6,9 +6,7 @@ import {
   Clock,
   Copy,
   CreditCard,
-  Home,
   KeyRound,
-  Lock,
   Megaphone,
   Phone,
   Plus,
@@ -16,9 +14,9 @@ import {
   Receipt,
   Share2,
   ShieldCheck,
-  UserCheck,
   Wrench,
 } from 'lucide-react';
+import { KpiCard } from '../components/KpiCard';
 import { formatKz } from '../data/mockTenants';
 import { useKondoStore } from '../store/useKondoStore';
 
@@ -26,14 +24,12 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   const {
     activeCondo,
     activeResident,
-    residents,
     invoices,
     accessLogs,
     reservations,
     tickets,
     announcements,
     providers,
-    switchResident,
     markInvoiceStatus,
     notify,
   } = useKondoStore();
@@ -107,54 +103,15 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   return (
     <>
-      {/* Privacy Isolation & Demo Unit Selector Bar */}
-      <div className="ka-resident-isolation-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span className="ka-badge ka-badge-mint">
-            <Lock size={12} /> Acesso Privado da Fracção
-          </span>
-          <span style={{ fontSize: '12.5px', color: '#424F60', fontWeight: 600 }}>
-            Está a visualizar <strong>apenas</strong> os dados de <strong>{activeResident.unit}</strong> ({activeCondo.name}). Quotas e registos de outros vizinhos ficam ocultos.
-          </span>
-        </div>
-        {residents.length > 1 && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: '#142B4A' }}>
-            <span>Testar outra fracção:</span>
-            <select
-              className="ka-select"
-              style={{ height: '32px', fontSize: '12px', padding: '0 10px' }}
-              value={activeResident.id}
-              onChange={(e) => switchResident(e.target.value)}
-              aria-label="Alternar morador de demonstração"
-            >
-              {residents.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.unit} — {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-
       {/* TAB 1: INÍCIO DA UNIDADE */}
       {activeTab === 'resident_home' && (
         <>
           <section className="ka-resident-hero">
             <div className="ka-resident-hero-main">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span className="ka-badge ka-badge-mint">
-                  <Home size={12} /> KONDO Morador
-                </span>
-                <span
-                  className="ka-badge"
-                  style={{
-                    background: 'rgba(255,255,255,0.14)',
-                    color: '#FFFFFF',
-                  }}
-                >
-                  <UserCheck size={12} /> Biometria Facial: {activeResident.biometricStatus}
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <span className="ka-badge ka-badge-mint">KONDO Morador</span>
+                <span style={{ color: 'rgba(255,255,255,0.35)' }}>•</span>
+                <span className="ka-badge">Biometria Facial: {activeResident.biometricStatus}</span>
               </div>
               <h1>Olá, {activeResident.name}</h1>
               <p>
@@ -200,70 +157,40 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
           </section>
 
           {/* 3 Personal Unit KPIs */}
-          <div className="ka-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Minhas Quotas em Aberto</span>
-                <span className="ka-kpi-icon" style={{ background: openBalanceKz > 0 ? '#FEF3C7' : '#D1FADF', color: openBalanceKz > 0 ? '#92400E' : '#0E8A5F' }}>
-                  <CreditCard size={18} />
-                </span>
-              </div>
-              <div className="ka-kpi-val ka-tabular">{formatKz(openBalanceKz)}</div>
-              <div className="ka-kpi-meta">
-                <span>
-                  {unpaidInvoices.length > 0
-                    ? `${unpaidInvoices.length} referência(s) por pagar`
-                    : 'Todas as quotas em dia'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('resident_pay')}
-                  style={{ border: 0, background: 'none', color: '#167C80', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                >
-                  Abrir KONDO Pay →
-                </button>
-              </div>
-            </div>
+          <div className="ka-kpi-grid ka-kpi-grid-3">
+            <KpiCard
+              label="Minhas Quotas em Aberto"
+              value={formatKz(openBalanceKz)}
+              icon={<CreditCard />}
+              tone={openBalanceKz > 0 ? 'warn' : 'ok'}
+              meta={
+                unpaidInvoices.length > 0
+                  ? `${unpaidInvoices.length} referência(s) por pagar`
+                  : 'Todas as quotas em dia'
+              }
+              actionLabel="Abrir KONDO Pay →"
+              onAction={() => onNavigate('resident_pay')}
+            />
 
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Meus Passes QR (Visitas)</span>
-                <span className="ka-kpi-icon" style={{ background: '#E8F4F4', color: '#167C80' }}>
-                  <QrCode size={18} />
-                </span>
-              </div>
-              <div className="ka-kpi-val ka-tabular">{activePassesCount} ativos</div>
-              <div className="ka-kpi-meta">
-                <span>{myPasses.length} registo(s) na minha fracção</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('resident_access')}
-                  style={{ border: 0, background: 'none', color: '#167C80', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                >
-                  Gerir Passes →
-                </button>
-              </div>
-            </div>
+            <KpiCard
+              label="Meus Passes QR (Visitas)"
+              value={`${activePassesCount} ativos`}
+              icon={<QrCode />}
+              tone="teal"
+              meta={`${myPasses.length} registo(s) na minha fracção`}
+              actionLabel="Gerir Passes →"
+              onAction={() => onNavigate('resident_access')}
+            />
 
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Reservas &amp; Comunicados</span>
-                <span className="ka-kpi-icon" style={{ background: '#D6F1EC', color: '#142B4A' }}>
-                  <Calendar size={18} />
-                </span>
-              </div>
-              <div className="ka-kpi-val ka-tabular">{myReservations.length} reserva(s)</div>
-              <div className="ka-kpi-meta">
-                <span>{announcements.length} avisos oficiais ativos</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('resident_community')}
-                  style={{ border: 0, background: 'none', color: '#167C80', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                >
-                  Ver Comunidade →
-                </button>
-              </div>
-            </div>
+            <KpiCard
+              label="Reservas & Comunicados"
+              value={`${myReservations.length} reserva(s)`}
+              icon={<Calendar />}
+              tone="mint"
+              meta={`${announcements.length} avisos oficiais ativos`}
+              actionLabel="Ver Comunidade →"
+              onAction={() => onNavigate('resident_community')}
+            />
           </div>
 
           <div className="ka-grid-2">
@@ -380,37 +307,37 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </div>
           </div>
 
-          <div className="ka-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Total em Aberto</span>
-                <span className={`ka-badge ${openBalanceKz > 0 ? 'ka-badge-warn' : 'ka-badge-ok'}`}>
-                  {openBalanceKz > 0 ? 'Por pagar' : 'Liquidado'}
-                </span>
-              </div>
-              <div className="ka-kpi-val ka-tabular">{formatKz(openBalanceKz)}</div>
-              <div className="ka-kpi-meta">Pagamento imediato via Multicaixa Express</div>
-            </div>
+          <div className="ka-kpi-grid ka-kpi-grid-3">
+            <KpiCard
+              label="Total em Aberto"
+              value={formatKz(openBalanceKz)}
+              icon={<Clock />}
+              tone={openBalanceKz > 0 ? 'warn' : 'ok'}
+              badge={openBalanceKz > 0 ? 'Por pagar' : 'Liquidado'}
+              badgeTone={openBalanceKz > 0 ? 'warn' : 'ok'}
+              meta="Multicaixa Express"
+            />
 
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Total Pago (Histórico)</span>
-                <span className="ka-badge ka-badge-ok">Reconciliado</span>
-              </div>
-              <div className="ka-kpi-val ka-tabular" style={{ color: '#167C80' }}>
-                {formatKz(paidBalanceKz)}
-              </div>
-              <div className="ka-kpi-meta">Comprovativos digitais guardados</div>
-            </div>
+            <KpiCard
+              label="Total Pago (Histórico)"
+              value={formatKz(paidBalanceKz)}
+              valueColor="#167C80"
+              icon={<CheckCircle2 />}
+              tone="teal"
+              badge="Reconciliado"
+              badgeTone="ok"
+              meta="Comprovativos digitais guardados"
+            />
 
-            <div className="ka-kpi">
-              <div className="ka-kpi-top">
-                <span className="ka-kpi-label">Entidade Multicaixa</span>
-                <span className="ka-badge ka-badge-navy">Angola</span>
-              </div>
-              <div className="ka-kpi-val ka-tabular">{activeCondo.multicaixaEntity}</div>
-              <div className="ka-kpi-meta">{activeCondo.name}</div>
-            </div>
+            <KpiCard
+              label="Entidade Multicaixa"
+              value={activeCondo.multicaixaEntity}
+              icon={<ShieldCheck />}
+              tone="navy"
+              badge="Angola"
+              badgeTone="navy"
+              meta={activeCondo.name}
+            />
           </div>
 
           <section className="ka-card">
@@ -540,7 +467,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               <div className="ka-card-head">
                 <div>
                   <div className="ka-card-title">Autorizações da Minha Fracção</div>
-                  <div className="ka-card-sub">A portaria valida o QR Code na entrada; só o porteiro regista entrada/saída</div>
+                  <div className="ka-card-sub">Apresente ou partilhe o QR Code para entrada rápida na portaria</div>
                 </div>
                 <span className="ka-badge ka-badge-mint">{myPasses.length} passes</span>
               </div>
@@ -613,7 +540,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 {activePass ? (
                   <>
                     <div className="ka-qr-card">
-                      <div className="ka-qr-box" aria-hidden="true">
+                      <div className={`ka-qr-box${activePass.status !== 'Saída registada' ? ' scanning' : ''}`} aria-hidden="true">
+                        {activePass.status !== 'Saída registada' && <span className="ka-qr-scan-line" />}
                         <svg viewBox="0 0 64 64" width="66" height="66" fill="#142B4A">
                           <rect x="4" y="4" width="18" height="18" rx="3" />
                           <rect x="8" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />
@@ -708,13 +636,15 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             >
               Minhas Ocorrências ({myTickets.length})
             </button>
-            <button
-              type="button"
-              className={`ka-tab${communityTab === 'services' ? ' active' : ''}`}
-              onClick={() => setCommunityTab('services')}
-            >
-              KONDO Services ({providers.length})
-            </button>
+            {activeCondo?.modules?.services !== false && (
+              <button
+                type="button"
+                className={`ka-tab${communityTab === 'services' ? ' active' : ''}`}
+                onClick={() => setCommunityTab('services')}
+              >
+                KONDO Services ({providers.length})
+              </button>
+            )}
           </div>
 
           {communityTab === 'reservations' && (

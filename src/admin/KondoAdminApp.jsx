@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { AdminModals } from './components/AdminModals';
 import { AdminShell } from './components/AdminShell';
-import { KondoStoreProvider, useKondoStore } from './store/useKondoStore';
+import { useKondoStore } from './store/useKondoStore';
 import { AccessView } from './views/AccessView';
 import { CondominiumsView } from './views/CondominiumsView';
 import { DashboardView } from './views/DashboardView';
@@ -11,24 +11,24 @@ import { OperationsView } from './views/OperationsView';
 import { ResidentPortalView } from './views/ResidentPortalView';
 import { ResidentsView } from './views/ResidentsView';
 import { ServicesView } from './views/ServicesView';
+import { TeamUsersView } from './views/TeamUsersView';
 import './styles/admin.css';
 
-function KondoAdminInner({ onNavigateSite }) {
-  const { activeRole, roleConfig } = useKondoStore();
+export function KondoAdminApp({ onNavigateSite, onLogout }) {
+  const { activeRole, roleConfig, effectiveAllowedTabs } = useKondoStore();
   const [selectedTab, setSelectedTab] = useState(roleConfig.defaultTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [modalState, setModalState] = useState({ type: null, role: activeRole });
 
-  // Derive active tab & modal synchronously against the current RBAC role boundary
-  const activeTab = roleConfig.allowedTabs.includes(selectedTab)
-    ? selectedTab
-    : roleConfig.defaultTab;
+  // Derive active tab & modal synchronously against BOTH RBAC role & active condo modules
+  const fallbackTab = effectiveAllowedTabs[0] || roleConfig.defaultTab;
+  const activeTab = effectiveAllowedTabs.includes(selectedTab) ? selectedTab : fallbackTab;
   const modalType = modalState.role === activeRole ? modalState.type : null;
 
   const openModal = (type) => setModalState({ type, role: activeRole });
   const closeModal = () => setModalState({ type: null, role: activeRole });
 
-  const isAllowed = roleConfig.allowedTabs.includes(activeTab);
+  const isAllowed = effectiveAllowedTabs.includes(activeTab);
 
   const renderContent = () => {
     if (!isAllowed) {
@@ -72,6 +72,9 @@ function KondoAdminInner({ onNavigateSite }) {
         {activeTab === 'condominiums' && (
           <CondominiumsView onNavigate={setSelectedTab} onOpenModal={openModal} />
         )}
+        {activeTab === 'team' && (
+          <TeamUsersView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
         {activeTab === 'residents' && (
           <ResidentsView searchQuery={searchQuery} onOpenModal={openModal} />
         )}
@@ -96,19 +99,12 @@ function KondoAdminInner({ onNavigateSite }) {
         setSearchQuery={setSearchQuery}
         onOpenModal={openModal}
         onNavigateSite={onNavigateSite}
+        onLogout={onLogout}
       >
         {renderContent()}
       </AdminShell>
 
       <AdminModals modalType={modalType} onClose={closeModal} />
     </>
-  );
-}
-
-export function KondoAdminApp({ onNavigateSite }) {
-  return (
-    <KondoStoreProvider>
-      <KondoAdminInner onNavigateSite={onNavigateSite} />
-    </KondoStoreProvider>
   );
 }

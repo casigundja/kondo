@@ -1,4 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { kondoApi } from '../api/kondoApi.js';
+import {
+  DEMO_PASSWORD,
+  hashPasswordSync,
+  identifyUser,
+  validateRegistrationInput,
+  verifyPassword,
+} from '../auth/accounts.js';
 import {
   INITIAL_ACCESS_LOGS,
   INITIAL_ANNOUNCEMENTS,
@@ -11,36 +19,67 @@ import {
   SERVICE_PROVIDERS,
   generateMulticaixaRef,
   generateQrCode,
-} from '../data/mockTenants';
-
-import { getRoleConfig } from '../rbac/roles';
+} from '../data/mockTenants.js';
+import {
+  canPerformAction,
+  getEffectiveAllowedTabs,
+  reconcileResidentsFinancialStatus,
+} from '../rbac/permissions.js';
+import { getRoleConfig } from '../rbac/roles.js';
 
 const STORAGE_KEY = 'kondo_admin_state_v2';
 
 const DEFAULT_PERSISTED = {
   organizations: INITIAL_ORGANIZATIONS,
   condominiums: INITIAL_CONDOMINIUMS,
-  residents: INITIAL_RESIDENTS,
+  residents: reconcileResidentsFinancialStatus(INITIAL_RESIDENTS, INITIAL_INVOICES),
   invoices: INITIAL_INVOICES,
   accessLogs: INITIAL_ACCESS_LOGS,
   reservations: INITIAL_RESERVATIONS,
   tickets: INITIAL_TICKETS,
   announcements: INITIAL_ANNOUNCEMENTS,
+  providers: SERVICE_PROVIDERS,
+  teamUsers: [],
   activeOrgId: INITIAL_ORGANIZATIONS[0].id,
   activeCondoId: INITIAL_CONDOMINIUMS[0].id,
   activeRole: 'TENANT_ADMIN',
   activeResidentId: INITIAL_RESIDENTS[0].id,
+  sessionUser: null,
+  rememberSession: true,
+  customPasswords: {},
 };
+
+function sanitizePersistedState(parsed) {
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_PERSISTED;
+  if (!Array.isArray(parsed.organizations) || parsed.organizations.length === 0) return DEFAULT_PERSISTED;
+  if (!Array.isArray(parsed.condominiums) || parsed.condominiums.length === 0) return DEFAULT_PERSISTED;
+
+  const residents = Array.isArray(parsed.residents) ? parsed.residents : INITIAL_RESIDENTS;
+  const invoices = Array.isArray(parsed.invoices) ? parsed.invoices : INITIAL_INVOICES;
+
+  return {
+    ...DEFAULT_PERSISTED,
+    ...parsed,
+    residents: reconcileResidentsFinancialStatus(residents, invoices),
+    invoices,
+    accessLogs: Array.isArray(parsed.accessLogs) ? parsed.accessLogs : INITIAL_ACCESS_LOGS,
+    reservations: Array.isArray(parsed.reservations) ? parsed.reservations : INITIAL_RESERVATIONS,
+    tickets: Array.isArray(parsed.tickets) ? parsed.tickets : INITIAL_TICKETS,
+    announcements: Array.isArray(parsed.announcements) ? parsed.announcements : INITIAL_ANNOUNCEMENTS,
+    providers: Array.isArray(parsed.providers) ? parsed.providers : SERVICE_PROVIDERS,
+    teamUsers: Array.isArray(parsed.teamUsers) ? parsed.teamUsers : [],
+    customPasswords:
+      parsed.customPasswords && typeof parsed.customPasswords === 'object'
+        ? parsed.customPasswords
+        : {},
+  };
+}
 
 function loadInitialState() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PERSISTED;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.organizations) || !Array.isArray(parsed.condominiums)) {
-      return DEFAULT_PERSISTED;
-    }
-    return { ...DEFAULT_PERSISTED, ...parsed };
+    return sanitizePersistedState(JSON.parse(raw));
   } catch {
     return DEFAULT_PERSISTED;
   }
@@ -51,14 +90,7 @@ const KondoContext = createContext(null);
 export function KondoStoreProvider({ children }) {
   const [state, setState] = useState(loadInitialState);
   const [toasts, setToasts] = useState([]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota/storage errors
-    }
-  }, [state]);
+  const [dbMode, setDbMode] = useState('checking'); // 'checking' | 'postgres' | 'local'
 
   const notify = useCallback((message, tone = 'success') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -71,6 +103,70 @@ export function KondoStoreProvider({ children }) {
   const dismissToast = useCallback((id) => {
     setToasts((cur) => cur.filter((t) => t.id !== id));
   }, []);
+
+  const hydrateFromServer = useCallback(async () => {
+    const res = await kondoApi.bootstrap();
+    if (!res.ok) return false;
+    const d = res.data;
+    setState((cur) => ({
+      ...cur,
+      organizations: d.organizations?.length ? d.organizations : cur.organizations,
+      condominiums: d.condominiums?.length ? d.condominiums : cur.condominiums,
+      teamUsers: Array.isArray(d.teamUsers) ? d.teamUsers : cur.teamUsers,
+      residents: d.residents || [],
+      invoices: d.invoices || [],
+      accessLogs: d.accessLogs || [],
+      reservations: d.reservations || [],
+      tickets: d.tickets || [],
+      announcements: d.announcements || [],
+      providers: d.providers?.length ? d.providers : cur.providers,
+      sessionUser: d.sessionUser || null,
+      activeRole: d.sessionUser?.role || cur.activeRole,
+      activeOrgId: d.sessionUser?.organization_id || d.organizations?.[0]?.id || cur.activeOrgId,
+      activeCondoId:
+        d.condominiums?.some((c) => c.id === cur.activeCondoId) && d.sessionUser?.role === 'TENANT_ADMIN'
+          ? cur.activeCondoId
+          : d.sessionUser?.condominium_id || d.condominiums?.[0]?.id || cur.activeCondoId,
+      activeResidentId: d.sessionUser?.resident_id || d.residents?.[0]?.id || cur.activeResidentId,
+    }));
+    return true;
+  }, []);
+
+  // Detect live PostgreSQL backend on mount and restore active HttpOnly session if present
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const health = await kondoApi.health();
+        if (!alive) return;
+        if (health.ok && health.data?.connected) {
+          setDbMode('postgres');
+          const restored = await hydrateFromServer();
+          if (!restored && alive) {
+            // Backend is live, no valid HttpOnly session cookie -> clear stale local session
+            setState((cur) => (cur.sessionUser ? { ...cur, sessionUser: null } : cur));
+          }
+        } else {
+          setDbMode('local');
+        }
+      } catch {
+        if (alive) setDbMode('local');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [hydrateFromServer]);
+
+  // Keep lightweight local snapshot synced for KONDO AI & offline fallback
+  useEffect(() => {
+    try {
+      const toStore = state.rememberSession ? state : { ...state, sessionUser: null };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+    } catch {
+      // Ignore quota/storage errors
+    }
+  }, [state]);
 
   // Tenant & Condo context isolation
   const activeOrg = useMemo(
@@ -90,7 +186,11 @@ export function KondoStoreProvider({ children }) {
 
   const roleConfig = useMemo(() => getRoleConfig(state.activeRole), [state.activeRole]);
 
-  // Scoped datasets (strict isolation by organization_id + condominium_id)
+  const effectiveAllowedTabs = useMemo(
+    () => getEffectiveAllowedTabs(state.activeRole, activeCondo?.modules),
+    [state.activeRole, activeCondo?.modules]
+  );
+
   const scopedResidents = useMemo(
     () =>
       activeCondo
@@ -156,9 +256,10 @@ export function KondoStoreProvider({ children }) {
     [state.announcements, activeOrg.id, activeCondo]
   );
 
-  // Actions
+  // Context switchers (Admin only)
   const switchOrganization = useCallback(
     (orgId) => {
+      if (!canPerformAction(state.activeRole, 'switch_org')) return;
       setState((cur) => {
         const nextCondo = cur.condominiums.find((c) => c.organization_id === orgId);
         return {
@@ -170,16 +271,17 @@ export function KondoStoreProvider({ children }) {
       const targetOrg = state.organizations.find((o) => o.id === orgId);
       if (targetOrg) notify(`Contexto alterado para ${targetOrg.name}`, 'info');
     },
-    [state.organizations, notify]
+    [state.activeRole, state.organizations, notify]
   );
 
   const switchCondominium = useCallback(
     (condoId) => {
+      if (!canPerformAction(state.activeRole, 'switch_condo')) return;
       setState((cur) => ({ ...cur, activeCondoId: condoId }));
       const targetCondo = state.condominiums.find((c) => c.id === condoId);
       if (targetCondo) notify(`Condomínio ativo: ${targetCondo.name}`, 'info');
     },
-    [state.condominiums, notify]
+    [state.activeRole, state.condominiums, notify]
   );
 
   const setActiveRole = useCallback(
@@ -200,8 +302,33 @@ export function KondoStoreProvider({ children }) {
     [state.residents, notify]
   );
 
+  // CRUD Mutations (PostgreSQL-first when connected, local fallback if static preview)
   const addCondominium = useCallback(
-    (payload) => {
+    async (payload) => {
+      if (!canPerformAction(state.activeRole, 'create_condo')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createCondominium(payload);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao criar condomínio no banco.', 'info');
+          return;
+        }
+        const created = res.data.condominium;
+        const syndicUser = res.data.syndicUser || null;
+        setState((cur) => ({
+          ...cur,
+          condominiums: [created, ...cur.condominiums],
+          teamUsers: syndicUser ? [syndicUser, ...cur.teamUsers] : cur.teamUsers,
+          activeCondoId: created.id,
+        }));
+        notify(
+          syndicUser
+            ? `Condomínio "${created.name}" criado e login do Síndico (${syndicUser.email}) ativado no PostgreSQL.`
+            : `Condomínio "${created.name}" guardado no PostgreSQL.`
+        );
+        return;
+      }
+
       const id = `condo_${Date.now()}`;
       const newCondo = {
         id,
@@ -232,11 +359,28 @@ export function KondoStoreProvider({ children }) {
       }));
       notify(`Condomínio "${newCondo.name}" criado na carteira ${activeOrg.name}.`);
     },
-    [activeOrg, notify]
+    [dbMode, state.activeRole, activeOrg, notify]
   );
 
   const toggleCondoModule = useCallback(
-    (condoId, moduleKey) => {
+    async (condoId, moduleKey) => {
+      if (!canPerformAction(state.activeRole, 'toggle_module')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.toggleModule(condoId, moduleKey);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar módulo.', 'info');
+          return;
+        }
+        const updated = res.data.condominium;
+        setState((cur) => ({
+          ...cur,
+          condominiums: cur.condominiums.map((c) => (c.id === condoId ? updated : c)),
+        }));
+        notify('Módulo atualizado no PostgreSQL.');
+        return;
+      }
+
       setState((cur) => ({
         ...cur,
         condominiums: cur.condominiums.map((c) =>
@@ -247,12 +391,267 @@ export function KondoStoreProvider({ children }) {
       }));
       notify('Configuração de módulo atualizada em tempo real.');
     },
-    [notify]
+    [dbMode, state.activeRole, notify]
+  );
+
+  const addTeamUser = useCallback(
+    async (payload) => {
+      if (!canPerformAction(state.activeRole, 'manage_team')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode cadastrar utilizadores da equipa.' };
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createTeamUser(payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao cadastrar utilizador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const createdUser = res.data.user;
+        const updatedCondo = res.data.condominium || null;
+        setState((cur) => ({
+          ...cur,
+          teamUsers: [createdUser, ...cur.teamUsers],
+          condominiums: updatedCondo
+            ? cur.condominiums.map((c) => (c.id === updatedCondo.id ? updatedCondo : c))
+            : cur.condominiums,
+        }));
+        notify(
+          `Perfil ${getRoleConfig(createdUser.role).shortLabel} criado para ${createdUser.name} (${createdUser.email}) no PostgreSQL.`
+        );
+        return { ok: true, user: createdUser };
+      }
+
+      const targetCondo = state.condominiums.find((c) => c.id === payload.condominiumId);
+      const localUser = {
+        id: `usr_${Date.now()}`,
+        organization_id: activeOrg.id,
+        condominium_id: payload.role === 'TENANT_ADMIN' ? null : targetCondo?.id || activeCondo?.id || null,
+        resident_id: null,
+        name: payload.name.trim(),
+        email: payload.email.trim().toLowerCase(),
+        phone: payload.phone?.trim() || '+244 923 000 000',
+        role: payload.role || 'CONDO_MANAGER',
+        title: payload.title?.trim() || getRoleConfig(payload.role).label,
+        condominiumName:
+          payload.role === 'TENANT_ADMIN'
+            ? 'Toda a Administradora'
+            : targetCondo?.name || activeCondo?.name || '',
+        unit: null,
+        isActive: true,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setState((cur) => ({
+        ...cur,
+        teamUsers: [localUser, ...cur.teamUsers],
+      }));
+      notify(`Perfil criado para ${localUser.name}.`);
+      return { ok: true, user: localUser };
+    },
+    [dbMode, state.activeRole, state.condominiums, activeOrg.id, activeCondo, notify]
+  );
+
+  const toggleTeamUserActive = useCallback(
+    async (userId) => {
+      if (!canPerformAction(state.activeRole, 'manage_team')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.toggleTeamUserStatus(userId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao alterar estado da conta.', 'info');
+          return;
+        }
+        const updated = res.data.user;
+        setState((cur) => ({
+          ...cur,
+          teamUsers: cur.teamUsers.map((u) => (u.id === userId ? updated : u)),
+        }));
+        notify(
+          updated.isActive
+            ? `Acesso de ${updated.name} reativado no PostgreSQL.`
+            : `Acesso de ${updated.name} bloqueado no PostgreSQL.`,
+          'info'
+        );
+        return;
+      }
+
+      setState((cur) => ({
+        ...cur,
+        teamUsers: cur.teamUsers.map((u) =>
+          u.id === userId ? { ...u, isActive: !u.isActive } : u
+        ),
+      }));
+      notify('Estado de acesso atualizado.');
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const resetTeamUserPassword = useCallback(
+    async (userId, newPassword) => {
+      if (!canPerformAction(state.activeRole, 'manage_team')) return { ok: false };
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.resetTeamUserPassword(userId, newPassword);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao redefinir palavra-passe.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        notify('Nova palavra-passe gravada com encriptação scrypt no PostgreSQL.');
+        return { ok: true };
+      }
+
+      notify('Palavra-passe atualizada.');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const updateTeamUser = useCallback(
+    async (userId, payload) => {
+      if (!canPerformAction(state.activeRole, 'edit_team_user')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode editar utilizadores.' };
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateTeamUser(userId, payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao atualizar utilizador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const updatedUser = res.data.user;
+        const updatedResident = res.data.resident || null;
+        const updatedCondo = res.data.condominium || null;
+        setState((cur) => ({
+          ...cur,
+          teamUsers: cur.teamUsers.map((u) => (u.id === userId ? updatedUser : u)),
+          residents: updatedResident
+            ? reconcileResidentsFinancialStatus(
+                cur.residents.map((r) => (r.id === updatedResident.id ? updatedResident : r)),
+                cur.invoices
+              )
+            : cur.residents,
+          condominiums: updatedCondo
+            ? cur.condominiums.map((c) => (c.id === updatedCondo.id ? updatedCondo : c))
+            : cur.condominiums,
+          sessionUser:
+            cur.sessionUser && cur.sessionUser.id === userId
+              ? { ...cur.sessionUser, name: updatedUser.name, email: updatedUser.email, phone: updatedUser.phone }
+              : cur.sessionUser,
+        }));
+        notify(`Utilizador ${updatedUser.name} atualizado no PostgreSQL.`);
+        return { ok: true, user: updatedUser };
+      }
+
+      const target = state.teamUsers.find((u) => u.id === userId);
+      if (!target) return { ok: false, error: 'Utilizador não encontrado.' };
+      if (state.sessionUser && userId === state.sessionUser.id && payload.role !== target.role) {
+        return { ok: false, error: 'Não é possível alterar o seu próprio perfil de acesso KONDO Admin.' };
+      }
+      const nextCondo = state.condominiums.find((c) => c.id === payload.condominiumId);
+      const updatedLocal = {
+        ...target,
+        name: payload.name.trim(),
+        email: payload.email.trim().toLowerCase(),
+        phone: payload.phone?.trim() || target.phone,
+        title: payload.title?.trim() || target.title,
+        role: payload.role || target.role,
+        condominium_id: payload.role === 'TENANT_ADMIN' ? null : payload.condominiumId || target.condominium_id,
+        condominiumName:
+          payload.role === 'TENANT_ADMIN'
+            ? 'Toda a Administradora'
+            : nextCondo?.name || target.condominiumName,
+      };
+      setState((cur) => ({
+        ...cur,
+        teamUsers: cur.teamUsers.map((u) => (u.id === userId ? updatedLocal : u)),
+      }));
+      notify(`Utilizador ${updatedLocal.name} atualizado.`);
+      return { ok: true, user: updatedLocal };
+    },
+    [dbMode, state.activeRole, state.teamUsers, state.condominiums, state.sessionUser, notify]
+  );
+
+  const deleteTeamUser = useCallback(
+    async (userId) => {
+      if (
+        !canPerformAction(state.activeRole, 'delete_team_user', {
+          targetUserId: userId,
+          sessionUserId: state.sessionUser?.id,
+        })
+      ) {
+        const msg =
+          state.sessionUser?.id === userId
+            ? 'Não é possível excluir a sua própria conta ativa.'
+            : 'Apenas o KONDO Admin pode excluir utilizadores.';
+        notify(msg, 'info');
+        return { ok: false, error: msg };
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.deleteTeamUser(userId);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Não foi possível excluir o utilizador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        setState((cur) => ({
+          ...cur,
+          teamUsers: cur.teamUsers.filter((u) => u.id !== userId),
+        }));
+        notify('Conta de utilizador removida do PostgreSQL.');
+        return { ok: true };
+      }
+
+      const target = state.teamUsers.find((u) => u.id === userId);
+      if (!target) return { ok: false, error: 'Utilizador não encontrado.' };
+      if (target.role === 'TENANT_ADMIN') {
+        const remaining = state.teamUsers.filter((u) => u.role === 'TENANT_ADMIN' && u.isActive && u.id !== userId);
+        if (remaining.length < 1) {
+          return { ok: false, error: 'Não é possível excluir o único KONDO Admin ativo da administradora.' };
+        }
+      }
+      if (target.role === 'CONDO_MANAGER' && target.condominium_id) {
+        const remainingSyn = state.teamUsers.filter(
+          (u) => u.role === 'CONDO_MANAGER' && u.condominium_id === target.condominium_id && u.isActive && u.id !== userId
+        );
+        if (remainingSyn.length < 1) {
+          return {
+            ok: false,
+            error: 'Este é o único Síndico ativo deste condomínio. Cadastre outro Síndico antes de excluir.',
+          };
+        }
+      }
+      setState((cur) => ({
+        ...cur,
+        teamUsers: cur.teamUsers.filter((u) => u.id !== userId),
+      }));
+      notify(`Acesso de ${target.name} excluído.`);
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, state.sessionUser, state.teamUsers, notify]
   );
 
   const addResident = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'manage_residents')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createResident({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao registar morador.', 'info');
+          return;
+        }
+        const created = res.data.resident;
+        setState((cur) => ({
+          ...cur,
+          residents: reconcileResidentsFinancialStatus([created, ...cur.residents], cur.invoices),
+        }));
+        notify(`Morador ${created.name} guardado no PostgreSQL (acesso pronto no /login).`);
+        return;
+      }
+
       const newRes = {
         id: `res_${Date.now()}`,
         organization_id: activeOrg.id,
@@ -262,22 +661,41 @@ export function KondoStoreProvider({ children }) {
         role: payload.role || 'Proprietário',
         bi: payload.bi.trim() || '005812940LA045',
         phone: payload.phone.trim() || '+244 923 000 000',
-        email: payload.email.trim() || 'morador@kondo.co.ao',
+        email: payload.email.trim().toLowerCase() || 'morador@kondo.co.ao',
         vehicle: payload.vehicle.trim() || 'Sem viatura',
         biometricStatus: payload.biometricStatus || 'Pendente',
         financialStatus: 'Em dia',
       };
       setState((cur) => ({
         ...cur,
-        residents: [newRes, ...cur.residents],
+        residents: reconcileResidentsFinancialStatus([newRes, ...cur.residents], cur.invoices),
       }));
       notify(`Morador ${newRes.name} registado na unidade ${newRes.unit}.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
   const toggleResidentBiometric = useCallback(
-    (resId) => {
+    async (resId) => {
+      if (!canPerformAction(state.activeRole, 'manage_residents')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.toggleBiometric(resId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar biometria.', 'info');
+          return;
+        }
+        const updated = res.data.resident;
+        setState((cur) => ({
+          ...cur,
+          residents: cur.residents.map((r) =>
+            r.id === resId ? { ...r, biometricStatus: updated.biometricStatus } : r
+          ),
+        }));
+        notify('Estado biométrico (KONDO Access) salvo no PostgreSQL.');
+        return;
+      }
+
       setState((cur) => ({
         ...cur,
         residents: cur.residents.map((r) =>
@@ -288,12 +706,151 @@ export function KondoStoreProvider({ children }) {
       }));
       notify('Estado biométrico (KONDO Access) atualizado.');
     },
-    [notify]
+    [dbMode, state.activeRole, notify]
+  );
+
+  const updateResident = useCallback(
+    async (resId, payload) => {
+      if (!canPerformAction(state.activeRole, 'edit_resident')) {
+        return { ok: false, error: 'Sem permissão para editar moradores.' };
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateResident(resId, payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao atualizar morador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const updated = res.data.resident;
+        const updatedUser = res.data.user || null;
+        setState((cur) => ({
+          ...cur,
+          residents: reconcileResidentsFinancialStatus(
+            cur.residents.map((r) => (r.id === resId ? updated : r)),
+            cur.invoices
+          ),
+          teamUsers: updatedUser
+            ? cur.teamUsers.map((u) => (u.id === updatedUser.id ? updatedUser : u))
+            : cur.teamUsers,
+        }));
+        notify(`Dados de ${updated.name} atualizados no PostgreSQL.`);
+        return { ok: true, resident: updated };
+      }
+
+      setState((cur) => ({
+        ...cur,
+        residents: reconcileResidentsFinancialStatus(
+          cur.residents.map((r) =>
+            r.id === resId
+              ? {
+                  ...r,
+                  name: payload.name.trim(),
+                  unit: payload.unit.trim(),
+                  role: payload.role || r.role,
+                  bi: payload.bi?.trim() || r.bi,
+                  phone: payload.phone?.trim() || r.phone,
+                  email: payload.email.trim().toLowerCase(),
+                  vehicle: payload.vehicle?.trim() || 'Sem viatura',
+                  biometricStatus: payload.biometricStatus || r.biometricStatus,
+                }
+              : r
+          ),
+          cur.invoices
+        ),
+      }));
+      notify('Dados do morador atualizados.');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const deleteResident = useCallback(
+    async (resId) => {
+      if (!canPerformAction(state.activeRole, 'delete_resident')) {
+        return { ok: false, error: 'Sem permissão para excluir moradores.' };
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.deleteResident(resId);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Não foi possível excluir o morador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const removedUserIds = Array.isArray(res.data?.removedUserIds) ? res.data.removedUserIds : [];
+        setState((cur) => ({
+          ...cur,
+          residents: cur.residents.filter((r) => r.id !== resId),
+          teamUsers:
+            removedUserIds.length > 0
+              ? cur.teamUsers.filter((u) => !removedUserIds.includes(u.id))
+              : cur.teamUsers.filter((u) => u.resident_id !== resId),
+        }));
+        notify('Morador removido e acesso KONDO Morador revogado no PostgreSQL.');
+        return { ok: true };
+      }
+
+      const target = state.residents.find((r) => r.id === resId);
+      if (!target) return { ok: false, error: 'Morador não encontrado.' };
+      const openInvoices = state.invoices.filter(
+        (i) =>
+          i.condominium_id === target.condominium_id &&
+          (i.status === 'Pendente' || i.status === 'Em atraso') &&
+          (i.unit === target.unit || i.residentName === target.name)
+      );
+      if (openInvoices.length > 0) {
+        return {
+          ok: false,
+          error: `Não é possível excluir ${target.name}: existem ${openInvoices.length} quota(s) em aberto. Regularize em KONDO Pay.`,
+        };
+      }
+      const activeVisits = state.accessLogs.filter(
+        (a) =>
+          a.condominium_id === target.condominium_id &&
+          a.status === 'No condomínio' &&
+          a.unit === target.unit
+      );
+      if (activeVisits.length > 0) {
+        return {
+          ok: false,
+          error: `Não é possível excluir ${target.name}: há visitante autorizado por ${target.unit} atualmente dentro do condomínio.`,
+        };
+      }
+      setState((cur) => ({
+        ...cur,
+        residents: cur.residents.filter((r) => r.id !== resId),
+        teamUsers: cur.teamUsers.filter((u) => u.resident_id !== resId),
+      }));
+      notify(`Morador ${target.name} excluído.`);
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, state.residents, state.invoices, state.accessLogs, notify]
   );
 
   const addInvoice = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_invoice')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createInvoice({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao emitir cobrança.', 'info');
+          return;
+        }
+        const created = res.data.invoice;
+        setState((cur) => {
+          const nextInvoices = [created, ...cur.invoices];
+          return {
+            ...cur,
+            invoices: nextInvoices,
+            residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+          };
+        });
+        notify(`Referência Multicaixa ${created.reference} gravada no PostgreSQL.`);
+        return;
+      }
+
       const newInv = {
         id: `inv_${Date.now()}`,
         organization_id: activeOrg.id,
@@ -301,7 +858,7 @@ export function KondoStoreProvider({ children }) {
         unit: payload.unit.trim(),
         residentName: payload.residentName.trim(),
         description: payload.description.trim() || 'Quota Ordinária Mensal',
-        amountKz: Number(payload.amountKz) || activeCondo.monthlyFeeKz,
+        amountKz: Math.max(100, Number(payload.amountKz) || activeCondo.monthlyFeeKz),
         dueDate: payload.dueDate || '2026-12-28',
         paidAt: null,
         status: 'Pendente',
@@ -309,17 +866,47 @@ export function KondoStoreProvider({ children }) {
         entity: activeCondo.multicaixaEntity,
         reference: generateMulticaixaRef(),
       };
-      setState((cur) => ({
-        ...cur,
-        invoices: [newInv, ...cur.invoices],
-      }));
+      setState((cur) => {
+        const nextInvoices = [newInv, ...cur.invoices];
+        return {
+          ...cur,
+          invoices: nextInvoices,
+          residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+        };
+      });
       notify(`Referência Multicaixa ${newInv.reference} emitida via KONDO Pay.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
-  const emitMonthlyBatch = useCallback(() => {
-    if (!activeCondo || scopedResidents.length === 0) return;
+  const emitMonthlyBatch = useCallback(async () => {
+    if (
+      !activeCondo ||
+      scopedResidents.length === 0 ||
+      !canPerformAction(state.activeRole, 'emit_batch_billing')
+    ) {
+      return;
+    }
+
+    if (dbMode === 'postgres') {
+      const res = await kondoApi.emitMonthlyBatch(activeCondo.id);
+      if (!res.ok) {
+        notify(res.data?.error || 'Erro ao emitir lote.', 'info');
+        return;
+      }
+      const batch = res.data.invoices || [];
+      setState((cur) => {
+        const nextInvoices = [...batch, ...cur.invoices];
+        return {
+          ...cur,
+          invoices: nextInvoices,
+          residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+        };
+      });
+      notify(`${batch.length} cobranças emitidas em lote e salvas no PostgreSQL.`);
+      return;
+    }
+
     const batch = scopedResidents.map((res, idx) => ({
       id: `inv_batch_${Date.now()}_${idx}`,
       organization_id: activeOrg.id,
@@ -335,19 +922,58 @@ export function KondoStoreProvider({ children }) {
       entity: activeCondo.multicaixaEntity,
       reference: generateMulticaixaRef(),
     }));
-    setState((cur) => ({
-      ...cur,
-      invoices: [...batch, ...cur.invoices],
-    }));
+    setState((cur) => {
+      const nextInvoices = [...batch, ...cur.invoices];
+      return {
+        ...cur,
+        invoices: nextInvoices,
+        residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+      };
+    });
     notify(`${batch.length} cobranças emitidas em lote via KONDO Pay (${activeCondo.name}).`);
-  }, [activeOrg.id, activeCondo, scopedResidents, notify]);
+  }, [dbMode, state.activeRole, activeOrg.id, activeCondo, scopedResidents, notify]);
 
   const markInvoiceStatus = useCallback(
-    (invoiceId, status) => {
+    async (invoiceId, status) => {
+      const targetInvoice = state.invoices.find((i) => i.id === invoiceId);
+      if (!targetInvoice) return;
+
+      const requiredAction = status === 'Pago' ? 'pay_invoice' : 'refund_invoice';
+      if (
+        !canPerformAction(state.activeRole, requiredAction, {
+          invoice: targetInvoice,
+          activeResident,
+        })
+      ) {
+        return;
+      }
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateInvoiceStatus(invoiceId, status);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar pagamento.', 'info');
+          return;
+        }
+        const updated = res.data.invoice;
+        setState((cur) => {
+          const nextInvoices = cur.invoices.map((inv) => (inv.id === invoiceId ? updated : inv));
+          return {
+            ...cur,
+            invoices: nextInvoices,
+            residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+          };
+        });
+        notify(
+          status === 'Pago'
+            ? 'Pagamento reconciliado no PostgreSQL (KONDO Pay).'
+            : `Estado da cobrança atualizado para ${status}.`
+        );
+        return;
+      }
+
       const today = new Date().toISOString().slice(0, 10);
-      setState((cur) => ({
-        ...cur,
-        invoices: cur.invoices.map((inv) =>
+      setState((cur) => {
+        const nextInvoices = cur.invoices.map((inv) =>
           inv.id === invoiceId
             ? {
                 ...inv,
@@ -356,20 +982,40 @@ export function KondoStoreProvider({ children }) {
                 method: status === 'Pago' ? 'Multicaixa Express' : inv.method,
               }
             : inv
-        ),
-      }));
+        );
+        return {
+          ...cur,
+          invoices: nextInvoices,
+          residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+        };
+      });
       notify(
         status === 'Pago'
           ? 'Pagamento reconciliado no KONDO Pay.'
           : `Estado da cobrança atualizado para ${status}.`
       );
     },
-    [notify]
+    [dbMode, state.invoices, state.activeRole, activeResident, notify]
   );
 
   const addAccessPass = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_access_pass')) return;
+      const isResident = state.activeRole === 'RESIDENT_OWNER';
+      if (isResident && !activeResident) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createAccessPass({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao gerar Passe QR.', 'info');
+          return;
+        }
+        const entry = res.data.accessLog;
+        setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
+        notify(`Passe QR ${entry.qrCode} gravado no PostgreSQL para ${entry.visitorName}.`);
+        return;
+      }
+
       const now = new Date();
       const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const entry = {
@@ -379,98 +1025,173 @@ export function KondoStoreProvider({ children }) {
         visitorName: payload.visitorName.trim(),
         documentBi: payload.documentBi.trim() || 'BI pendente na guarita',
         type: payload.type || 'Visitante',
-        unit: payload.unit.trim(),
-        authorizedBy: payload.authorizedBy.trim() || activeCondo.syndicName,
+        unit: isResident ? activeResident.unit : payload.unit.trim(),
+        authorizedBy: isResident ? activeResident.name : payload.authorizedBy.trim() || activeCondo.syndicName,
         gate: payload.gate || 'Portaria Principal (QR)',
         qrCode: generateQrCode(activeCondo.code),
         time,
         status: 'Autorizado',
       };
-      setState((cur) => ({
-        ...cur,
-        accessLogs: [entry, ...cur.accessLogs],
-      }));
+      setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
       notify(`Passe QR ${entry.qrCode} gerado para ${entry.visitorName}.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
 
   const updateAccessStatus = useCallback(
-    (accessId, nextStatus) => {
+    async (accessId, nextStatus) => {
+      if (!canPerformAction(state.activeRole, 'operate_gate')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateAccessStatus(accessId, nextStatus);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar portaria.', 'info');
+          return;
+        }
+        const updated = res.data.accessLog;
+        setState((cur) => ({
+          ...cur,
+          accessLogs: cur.accessLogs.map((a) => (a.id === accessId ? updated : a)),
+        }));
+        notify(`Portaria atualizada no PostgreSQL: ${nextStatus}.`);
+        return;
+      }
+
       setState((cur) => ({
         ...cur,
         accessLogs: cur.accessLogs.map((a) => (a.id === accessId ? { ...a, status: nextStatus } : a)),
       }));
       notify(`Portaria atualizada: ${nextStatus}.`);
     },
-    [notify]
+    [dbMode, state.activeRole, notify]
   );
 
   const addReservation = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_reservation')) return;
+      const isResident = state.activeRole === 'RESIDENT_OWNER';
+      if (isResident && !activeResident) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createReservation({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao criar reserva.', 'info');
+          return;
+        }
+        const rsv = res.data.reservation;
+        setState((cur) => ({ ...cur, reservations: [rsv, ...cur.reservations] }));
+        notify(
+          rsv.status === 'Pendente'
+            ? `Pedido de reserva de "${rsv.area}" enviado para aprovação do Síndico.`
+            : `Reserva de "${rsv.area}" confirmada no PostgreSQL.`
+        );
+        return;
+      }
+
       const rsv = {
         id: `rsv_${Date.now()}`,
         organization_id: activeOrg.id,
         condominium_id: activeCondo.id,
         area: payload.area,
-        unit: payload.unit.trim(),
-        residentName: payload.residentName.trim(),
+        unit: isResident ? activeResident.unit : payload.unit.trim(),
+        residentName: isResident ? activeResident.name : payload.residentName.trim(),
         date: payload.date || '2026-12-27',
         slot: payload.slot || '14:00 – 20:00',
-        feeKz: Number(payload.feeKz) || 0,
-        status: payload.status || 'Confirmada',
+        feeKz: Math.max(0, Number(payload.feeKz) || 0),
+        status: isResident ? 'Pendente' : payload.status || 'Confirmada',
       };
-      setState((cur) => ({
-        ...cur,
-        reservations: [rsv, ...cur.reservations],
-      }));
+      setState((cur) => ({ ...cur, reservations: [rsv, ...cur.reservations] }));
       notify(
         rsv.status === 'Pendente'
           ? `Pedido de reserva de "${rsv.area}" enviado para aprovação do Síndico.`
           : `Reserva de "${rsv.area}" confirmada para ${rsv.unit}.`
       );
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
 
   const updateReservationStatus = useCallback(
-    (rsvId, status) => {
+    async (rsvId, status) => {
+      if (!canPerformAction(state.activeRole, 'approve_reservation')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateReservationStatus(rsvId, status);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar reserva.', 'info');
+          return;
+        }
+        const updated = res.data.reservation;
+        setState((cur) => ({
+          ...cur,
+          reservations: cur.reservations.map((r) => (r.id === rsvId ? updated : r)),
+        }));
+        notify(`Reserva marcada como ${status} no PostgreSQL.`);
+        return;
+      }
+
       setState((cur) => ({
         ...cur,
         reservations: cur.reservations.map((r) => (r.id === rsvId ? { ...r, status } : r)),
       }));
       notify(`Reserva marcada como ${status}.`);
     },
-    [notify]
+    [dbMode, state.activeRole, notify]
   );
 
   const addTicket = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_ticket')) return;
+      const isResident = state.activeRole === 'RESIDENT_OWNER';
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createTicket({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao abrir ocorrência.', 'info');
+          return;
+        }
+        const tkt = res.data.ticket;
+        setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
+        notify(`Ocorrência "${tkt.title}" gravada no PostgreSQL.`);
+        return;
+      }
+
       const tkt = {
         id: `tkt_${Date.now()}`,
         organization_id: activeOrg.id,
         condominium_id: activeCondo.id,
         title: payload.title.trim(),
         category: payload.category || 'Manutenção Predial',
-        location: payload.location.trim() || 'Áreas Comuns',
+        location: isResident && activeResident ? payload.location.trim() || activeResident.unit : payload.location.trim() || 'Áreas Comuns',
         priority: payload.priority || 'Média',
-        assignee: payload.assignee || 'Equipa Técnica Interna',
+        assignee: isResident ? 'Equipa Técnica Interna' : payload.assignee || 'Equipa Técnica Interna',
         createdAt: new Date().toISOString().slice(0, 10),
         status: 'Aberta',
       };
-      setState((cur) => ({
-        ...cur,
-        tickets: [tkt, ...cur.tickets],
-      }));
+      setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
       notify(`Ordem de serviço "${tkt.title}" aberta no KONDO Síndico.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
 
   const cycleTicketStatus = useCallback(
-    (ticketId) => {
+    async (ticketId) => {
+      if (!canPerformAction(state.activeRole, 'cycle_ticket')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.cycleTicket(ticketId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao avançar ocorrência.', 'info');
+          return;
+        }
+        const updated = res.data.ticket;
+        setState((cur) => ({
+          ...cur,
+          tickets: cur.tickets.map((t) => (t.id === ticketId ? updated : t)),
+        }));
+        notify(`Ocorrência atualizada para "${updated.status}" no PostgreSQL.`);
+        return;
+      }
+
       const order = ['Aberta', 'Em andamento', 'Concluída'];
       setState((cur) => ({
         ...cur,
@@ -482,12 +1203,25 @@ export function KondoStoreProvider({ children }) {
       }));
       notify('Estado da ocorrência avançado.');
     },
-    [notify]
+    [dbMode, state.activeRole, notify]
   );
 
   const addAnnouncement = useCallback(
-    (payload) => {
-      if (!activeCondo) return;
+    async (payload) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_announcement')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.createAnnouncement({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao enviar comunicado.', 'info');
+          return;
+        }
+        const ann = res.data.announcement;
+        setState((cur) => ({ ...cur, announcements: [ann, ...cur.announcements] }));
+        notify(`Comunicado publicado no PostgreSQL para ${ann.audience}.`);
+        return;
+      }
+
       const ann = {
         id: `ann_${Date.now()}`,
         organization_id: activeOrg.id,
@@ -499,18 +1233,32 @@ export function KondoStoreProvider({ children }) {
         readRate: 18,
         body: payload.body.trim(),
       };
-      setState((cur) => ({
-        ...cur,
-        announcements: [ann, ...cur.announcements],
-      }));
+      setState((cur) => ({ ...cur, announcements: [ann, ...cur.announcements] }));
       notify(`Comunicado enviado para ${ann.audience}.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
   const requestProviderOrder = useCallback(
-    (provider) => {
-      if (!activeCondo) return;
+    async (provider) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'request_service')) return;
+
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.orderService({
+          name: provider.name,
+          category: provider.category,
+          condominiumId: activeCondo.id,
+        });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao solicitar serviço.', 'info');
+          return;
+        }
+        const tkt = res.data.ticket;
+        setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
+        notify(`Pedido para ${provider.name} gravado em Manutenções no PostgreSQL.`);
+        return;
+      }
+
       const tkt = {
         id: `tkt_srv_${Date.now()}`,
         organization_id: activeOrg.id,
@@ -523,32 +1271,219 @@ export function KondoStoreProvider({ children }) {
         createdAt: new Date().toISOString().slice(0, 10),
         status: 'Aberta',
       };
-      setState((cur) => ({
-        ...cur,
-        tickets: [tkt, ...cur.tickets],
-      }));
+      setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
       notify(`Pedido enviado para ${provider.name} (KONDO Services) e registado em Manutenções.`);
     },
-    [activeOrg.id, activeCondo, notify]
+    [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
+  // Auth Actions (PostgreSQL real when connected, local fallback if static preview)
+  const identifyAccount = useCallback(
+    (identifier) =>
+      identifyUser(identifier, {
+        residents: state.residents,
+        condominiums: state.condominiums,
+        organizations: state.organizations,
+      }),
+    [state.residents, state.condominiums, state.organizations]
+  );
+
+  const loginWithCredentials = useCallback(
+    async (identifier, password, rememberMe = true) => {
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.login(identifier, password, rememberMe);
+        if (!res.ok) {
+          return { ok: false, error: res.data?.error || 'Credenciais inválidas.' };
+        }
+        await hydrateFromServer();
+        notify(`Bem-vindo, ${res.data.user.name} (${res.data.user.roleConfig.product}).`, 'success');
+        return { ok: true, user: res.data.user };
+      }
+
+      const matched = identifyUser(identifier, {
+        residents: state.residents,
+        condominiums: state.condominiums,
+        organizations: state.organizations,
+      });
+      if (!matched) {
+        return {
+          ok: false,
+          error:
+            'Utilizador não encontrado. Verifique o e-mail ou telemóvel (+244) cadastrado pela gestão do seu condomínio.',
+        };
+      }
+
+      const storedCredential =
+        state.customPasswords?.[matched.email.toLowerCase()] ||
+        matched.passwordHash ||
+        hashPasswordSync(matched.email, DEMO_PASSWORD);
+
+      if (!verifyPassword(matched.email, password, storedCredential)) {
+        return {
+          ok: false,
+          error: 'Palavra-passe incorreta. Tente novamente ou clique em “Esqueceu sua senha?”.',
+        };
+      }
+
+      const sessionObj = {
+        id: matched.id,
+        name: matched.name,
+        email: matched.email,
+        phone: matched.phone,
+        role: matched.role,
+        title: matched.title,
+        organization_id: matched.organization_id,
+        condominium_id: matched.condominium_id,
+        resident_id: matched.resident_id || null,
+        unit: matched.unit || null,
+        organizationName: matched.organizationName,
+        condominiumName: matched.condominiumName,
+        permissions: matched.permissions,
+        loggedInAt: new Date().toISOString(),
+      };
+
+      setState((cur) => {
+        const condoResidents = cur.residents.filter(
+          (r) => r.organization_id === matched.organization_id && r.condominium_id === matched.condominium_id
+        );
+        return {
+          ...cur,
+          sessionUser: sessionObj,
+          rememberSession: Boolean(rememberMe),
+          activeRole: matched.role,
+          activeOrgId: matched.organization_id,
+          activeCondoId: matched.condominium_id,
+          activeResidentId: matched.resident_id || condoResidents[0]?.id || cur.activeResidentId,
+        };
+      });
+
+      notify(`Bem-vindo, ${matched.name} (${matched.roleConfig.product}).`, 'success');
+      return { ok: true, user: sessionObj };
+    },
+    [dbMode, hydrateFromServer, state.residents, state.condominiums, state.organizations, state.customPasswords, notify]
+  );
+
+  const registerResidentAccount = useCallback(
+    async (payload) => {
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.register(payload);
+        if (!res.ok) {
+          return { ok: false, error: res.data?.error || 'Não foi possível criar a conta.' };
+        }
+        await hydrateFromServer();
+        notify(`Conta criada no PostgreSQL! Bem-vindo ao KONDO Morador.`, 'success');
+        return { ok: true, user: res.data.user };
+      }
+
+      const targetCondo =
+        state.condominiums.find((c) => c.id === payload.condominiumId) || state.condominiums[0];
+      if (!targetCondo) return { ok: false, error: 'Selecione um condomínio válido.' };
+
+      const validation = validateRegistrationInput(payload);
+      if (!validation.ok) return validation;
+
+      const { name, email, unit, password, phone } = validation.clean;
+      const existing = identifyUser(email, {
+        residents: state.residents,
+        condominiums: state.condominiums,
+        organizations: state.organizations,
+      });
+      if (existing) {
+        return { ok: false, error: 'Já existe uma conta registada com este e-mail. Utilize a aba “Entrar”.' };
+      }
+
+      const newResId = `res_${Date.now()}`;
+      const newRes = {
+        id: newResId,
+        organization_id: targetCondo.organization_id,
+        condominium_id: targetCondo.id,
+        unit,
+        name,
+        role: payload.residentType || 'Proprietário',
+        bi: 'Em validação',
+        phone: phone || '+244 923 000 000',
+        email,
+        vehicle: 'Sem viatura',
+        biometricStatus: 'Pendente',
+        financialStatus: 'Em dia',
+      };
+
+      const org = state.organizations.find((o) => o.id === targetCondo.organization_id);
+      const sessionObj = {
+        id: `usr_${newResId}`,
+        name: newRes.name,
+        email: newRes.email,
+        phone: newRes.phone,
+        role: 'RESIDENT_OWNER',
+        title: `${newRes.role} • ${newRes.unit}`,
+        organization_id: newRes.organization_id,
+        condominium_id: newRes.condominium_id,
+        resident_id: newResId,
+        unit: newRes.unit,
+        organizationName: org?.name || '',
+        condominiumName: targetCondo.name,
+        permissions: [
+          'Acesso Privado à Sua Fracção',
+          'Pagar Quotas (Multicaixa)',
+          'Gerar Passes QR p/ Visitas',
+          'Pedir Reservas & Ler Avisos',
+        ],
+        loggedInAt: new Date().toISOString(),
+      };
+
+      setState((cur) => ({
+        ...cur,
+        residents: [newRes, ...cur.residents],
+        customPasswords: { ...(cur.customPasswords || {}), [email]: hashPasswordSync(email, password) },
+        sessionUser: sessionObj,
+        rememberSession: true,
+        activeRole: 'RESIDENT_OWNER',
+        activeOrgId: targetCondo.organization_id,
+        activeCondoId: targetCondo.id,
+        activeResidentId: newResId,
+      }));
+      notify(`Conta criada! Bem-vindo ao KONDO Morador (${newRes.unit}).`, 'success');
+      return { ok: true, user: sessionObj };
+    },
+    [dbMode, hydrateFromServer, state.condominiums, state.residents, state.organizations, notify]
+  );
+
+  const logout = useCallback(async () => {
+    if (dbMode === 'postgres') {
+      await kondoApi.logout().catch(() => {});
+    }
+    setState((cur) => ({ ...cur, sessionUser: null }));
+    notify('Sessão terminada com segurança.', 'info');
+  }, [dbMode, notify]);
+
   const resetDemoData = useCallback(() => {
-    setState(DEFAULT_PERSISTED);
+    if (!canPerformAction(state.activeRole, 'create_condo')) return;
+    if (dbMode === 'postgres') {
+      hydrateFromServer();
+      notify('Dados recarregados do PostgreSQL.', 'info');
+      return;
+    }
+    setState((cur) => ({ ...DEFAULT_PERSISTED, sessionUser: cur.sessionUser }));
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {}
     notify('Dados de demonstração restaurados.', 'info');
-  }, [notify]);
+  }, [dbMode, hydrateFromServer, state.activeRole, notify]);
 
   const value = useMemo(
     () => ({
+      dbMode,
       organizations: state.organizations,
       condominiums: state.condominiums,
+      teamUsers: state.teamUsers,
+      allResidents: state.residents,
+      sessionUser: state.sessionUser,
       activeOrg,
       orgCondominiums,
       activeCondo,
       activeRole: state.activeRole,
       roleConfig,
+      effectiveAllowedTabs,
       activeResident,
       residents: scopedResidents,
       invoices: scopedInvoices,
@@ -556,17 +1491,28 @@ export function KondoStoreProvider({ children }) {
       reservations: scopedReservations,
       tickets: scopedTickets,
       announcements: scopedAnnouncements,
-      providers: SERVICE_PROVIDERS,
+      providers: state.providers || SERVICE_PROVIDERS,
       toasts,
       dismissToast,
       notify,
+      identifyAccount,
+      loginWithCredentials,
+      registerResidentAccount,
+      logout,
       switchOrganization,
       switchCondominium,
       setActiveRole,
       switchResident,
       addCondominium,
       toggleCondoModule,
+      addTeamUser,
+      updateTeamUser,
+      deleteTeamUser,
+      toggleTeamUserActive,
+      resetTeamUserPassword,
       addResident,
+      updateResident,
+      deleteResident,
       toggleResidentBiometric,
       addInvoice,
       emitMonthlyBatch,
@@ -582,13 +1528,19 @@ export function KondoStoreProvider({ children }) {
       resetDemoData,
     }),
     [
+      dbMode,
       state.organizations,
       state.condominiums,
+      state.teamUsers,
+      state.residents,
+      state.sessionUser,
       state.activeRole,
+      state.providers,
       activeOrg,
       orgCondominiums,
       activeCondo,
       roleConfig,
+      effectiveAllowedTabs,
       activeResident,
       scopedResidents,
       scopedInvoices,
@@ -599,13 +1551,24 @@ export function KondoStoreProvider({ children }) {
       toasts,
       dismissToast,
       notify,
+      identifyAccount,
+      loginWithCredentials,
+      registerResidentAccount,
+      logout,
       switchOrganization,
       switchCondominium,
       setActiveRole,
       switchResident,
       addCondominium,
       toggleCondoModule,
+      addTeamUser,
+      updateTeamUser,
+      deleteTeamUser,
+      toggleTeamUserActive,
+      resetTeamUserPassword,
       addResident,
+      updateResident,
+      deleteResident,
       toggleResidentBiometric,
       addInvoice,
       emitMonthlyBatch,

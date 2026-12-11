@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Copy, CreditCard, Layers, Plus, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Copy, CreditCard, Layers, Plus, Send } from 'lucide-react';
+import { KpiCard } from '../components/KpiCard';
+import { Pagination } from '../components/Pagination';
+import { usePagination } from '../hooks/usePagination';
 import { formatKz } from '../data/mockTenants';
 import { useKondoStore } from '../store/useKondoStore';
 
@@ -32,6 +35,8 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
       );
     });
   }, [invoices, statusFilter, searchQuery]);
+
+  const pagination = usePagination(filtered, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
 
   const copyReference = (inv) => {
     const text = `KONDO Pay • Entidade: ${inv.entity} | Referência: ${inv.reference} | Montante: ${formatKz(inv.amountKz)}`;
@@ -66,37 +71,38 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
       </div>
 
       {/* KPI Summary */}
-      <div className="ka-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Recebido (Reconciliado)</span>
-            <span className="ka-badge ka-badge-ok">Pago</span>
-          </div>
-          <div className="ka-kpi-val ka-tabular" style={{ color: '#167C80' }}>
-            {formatKz(totals.paid)}
-          </div>
-          <div className="ka-kpi-meta">Conciliação automática Multicaixa Express</div>
-        </div>
+      <div className="ka-kpi-grid ka-kpi-grid-3">
+        <KpiCard
+          label="Recebido (Reconciliado)"
+          value={formatKz(totals.paid)}
+          valueColor="#167C80"
+          icon={<CheckCircle2 />}
+          tone="teal"
+          badge="Pago"
+          badgeTone="ok"
+          meta="Multicaixa Express"
+        />
 
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">A Receber (A vencer)</span>
-            <span className="ka-badge ka-badge-warn">Pendente</span>
-          </div>
-          <div className="ka-kpi-val ka-tabular">{formatKz(totals.pending)}</div>
-          <div className="ka-kpi-meta">Referências ativas no app KONDO Morador</div>
-        </div>
+        <KpiCard
+          label="A Receber (A vencer)"
+          value={formatKz(totals.pending)}
+          icon={<Clock />}
+          tone="warn"
+          badge="Pendente"
+          badgeTone="warn"
+          meta="Referências ativas no KONDO Morador"
+        />
 
-        <div className="ka-kpi">
-          <div className="ka-kpi-top">
-            <span className="ka-kpi-label">Em Atraso</span>
-            <span className="ka-badge ka-badge-err">Atenção</span>
-          </div>
-          <div className="ka-kpi-val ka-tabular" style={{ color: '#B42318' }}>
-            {formatKz(totals.overdue)}
-          </div>
-          <div className="ka-kpi-meta">Notificação automática disponível via WhatsApp</div>
-        </div>
+        <KpiCard
+          label="Em Atraso"
+          value={formatKz(totals.overdue)}
+          valueColor="#B42318"
+          icon={<AlertTriangle />}
+          tone="danger"
+          badge="Atenção"
+          badgeTone="err"
+          meta="Notificação disponível via WhatsApp"
+        />
       </div>
 
       <section className="ka-card">
@@ -107,7 +113,10 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                 key={st}
                 type="button"
                 className={`ka-tab${statusFilter === st ? ' active' : ''}`}
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  pagination.setPage(1);
+                }}
               >
                 {st}
               </button>
@@ -132,7 +141,7 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((inv) => (
+              {pagination.paginatedItems.map((inv) => (
                 <tr key={inv.id}>
                   <td>
                     <div className="ka-cell-main">{inv.unit}</div>
@@ -221,9 +230,29 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                   </td>
                 </tr>
               ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
+                    Nenhum lançamento encontrado para os filtros aplicados.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
+          pageSize={pagination.pageSize}
+          pageSizeOptions={pagination.pageSizeOptions}
+          itemLabel="lançamentos"
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
       </section>
     </>
   );

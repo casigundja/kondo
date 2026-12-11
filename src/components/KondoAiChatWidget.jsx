@@ -9,6 +9,7 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Minimize2,
+  RotateCcw,
   Send,
   Sparkles,
   X,
@@ -21,7 +22,35 @@ import {
 import '../styles/kondo-chat.css';
 
 const CHAT_STORAGE_KEY = 'kondo_ai_live_chats_v2';
+const CHAT_POS_STORAGE_KEY = 'kondo_ai_dock_pos_v1';
 const IDLE_CHECKIN_MS = 45000;
+const DEFAULT_DOCK_POS = { right: 22, bottom: 22 };
+const DRAG_THRESHOLD_PX = 5;
+
+function clampDockPos(pos, dockWidth = 108, dockHeight = 58) {
+  if (typeof window === 'undefined') return DEFAULT_DOCK_POS;
+  const margin = 12;
+  const maxRight = Math.max(margin, window.innerWidth - dockWidth - margin);
+  const maxBottom = Math.max(margin, window.innerHeight - dockHeight - margin);
+  return {
+    right: Math.round(Math.min(Math.max(margin, pos.right), maxRight)),
+    bottom: Math.round(Math.min(Math.max(margin, pos.bottom), maxBottom)),
+  };
+}
+
+function loadDockPos() {
+  try {
+    const raw = window.localStorage.getItem(CHAT_POS_STORAGE_KEY);
+    if (!raw) return DEFAULT_DOCK_POS;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.right === 'number' && typeof parsed?.bottom === 'number') {
+      return clampDockPos(parsed);
+    }
+    return DEFAULT_DOCK_POS;
+  } catch {
+    return DEFAULT_DOCK_POS;
+  }
+}
 
 function KondoAvatarSvg({ size = 22 }) {
   return (
@@ -113,12 +142,132 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
   const [typing, setTyping] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [dockPos, setDockPos] = useState(loadDockPos);
+  const [isDragging, setIsDragging] = useState(false);
+  const [viewport, setViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 800 }
+  );
 
+  const rootRef = useRef(null);
+  const dockRef = useRef(null);
+  const dragStateRef = useRef({
+    active: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    startRight: DEFAULT_DOCK_POS.right,
+    startBottom: DEFAULT_DOCK_POS.bottom,
+  });
+  const suppressNextClickRef = useRef(false);
   const listEndRef = useRef(null);
   const inputRef = useRef(null);
   const idleTimerRef = useRef(null);
   const openRef = useRef(open);
   const screenRef = useRef(screen);
+
+  // Persist dock position & keep it inside viewport on window resize
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAT_POS_STORAGE_KEY, JSON.stringify(dockPos));
+    } catch {
+      // ignore storage errors
+    }
+  }, [dockPos]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      const rect = dockRef.current?.getBoundingClientRect();
+      setDockPos((cur) => clampDockPos(cur, rect?.width || 108, rect?.height || 58));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleDragPointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    // Ignore interactive header buttons when dragging from the chat header bar
+    if (e.currentTarget.classList.contains('kc-head') && e.target.closest('button')) return;
+
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragStateRef.current = {
+      active: true,
+      moved: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startRight: dockPos.right,
+      startBottom: dockPos.bottom,
+    };
+  };
+
+  const handleDragPointerMove = (e) => {
+    const d = dragStateRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+
+    if (!d.moved) {
+      d.moved = true;
+      setIsDragging(true);
+      setShortcutsOpen(false);
+    }
+
+    const rect = dockRef.current?.getBoundingClientRect();
+    const nextPos = clampDockPos(
+      {
+        right: d.startRight - dx,
+        bottom: d.startBottom - dy,
+      },
+      rect?.width || 108,
+      rect?.height || 58
+    );
+    setDockPos(nextPos);
+  };
+
+  const handleDragPointerEnd = (e) => {
+    const d = dragStateRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+
+    const didMove = d.moved;
+    dragStateRef.current.active = false;
+    dragStateRef.current.moved = false;
+    dragStateRef.current.pointerId = null;
+
+    if (didMove) {
+      suppressNextClickRef.current = true;
+      setIsDragging(false);
+      setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 80);
+    }
+  };
+
+  const handleResetDockPos = () => {
+    setDockPos(DEFAULT_DOCK_POS);
+    setShortcutsOpen(false);
+  };
+
+  const isCustomPos =
+    Math.abs(dockPos.right - DEFAULT_DOCK_POS.right) > 4 ||
+    Math.abs(dockPos.bottom - DEFAULT_DOCK_POS.bottom) > 4;
+
+  // Smart placement & dynamic max-height so open chat window & shortcuts NEVER clip off-screen
+  const spaceAbove = Math.max(0, viewport.height - dockPos.bottom - 72);
+  const spaceBelow = Math.max(0, dockPos.bottom - 14);
+  const openDown = spaceBelow > spaceAbove;
+  const maxWinHeight = Math.max(260, Math.min(expanded ? 740 : 580, (openDown ? spaceBelow : spaceAbove) - 14));
+
+  const spaceToLeft = viewport.width - dockPos.right - 12;
+  const spaceToRight = dockPos.right + 96;
+  const alignLeft = spaceToLeft < 400 && spaceToRight > spaceToLeft;
+  const placementClasses = `${alignLeft ? ' align-left' : ''}${openDown ? ' open-down' : ''}`;
 
   useEffect(() => {
     openRef.current = open;
@@ -337,10 +486,15 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
   };
 
   return (
-    <div className="kc-root" aria-label="Atendimento ao vivo KONDO AI">
+    <div
+      ref={rootRef}
+      className={`kc-root${isDragging ? ' dragging' : ''}${placementClasses}`}
+      style={{ right: `${dockPos.right}px`, bottom: `${dockPos.bottom}px` }}
+      aria-label="Atendimento ao vivo KONDO AI"
+    >
       {/* Quick Shortcuts Popover (from 6-dot button next to FAB) */}
       {shortcutsOpen && (
-        <div className="kc-shortcuts" role="menu" aria-label="Atalhos rápidos KONDO">
+        <div className={`kc-shortcuts${placementClasses}`} role="menu" aria-label="Atalhos rápidos KONDO">
           <button type="button" className="kc-shortcut-item" onClick={startNewChat}>
             <MessageSquarePlus size={16} color="#167C80" />
             <span>Nova conversa ao vivo</span>
@@ -357,7 +511,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
             <MessagesSquare size={16} color="#167C80" />
             <span>Seus chats</span>
           </button>
-          {route !== 'admin' && onOpenAdmin && (
+          {route === 'site' && onOpenAdmin && (
             <button
               type="button"
               className="kc-shortcut-item"
@@ -367,10 +521,10 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
               }}
             >
               <Building2 size={16} color="#42B8A5" />
-              <span>Abrir Painel KONDO Admin</span>
+              <span>Entrar na KONDO</span>
             </button>
           )}
-          {route === 'admin' && onOpenSite && (
+          {route !== 'site' && onOpenSite && (
             <button
               type="button"
               className="kc-shortcut-item"
@@ -383,18 +537,32 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
               <span>Ver Site Institucional</span>
             </button>
           )}
+          {isCustomPos && (
+            <button type="button" className="kc-shortcut-item" onClick={handleResetDockPos}>
+              <RotateCcw size={15} color="#637792" />
+              <span>Repor posição padrão</span>
+            </button>
+          )}
         </div>
       )}
 
       {/* Floating Chat Window */}
       {open && (
         <section
-          className={`kc-win${expanded ? ' expanded' : ''}`}
+          className={`kc-win${expanded ? ' expanded' : ''}${placementClasses}`}
+          style={{ maxHeight: `${maxWinHeight}px` }}
           role="dialog"
           aria-label={screen === 'list' ? 'Seus chats' : 'Atendimento KONDO'}
         >
-          {/* Header Bar matching reference: Title + [New/Chats] [Expand] [Close] */}
-          <header className="kc-head">
+          {/* Header Bar matching reference: Title + [New/Chats] [Expand] [Close] — also draggable */}
+          <header
+            className="kc-head"
+            onPointerDown={handleDragPointerDown}
+            onPointerMove={handleDragPointerMove}
+            onPointerUp={handleDragPointerEnd}
+            onPointerCancel={handleDragPointerEnd}
+            title="Arraste para mover a janela do chat"
+          >
             <div className="kc-head-left">
               {screen === 'chat' && (
                 <button
@@ -609,14 +777,22 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
         </section>
       )}
 
-      {/* Bottom-right Dock: 6-dot Quick Menu Button + Circular FAB */}
-      <div className="kc-dock">
+      {/* Floating Dock: 6-dot Drag Handle / Quick Menu + Circular FAB */}
+      <div ref={dockRef} className="kc-dock">
         <button
           type="button"
-          className="kc-grid-btn"
-          onClick={() => setShortcutsOpen((s) => !s)}
-          aria-label="Atalhos rápidos KONDO"
-          title="Atalhos rápidos"
+          className={`kc-grid-btn${isDragging ? ' grabbing' : ''}`}
+          onPointerDown={handleDragPointerDown}
+          onPointerMove={handleDragPointerMove}
+          onPointerUp={handleDragPointerEnd}
+          onPointerCancel={handleDragPointerEnd}
+          onClick={() => {
+            if (suppressNextClickRef.current) return;
+            setShortcutsOpen((s) => !s);
+          }}
+          onDoubleClick={handleResetDockPos}
+          aria-label="Arrastar posição do chat ou abrir atalhos rápidos"
+          title="Arraste para mover • Clique para atalhos • Duplo clique para posição padrão"
         >
           <GripVertical size={18} />
         </button>
