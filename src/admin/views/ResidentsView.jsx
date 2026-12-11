@@ -460,7 +460,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
         open={Boolean(deleteTarget)}
         title="Excluir Morador"
         subject={deleteTarget ? `${deleteTarget.name} — ${deleteTarget.unit} (${deleteTarget.email})` : ''}
-        description="Tem a certeza de que pretende remover este morador do condomínio? Esta ação é auditada no PostgreSQL."
+        description="Tem a certeza de que pretende remover este morador do condomínio? Esta ação é auditada no Cloudflare D1."
         rules={[
           'Bloqueado automaticamente se existirem quotas Pendentes ou Em atraso em KONDO Pay.',
           'Bloqueado se houver visita ou prestador desta fracção atualmente dentro do condomínio.',

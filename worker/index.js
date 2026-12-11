@@ -1,8 +1,6 @@
-import pg from 'pg';
+import { createD1Client } from '../server/d1Client.js';
 import { createKondoAiMiddleware } from '../server/kondoAiHandler.js';
 import { createKondoApiMiddleware } from '../server/kondoApiHandler.js';
-
-const { Pool } = pg;
 
 /**
  * Adapta um Request padrão Web Fetch (Cloudflare Workers) para o contrato
@@ -65,7 +63,7 @@ async function invokeNodeMiddleware(middleware, request, strippedPath) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname, search } = url;
 
@@ -75,35 +73,12 @@ export default {
       return invokeNodeMiddleware(aiMiddleware, request, `/${search}`);
     }
 
-    // 2. API Principal KONDO PostgreSQL (/api/kondo/*)
+    // 2. API Principal KONDO nativa em Cloudflare D1 (/api/kondo/*)
     if (pathname.startsWith('/api/kondo')) {
       const stripped = `${pathname.slice('/api/kondo'.length) || '/'}${search}`;
-      const hyperdriveUrl = env?.HYPERDRIVE?.connectionString || '';
-      const directUrl = env?.DATABASE_URL || '';
-      // Prefere Cloudflare Hyperdrive (resolve IPv6 + TLS + pooling na edge); fallback para DATABASE_URL
-      const requestPool = hyperdriveUrl
-        ? new Pool({
-            connectionString: hyperdriveUrl,
-            max: 1,
-            connectionTimeoutMillis: 10_000,
-          })
-        : directUrl
-        ? new Pool({
-            connectionString: directUrl,
-            ssl: { rejectUnauthorized: false },
-            max: 1,
-            connectionTimeoutMillis: 10_000,
-          })
-        : null;
-
-      try {
-        const apiMiddleware = createKondoApiMiddleware({ env, poolOverride: requestPool });
-        return await invokeNodeMiddleware(apiMiddleware, request, stripped);
-      } finally {
-        if (requestPool) {
-          ctx.waitUntil(requestPool.end().catch(() => {}));
-        }
-      }
+      const dbClient = createD1Client(env?.DB);
+      const apiMiddleware = createKondoApiMiddleware({ env, poolOverride: dbClient });
+      return invokeNodeMiddleware(apiMiddleware, request, stripped);
     }
 
     // 3. Static Assets + SPA fallback (/, /login, /admin)

@@ -85,7 +85,7 @@ export function AuditLogView({ searchQuery }) {
   const [condoFilter, setCondoFilter] = useState('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Pull fresh events from PostgreSQL whenever opening Auditoria
+  // Pull fresh events from Cloudflare D1 whenever opening Auditoria
   useEffect(() => {
     refreshAuditLogs();
   }, [refreshAuditLogs]);
@@ -150,7 +150,7 @@ export function AuditLogView({ searchQuery }) {
         <div>
           <h1>Registo de Auditoria — {activeOrg.name}</h1>
           <p>
-            Rastro completo e imutável no PostgreSQL de quem criou, editou, bloqueou, liquidou ou excluiu dados na plataforma.
+            Rastro completo e imutável no Cloudflare D1 de quem criou, editou, bloqueou, liquidou ou excluiu dados na plataforma.
           </p>
         </div>
         <button type="button" className="ka-btn ka-btn-outline" onClick={handleRefresh} disabled={refreshing}>

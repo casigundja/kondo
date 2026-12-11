@@ -135,7 +135,7 @@ export function KondoStoreProvider({ children }) {
     return true;
   }, []);
 
-  // Detect live PostgreSQL backend on mount and restore active HttpOnly session if present
+  // Detect live Cloudflare D1 backend on mount and restore active HttpOnly session if present
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -314,7 +314,7 @@ export function KondoStoreProvider({ children }) {
     [state.residents, notify]
   );
 
-  // CRUD Mutations (PostgreSQL-first when connected, local fallback if static preview)
+  // CRUD Mutations (Cloudflare D1-first when connected, local fallback if static preview)
   const addCondominium = useCallback(
     async (payload) => {
       if (!canPerformAction(state.activeRole, 'create_condo')) return;
@@ -335,8 +335,8 @@ export function KondoStoreProvider({ children }) {
         }));
         notify(
           syndicUser
-            ? `Condomínio "${created.name}" criado e login do Síndico (${syndicUser.email}) ativado no PostgreSQL.`
-            : `Condomínio "${created.name}" guardado no PostgreSQL.`
+            ? `Condomínio "${created.name}" criado e login do Síndico (${syndicUser.email}) ativado no Cloudflare D1.`
+            : `Condomínio "${created.name}" guardado no Cloudflare D1.`
         );
         return;
       }
@@ -389,7 +389,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           condominiums: cur.condominiums.map((c) => (c.id === condoId ? updated : c)),
         }));
-        notify('Módulo atualizado no PostgreSQL.');
+        notify('Módulo atualizado no Cloudflare D1.');
         return;
       }
 
@@ -440,7 +440,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           condominiums: cur.condominiums.map((c) => (c.id === condoId ? updated : c)),
         }));
-        notify(`Condomínio "${updated.name}" atualizado no PostgreSQL.`);
+        notify(`Condomínio "${updated.name}" atualizado no Cloudflare D1.`);
         return { ok: true, condominium: updated };
       }
 
@@ -540,7 +540,7 @@ export function KondoStoreProvider({ children }) {
               : cur.activeCondoId;
           return { ...cur, condominiums: nextCondos, activeCondoId: nextActive };
         });
-        notify('Condomínio vazio excluído definitivamente do PostgreSQL.');
+        notify('Condomínio vazio excluído definitivamente do Cloudflare D1.');
         return { ok: true };
       }
 
@@ -582,7 +582,7 @@ export function KondoStoreProvider({ children }) {
             : cur.condominiums,
         }));
         notify(
-          `Perfil ${getRoleConfig(createdUser.role).shortLabel} criado para ${createdUser.name} (${createdUser.email}) no PostgreSQL.`
+          `Perfil ${getRoleConfig(createdUser.role).shortLabel} criado para ${createdUser.name} (${createdUser.email}) no Cloudflare D1.`
         );
         return { ok: true, user: createdUser };
       }
@@ -633,8 +633,8 @@ export function KondoStoreProvider({ children }) {
         }));
         notify(
           updated.isActive
-            ? `Acesso de ${updated.name} reativado no PostgreSQL.`
-            : `Acesso de ${updated.name} bloqueado no PostgreSQL.`,
+            ? `Acesso de ${updated.name} reativado no Cloudflare D1.`
+            : `Acesso de ${updated.name} bloqueado no Cloudflare D1.`,
           'info'
         );
         return;
@@ -662,7 +662,7 @@ export function KondoStoreProvider({ children }) {
           notify(msg, 'info');
           return { ok: false, error: msg };
         }
-        notify('Nova palavra-passe gravada com encriptação scrypt no PostgreSQL.');
+        notify('Nova palavra-passe gravada com encriptação scrypt no Cloudflare D1.');
         return { ok: true };
       }
 
@@ -705,7 +705,7 @@ export function KondoStoreProvider({ children }) {
               ? { ...cur.sessionUser, name: updatedUser.name, email: updatedUser.email, phone: updatedUser.phone }
               : cur.sessionUser,
         }));
-        notify(`Utilizador ${updatedUser.name} atualizado no PostgreSQL.`);
+        notify(`Utilizador ${updatedUser.name} atualizado no Cloudflare D1.`);
         return { ok: true, user: updatedUser };
       }
 
@@ -765,7 +765,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           teamUsers: cur.teamUsers.filter((u) => u.id !== userId),
         }));
-        notify('Conta de utilizador removida do PostgreSQL.');
+        notify('Conta de utilizador removida do Cloudflare D1.');
         return { ok: true };
       }
 
@@ -813,7 +813,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           residents: reconcileResidentsFinancialStatus([created, ...cur.residents], cur.invoices),
         }));
-        notify(`Morador ${created.name} guardado no PostgreSQL (acesso pronto no /login).`);
+        notify(`Morador ${created.name} guardado no Cloudflare D1 (acesso pronto no /login).`);
         return;
       }
 
@@ -857,7 +857,7 @@ export function KondoStoreProvider({ children }) {
             r.id === resId ? { ...r, biometricStatus: updated.biometricStatus } : r
           ),
         }));
-        notify('Estado biométrico (KONDO Access) salvo no PostgreSQL.');
+        notify('Estado biométrico (KONDO Access) salvo no Cloudflare D1.');
         return;
       }
 
@@ -899,7 +899,7 @@ export function KondoStoreProvider({ children }) {
             ? cur.teamUsers.map((u) => (u.id === updatedUser.id ? updatedUser : u))
             : cur.teamUsers,
         }));
-        notify(`Dados de ${updated.name} atualizados no PostgreSQL.`);
+        notify(`Dados de ${updated.name} atualizados no Cloudflare D1.`);
         return { ok: true, resident: updated };
       }
 
@@ -952,7 +952,7 @@ export function KondoStoreProvider({ children }) {
               ? cur.teamUsers.filter((u) => !removedUserIds.includes(u.id))
               : cur.teamUsers.filter((u) => u.resident_id !== resId),
         }));
-        notify('Morador removido e acesso KONDO Morador revogado no PostgreSQL.');
+        notify('Morador removido e acesso KONDO Morador revogado no Cloudflare D1.');
         return { ok: true };
       }
 
@@ -1012,7 +1012,7 @@ export function KondoStoreProvider({ children }) {
             residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
           };
         });
-        notify(`Referência Multicaixa ${created.reference} gravada no PostgreSQL.`);
+        notify(`Referência Multicaixa ${created.reference} gravada no Cloudflare D1.`);
         return;
       }
 
@@ -1068,7 +1068,7 @@ export function KondoStoreProvider({ children }) {
           residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
         };
       });
-      notify(`${batch.length} cobranças emitidas em lote e salvas no PostgreSQL.`);
+      notify(`${batch.length} cobranças emitidas em lote e salvas no Cloudflare D1.`);
       return;
     }
 
@@ -1130,7 +1130,7 @@ export function KondoStoreProvider({ children }) {
         });
         notify(
           status === 'Pago'
-            ? 'Pagamento reconciliado no PostgreSQL (KONDO Pay).'
+            ? 'Pagamento reconciliado no Cloudflare D1 (KONDO Pay).'
             : `Estado da cobrança atualizado para ${status}.`
         );
         return;
@@ -1177,7 +1177,7 @@ export function KondoStoreProvider({ children }) {
         }
         const entry = res.data.accessLog;
         setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
-        notify(`Passe QR ${entry.qrCode} gravado no PostgreSQL para ${entry.visitorName}.`);
+        notify(`Passe QR ${entry.qrCode} gravado no Cloudflare D1 para ${entry.visitorName}.`);
         return;
       }
 
@@ -1218,7 +1218,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           accessLogs: cur.accessLogs.map((a) => (a.id === accessId ? updated : a)),
         }));
-        notify(`Portaria atualizada no PostgreSQL: ${nextStatus}.`);
+        notify(`Portaria atualizada no Cloudflare D1: ${nextStatus}.`);
         return;
       }
 
@@ -1248,7 +1248,7 @@ export function KondoStoreProvider({ children }) {
         notify(
           rsv.status === 'Pendente'
             ? `Pedido de reserva de "${rsv.area}" enviado para aprovação do Síndico.`
-            : `Reserva de "${rsv.area}" confirmada no PostgreSQL.`
+            : `Reserva de "${rsv.area}" confirmada no Cloudflare D1.`
         );
         return;
       }
@@ -1290,7 +1290,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           reservations: cur.reservations.map((r) => (r.id === rsvId ? updated : r)),
         }));
-        notify(`Reserva marcada como ${status} no PostgreSQL.`);
+        notify(`Reserva marcada como ${status} no Cloudflare D1.`);
         return;
       }
 
@@ -1316,7 +1316,7 @@ export function KondoStoreProvider({ children }) {
         }
         const tkt = res.data.ticket;
         setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
-        notify(`Ocorrência "${tkt.title}" gravada no PostgreSQL.`);
+        notify(`Ocorrência "${tkt.title}" gravada no Cloudflare D1.`);
         return;
       }
 
@@ -1353,7 +1353,7 @@ export function KondoStoreProvider({ children }) {
           ...cur,
           tickets: cur.tickets.map((t) => (t.id === ticketId ? updated : t)),
         }));
-        notify(`Ocorrência atualizada para "${updated.status}" no PostgreSQL.`);
+        notify(`Ocorrência atualizada para "${updated.status}" no Cloudflare D1.`);
         return;
       }
 
@@ -1383,7 +1383,7 @@ export function KondoStoreProvider({ children }) {
         }
         const ann = res.data.announcement;
         setState((cur) => ({ ...cur, announcements: [ann, ...cur.announcements] }));
-        notify(`Comunicado publicado no PostgreSQL para ${ann.audience}.`);
+        notify(`Comunicado publicado no Cloudflare D1 para ${ann.audience}.`);
         return;
       }
 
@@ -1420,7 +1420,7 @@ export function KondoStoreProvider({ children }) {
         }
         const tkt = res.data.ticket;
         setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
-        notify(`Pedido para ${provider.name} gravado em Manutenções no PostgreSQL.`);
+        notify(`Pedido para ${provider.name} gravado em Manutenções no Cloudflare D1.`);
         return;
       }
 
@@ -1442,7 +1442,7 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
-  // Auth Actions (PostgreSQL real when connected, local fallback if static preview)
+  // Auth Actions (Cloudflare D1 real when connected, local fallback if static preview)
   const identifyAccount = useCallback(
     (identifier) =>
       identifyUser(identifier, {
@@ -1536,7 +1536,7 @@ export function KondoStoreProvider({ children }) {
           return { ok: false, error: res.data?.error || 'Não foi possível criar a conta.' };
         }
         await hydrateFromServer();
-        notify(`Conta criada no PostgreSQL! Bem-vindo ao KONDO Morador.`, 'success');
+        notify(`Conta criada no Cloudflare D1! Bem-vindo ao KONDO Morador.`, 'success');
         return { ok: true, user: res.data.user };
       }
 
@@ -1625,7 +1625,7 @@ export function KondoStoreProvider({ children }) {
     if (!canPerformAction(state.activeRole, 'create_condo')) return;
     if (dbMode === 'postgres') {
       hydrateFromServer();
-      notify('Dados recarregados do PostgreSQL.', 'info');
+      notify('Dados recarregados do Cloudflare D1.', 'info');
       return;
     }
     setState((cur) => ({ ...DEFAULT_PERSISTED, sessionUser: cur.sessionUser }));

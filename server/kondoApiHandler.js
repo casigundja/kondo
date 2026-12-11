@@ -4,7 +4,11 @@ import { ROLE_PERMISSION_TAGS, validateRegistrationInput } from '../src/admin/au
 import { generateMulticaixaRef, generateQrCode } from '../src/admin/data/mockTenants.js';
 import { canPerformAction, reconcileResidentsFinancialStatus } from '../src/admin/rbac/permissions.js';
 import { getRoleConfig } from '../src/admin/rbac/roles.js';
-import { checkDatabaseHealth, getPool, getServerConfig, withRlsTransaction } from './db.js';
+import {
+  checkD1Health as checkDatabaseHealth,
+  getWorkerConfig as getServerConfig,
+  withTenantDb as withRlsTransaction,
+} from './d1Client.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SESSION_COOKIE = 'kondo_sid';
@@ -113,7 +117,28 @@ function mapOrg(r) {
   };
 }
 
+function parseJsonField(val, fallback) {
+  if (val && typeof val === 'object') return val;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      // ignore invalid json
+    }
+  }
+  return fallback;
+}
+
 function mapCondo(r) {
+  const defaultModules = {
+    pay: true,
+    access: true,
+    services: true,
+    reservations: true,
+    assemblies: true,
+    aiAssist: true,
+  };
   return {
     id: r.id,
     organization_id: r.organization_id,
@@ -127,14 +152,7 @@ function mapCondo(r) {
     syndicName: r.syndic_name,
     syndicPhone: r.syndic_phone,
     multicaixaEntity: r.multicaixa_entity,
-    modules: r.modules || {
-      pay: true,
-      access: true,
-      services: true,
-      reservations: true,
-      assemblies: true,
-      aiAssist: true,
-    },
+    modules: parseJsonField(r.modules, defaultModules),
     isArchived: Boolean(r.is_archived),
     archivedAt: r.archived_at ? new Date(r.archived_at).toISOString() : null,
   };
@@ -285,7 +303,7 @@ function mapAuditLog(r) {
     action: r.action,
     entityType: r.entity_type,
     entityId: r.entity_id || '',
-    metadata: r.metadata && typeof r.metadata === 'object' ? r.metadata : {},
+    metadata: parseJsonField(r.metadata, {}),
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
   };
 }
@@ -306,10 +324,10 @@ async function lookupUserRow(pool, identifier) {
       JOIN organizations o ON o.id = up.organization_id
       LEFT JOIN condominiums c ON c.id = up.condominium_id
       LEFT JOIN residents r ON r.id = up.resident_id
-     WHERE up.is_active = true
+     WHERE up.is_active = 1
        AND (
          lower(up.email) = $1
-         OR ($2 <> '' AND regexp_replace(COALESCE(up.phone, ''), '\\D', '', 'g') LIKE '%' || $2)
+         OR ($2 <> '' AND replace(replace(replace(replace(COALESCE(up.phone, ''), ' ', ''), '-', ''), '+', ''), '.', '') LIKE '%' || $2)
        )
      LIMIT 1
   `;
@@ -361,7 +379,7 @@ async function writeAuditLog(client, session, action, entityType, entityId, meta
 
 export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {}) {
   const cfg = getServerConfig(env);
-  const getDb = () => poolOverride || getPool(cfg.databaseUrl);
+  const getDb = () => poolOverride || null;
 
   function getSession(req) {
     const cookies = parseCookies(req.headers?.cookie || '');
@@ -385,7 +403,7 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
       }
 
       if (!pool) {
-        writeJson(res, 503, { error: 'Banco de dados PostgreSQL não configurado (DATABASE_URL ausente).' });
+        writeJson(res, 503, { error: 'Banco de dados Cloudflare D1 não configurado (binding DB ausente).' });
         return;
       }
 
@@ -528,67 +546,56 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
 
         const passwordHash = hashPasswordScrypt(password);
         const residentType = body.residentType || 'Proprietário';
-        const client = await pool.connect();
-        let createdUser;
-        try {
-          await client.query('BEGIN');
-          const resInsert = await client.query(
-            `INSERT INTO residents (
-               organization_id, condominium_id, unit, name, resident_type, bi_number, phone, email, vehicle_plate, biometric_status
-             ) VALUES ($1, $2, $3, $4, $5, 'Em validação', $6, $7, 'Sem viatura', 'Pendente')
-             RETURNING *`,
-            [
-              targetCondo.organization_id,
-              targetCondo.id,
-              unit,
-              name,
-              residentType,
-              phone || '+244 923 000 000',
-              email,
-            ]
-          );
-          const newRes = resInsert.rows[0];
-
-          const userInsert = await client.query(
-            `INSERT INTO user_profiles (
-               organization_id, condominium_id, resident_id, role, full_name, email, phone, job_title, password_hash
-             ) VALUES ($1, $2, $3, 'RESIDENT_OWNER', $4, $5, $6, $7, $8)
-             RETURNING *`,
-            [
-              targetCondo.organization_id,
-              targetCondo.id,
-              newRes.id,
-              name,
-              email,
-              phone || '+244 923 000 000',
-              `${residentType} • ${unit}`,
-              passwordHash,
-            ]
-          );
-          const newProfile = userInsert.rows[0];
-
-          const orgRes = await client.query('SELECT name FROM organizations WHERE id = $1', [
+        const resInsert = await pool.query(
+          `INSERT INTO residents (
+             organization_id, condominium_id, unit, name, resident_type, bi_number, phone, email, vehicle_plate, biometric_status
+           ) VALUES ($1, $2, $3, $4, $5, 'Em validação', $6, $7, 'Sem viatura', 'Pendente')
+           RETURNING *`,
+          [
             targetCondo.organization_id,
-          ]);
-          createdUser = buildPublicUserObject({
-            ...newProfile,
-            org_name: orgRes.rows[0]?.name || '',
-            condo_name: targetCondo.name,
-            condo_location: targetCondo.location,
-            resident_unit: unit,
-          });
-
-          await writeAuditLog(client, createdUser, 'REGISTER_RESIDENT', 'residents', newRes.id, {
+            targetCondo.id,
             unit,
+            name,
+            residentType,
+            phone || '+244 923 000 000',
             email,
-          });
-          await client.query('COMMIT');
-        } catch (txErr) {
-          await client.query('ROLLBACK').catch(() => {});
-          throw txErr;
-        } finally {
-          client.release();
-        }
+          ]
+        );
+        const newRes = resInsert.rows[0];
+
+        const userInsert = await pool.query(
+          `INSERT INTO user_profiles (
+             organization_id, condominium_id, resident_id, role, full_name, email, phone, job_title, password_hash
+           ) VALUES ($1, $2, $3, 'RESIDENT_OWNER', $4, $5, $6, $7, $8)
+           RETURNING *`,
+          [
+            targetCondo.organization_id,
+            targetCondo.id,
+            newRes.id,
+            name,
+            email,
+            phone || '+244 923 000 000',
+            `${residentType} • ${unit}`,
+            passwordHash,
+          ]
+        );
+        const newProfile = userInsert.rows[0];
+
+        const orgRes = await pool.query('SELECT name FROM organizations WHERE id = $1', [
+          targetCondo.organization_id,
+        ]);
+        const createdUser = buildPublicUserObject({
+          ...newProfile,
+          org_name: orgRes.rows[0]?.name || '',
+          condo_name: targetCondo.name,
+          condo_location: targetCondo.location,
+          resident_unit: unit,
+        });
+
+        await writeAuditLog(pool, createdUser, 'REGISTER_RESIDENT', 'residents', newRes.id, {
+          unit,
+          email,
+        });
 
         const token = signSessionToken(
           {
@@ -1341,9 +1348,10 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
             [condoId, session.organization_id]
           );
           if (!cur.rows[0]) return null;
-          const nextModules = { ...cur.rows[0].modules, [body.moduleKey]: !cur.rows[0].modules?.[body.moduleKey] };
+          const currentMods = parseJsonField(cur.rows[0].modules, {});
+          const nextModules = { ...currentMods, [body.moduleKey]: !currentMods?.[body.moduleKey] };
           const upd = await client.query(
-            'UPDATE condominiums SET modules = $1::jsonb, updated_at = now() WHERE id = $2 AND organization_id = $3 RETURNING *',
+            'UPDATE condominiums SET modules = $1, updated_at = datetime(\'now\') WHERE id = $2 AND organization_id = $3 RETURNING *',
             [JSON.stringify(nextModules), condoId, session.organization_id]
           );
           await writeAuditLog(client, session, 'TOGGLE_MODULE', 'condominiums', condoId, {
@@ -1523,11 +1531,11 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
           const upd = await client.query(
             `UPDATE condominiums
                 SET is_archived = $1,
-                    archived_at = CASE WHEN $1 THEN now() ELSE NULL END,
-                    updated_at = now()
+                    archived_at = CASE WHEN $1 = 1 THEN datetime('now') ELSE NULL END,
+                    updated_at = datetime('now')
               WHERE id = $2 AND organization_id = $3
               RETURNING *`,
-            [nextArchived, condoId, session.organization_id]
+            [nextArchived ? 1 : 0, condoId, session.organization_id]
           );
 
           await writeAuditLog(
@@ -2508,7 +2516,11 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
 
       writeJson(res, 404, { error: `Rota não encontrada: ${method} /api/kondo${pathname}` });
     } catch (err) {
-      const code = err?.statusCode || (err?.code === '23505' ? 409 : 500);
+      const isDuplicate =
+        err?.code === '23505' ||
+        err?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        /UNIQUE constraint failed/i.test(String(err?.message || ''));
+      const code = err?.statusCode || (isDuplicate ? 409 : 500);
       writeJson(res, code, {
         error:
           code === 409

@@ -10,6 +10,7 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
-[[hyperdrive]]
-binding = "HYPERDRIVE"
-id = "810f541e001a407d96ecbd3801876ffa"
+[[d1_databases]]
+binding = "DB"
+database_name = "kondo-db"
+database_id = "7f70caf7-b529-4029-9e1f-22700e4af8d9"

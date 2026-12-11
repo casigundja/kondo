@@ -159,7 +159,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
           <h1>Equipa &amp; Acessos — {activeOrg.name}</h1>
           <p>
             Cadastre, edite e gira logins de <strong>Síndicos</strong>, <strong>Portaria</strong> e{' '}
-            <strong>Administradores</strong> sincronizados em tempo real no PostgreSQL.
+            <strong>Administradores</strong> sincronizados em tempo real no Cloudflare D1.
           </p>
         </div>
         <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('team_user')}>
@@ -601,7 +601,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
         description={
           deleteTarget?.resident_id
             ? 'Esta ação remove apenas o acesso de login deste morador. O registo da fracção e as faturas permanecem em Unidades & Moradores.'
-            : 'Esta ação remove permanentemente o acesso de login deste utilizador no PostgreSQL e fica registada na auditoria.'
+            : 'Esta ação remove permanentemente o acesso de login deste utilizador no Cloudflare D1 e fica registada na auditoria.'
         }
         rules={[
           'Não é permitido excluir a própria conta ativa nem o último KONDO Admin da administradora.',

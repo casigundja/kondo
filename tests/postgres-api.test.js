@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { after, describe, it } from 'node:test';
-import { closePool, getPool, getServerConfig } from '../server/db.js';
+import { closeDb, getDb } from '../server/db.js';
 import { createKondoApiMiddleware, signSessionToken, verifySessionToken } from '../server/kondoApiHandler.js';
 
-const hasDb = Boolean(getServerConfig().databaseUrl);
+function createTestMiddleware() {
+  return createKondoApiMiddleware({ poolOverride: getDb() });
+}
 
 function mockReq({ method = 'GET', url = '/health', body = null, headers = {} } = {}) {
   const payload = body !== null ? [Buffer.from(JSON.stringify(body), 'utf8')] : [];
@@ -36,9 +38,9 @@ function mockRes() {
   };
 }
 
-describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => {
+describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo/*)', () => {
   after(async () => {
-    await closePool();
+    await closeDb();
   });
 
   it('assina e verifica token HMAC-SHA256 e rejeita assinatura adulterada', () => {
@@ -51,8 +53,8 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
     assert.equal(verifySessionToken(token, 'wrong-secret'), null);
   });
 
-  it('responde /health conectado ao PostgreSQL real com todas as tabelas criadas', { skip: !hasDb }, async () => {
-    const mw = createKondoApiMiddleware();
+  it('responde /health conectado ao Cloudflare D1 / SQLite com todas as tabelas criadas', async () => {
+    const mw = createTestMiddleware();
     const res = mockRes();
     await mw(mockReq({ method: 'GET', url: '/health' }), res);
 
@@ -61,15 +63,15 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
     assert.ok(res.json.tables_count >= 10);
   });
 
-  it('bloqueia /bootstrap sem cookie autenticado (401)', { skip: !hasDb }, async () => {
-    const mw = createKondoApiMiddleware();
+  it('bloqueia /bootstrap sem cookie autenticado (401)', async () => {
+    const mw = createTestMiddleware();
     const res = mockRes();
     await mw(mockReq({ method: 'GET', url: '/bootstrap' }), res);
     assert.equal(res.statusCode, 401);
   });
 
-  it('identifica e autentica Morador no PostgreSQL com isolamento estrito à própria fracção', { skip: !hasDb }, async () => {
-    const mw = createKondoApiMiddleware();
+  it('identifica e autentica Morador no D1/SQLite com isolamento estrito à própria fracção', async () => {
+    const mw = createTestMiddleware();
 
     // 1. Identificar morador
     const idRes = mockRes();
@@ -114,8 +116,8 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
     assert.equal(forbiddenCondo.statusCode, 403);
   });
 
-  it('garante que Portaria autenticada no PostgreSQL recebe ZERO faturas em /bootstrap', { skip: !hasDb }, async () => {
-    const mw = createKondoApiMiddleware();
+  it('garante que Portaria autenticada no D1/SQLite recebe ZERO faturas em /bootstrap', async () => {
+    const mw = createTestMiddleware();
     const login = mockRes();
     await mw(
       mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'portaria@atlanticosul.co.ao', password: 'kondo123' } }),
@@ -131,8 +133,8 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
     assert.ok(boot.json.accessLogs.length >= 1);
   });
 
-  it('permite ao Admin cadastrar novo Síndico no PostgreSQL, fazer login com ele e depois bloquear o acesso', { skip: !hasDb }, async () => {
-    const mw = createKondoApiMiddleware();
+  it('permite ao Admin cadastrar novo Síndico no D1/SQLite, fazer login com ele e depois bloquear o acesso', async () => {
+    const mw = createTestMiddleware();
     const adminLogin = mockRes();
     await mw(
       mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
@@ -213,16 +215,16 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
       assert.equal(blockedLogin.statusCode, 401);
     } finally {
       if (createdId) {
-        const pool = getPool();
+        const pool = getDb();
         await pool.query('DELETE FROM audit_logs WHERE entity_id = $1 OR actor_user_id = $2', [createdId, createdId]).catch(() => {});
         await pool.query('DELETE FROM user_profiles WHERE id = $1', [createdId]).catch(() => {});
       }
     }
   });
 
-  it('aplica todas as regras ao editar e excluir Moradores e Utilizadores no PostgreSQL', async () => {
-    const mw = createKondoApiMiddleware();
-    const pool = getPool();
+  it('aplica todas as regras ao editar e excluir Moradores e Utilizadores no D1/SQLite', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
 
     const adminLogin = mockRes();
     await mw(
@@ -426,9 +428,9 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
     }
   });
 
-  it('aplica regras de Editar, Arquivar, Excluir Condomínio e Registo de Auditoria no PostgreSQL', async () => {
-    const mw = createKondoApiMiddleware();
-    const pool = getPool();
+  it('aplica regras de Editar, Arquivar, Excluir Condomínio e Registo de Auditoria no D1/SQLite', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
 
     const adminLogin = mockRes();
     await mw(
@@ -572,7 +574,7 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
         await pool.query('DELETE FROM condominiums WHERE id = $1', [tempCondoId]).catch(() => {});
       }
       await pool
-        .query("DELETE FROM audit_logs WHERE metadata->>'code' = $1", [condoCode])
+        .query("DELETE FROM audit_logs WHERE json_extract(metadata, '$.code') = $1", [condoCode])
         .catch(() => {});
     }
   });
