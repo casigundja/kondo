@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ArrowLeft,
   Briefcase,
   Building2,
   Calendar,
@@ -178,26 +177,16 @@ export function AdminShell({
     ? {
         eyebrow: 'ÁREA DO MORADOR',
         brand: 'KONDO MORADOR',
-        cta: 'Ver Reservas',
-        target: 'resident_community',
-        Icon: Calendar,
       }
     : isConcierge
     ? {
         eyebrow: 'CONTROLO DA GUARITA',
         brand: 'KONDO ACCESS',
-        cta: 'Abrir Portaria',
-        target: 'access',
-        Icon: KeyRound,
       }
     : {
         eyebrow: 'GESTÃO OPERACIONAL',
         brand: 'KONDO PRO',
-        cta: 'Ver Solicitações',
-        target: 'operations',
-        Icon: Wrench,
       };
-  const PromoIcon = promoCard.Icon;
 
   return (
     <div className={`ka-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
@@ -475,7 +464,7 @@ export function AdminShell({
             <span>Recolher menu</span>
           </button>
 
-          {!sidebarCollapsed && canSee(promoCard.target) && (
+          {!sidebarCollapsed && (
             <div className="ka-promo-card">
               <div className="ka-promo-eyebrow">{promoCard.eyebrow}</div>
               <div className="ka-promo-brand">
@@ -485,23 +474,25 @@ export function AdminShell({
               <button
                 type="button"
                 className="ka-promo-cta"
-                onClick={() => handleNav(promoCard.target)}
+                onClick={onNavigateSite}
               >
-                <span>{promoCard.cta}</span>
-                <PromoIcon size={14} className="ka-promo-cta-icon" aria-hidden="true" />
+                <span>Ver Site Institucional</span>
+                <Globe size={14} className="ka-promo-cta-icon" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          <button
-            type="button"
-            className="ka-back-site"
-            onClick={onNavigateSite}
-            title="Ver Site Institucional"
-          >
-            <ArrowLeft size={14} />
-            <span>Ver Site Institucional</span>
-          </button>
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              className="ka-back-site"
+              onClick={onNavigateSite}
+              title="Ver Site Institucional"
+            >
+              <Globe size={14} />
+              <span>Ver Site Institucional</span>
+            </button>
+          )}
           <button
             type="button"
             className="ka-back-site ka-logout-side"
