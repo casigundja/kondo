@@ -78,11 +78,18 @@ export default {
     // 2. API Principal KONDO PostgreSQL (/api/kondo/*)
     if (pathname.startsWith('/api/kondo')) {
       const stripped = `${pathname.slice('/api/kondo'.length) || '/'}${search}`;
-      const dbUrl = env?.DATABASE_URL || '';
-      // Em Cloudflare Workers, cada request usa um Pool isolado (sem reutilizar sockets entre requests)
-      const requestPool = dbUrl
+      const hyperdriveUrl = env?.HYPERDRIVE?.connectionString || '';
+      const directUrl = env?.DATABASE_URL || '';
+      // Prefere Cloudflare Hyperdrive (resolve IPv6 + TLS + pooling na edge); fallback para DATABASE_URL
+      const requestPool = hyperdriveUrl
         ? new Pool({
-            connectionString: dbUrl,
+            connectionString: hyperdriveUrl,
+            max: 1,
+            connectionTimeoutMillis: 10_000,
+          })
+        : directUrl
+        ? new Pool({
+            connectionString: directUrl,
             ssl: { rejectUnauthorized: false },
             max: 1,
             connectionTimeoutMillis: 10_000,

@@ -9,3 +9,7 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "810f541e001a407d96ecbd3801876ffa"
