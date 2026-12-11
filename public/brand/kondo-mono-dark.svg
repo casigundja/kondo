@@ -1,0 +1,9 @@
+<svg width="280" height="72" viewBox="0 0 280 72" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KONDO — Monocromático Escuro">
+  <g transform="translate(2, 4)">
+    <path d="M9 56V29C9 16.2975 19.2975 6 32 6C44.7025 6 55 16.2975 55 29V56H47.5V29C47.5 20.4396 40.5604 13.5 32 13.5C23.4396 13.5 16.5 20.4396 16.5 29V56H9Z" fill="#142B4A"/>
+    <path d="M28.25 39H35.75V48.5H55V56H28.25V39Z" fill="#142B4A"/>
+    <path d="M21.2 33.2L32 22.4L42.8 33.2L37.5 38.5L32 33L26.5 38.5L21.2 33.2Z" fill="#142B4A"/>
+  </g>
+  <text x="76" y="42" fill="#142B4A" font-family="'Manrope', system-ui, -apple-system, sans-serif" font-weight="800" font-size="34" letter-spacing="2.4">KONDO</text>
+  <text x="77" y="57" fill="#142B4A" font-family="'Manrope', system-ui, -apple-system, sans-serif" font-weight="700" font-size="8.6" letter-spacing="1.45" opacity="0.78">GESTÃO INTELIGENTE DE COMUNIDADES</text>
+</svg>

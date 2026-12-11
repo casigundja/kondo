@@ -1,0 +1,134 @@
+/* ==========================================================================
+   KONDO — Design System Official Tokens (v1.0)
+   Gestão Inteligente de Comunidades • Plataforma Multi-Empresa & Multi-Condomínio
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. Brand Core Palette
+     ------------------------------------------------------------------------ */
+  --kondo-navy: #142B4A;
+  --kondo-navy-950: #0D1F38;
+  --kondo-navy-800: #1C3D68;
+  --kondo-navy-700: #274F80;
+  --kondo-navy-100: #D7E6F3;
+  --kondo-navy-50: #EBF3F9;
+
+  --kondo-teal: #167C80;
+  --kondo-teal-700: #116266;
+  --kondo-teal-400: #259B9F;
+  --kondo-teal-100: #CBE7E8;
+  --kondo-teal-50: #E8F4F4;
+
+  --kondo-mint: #42B8A5;
+  --kondo-mint-600: #339D8C;
+  --kondo-mint-200: #A8E2D8;
+  --kondo-mint-100: #D6F1EC;
+  --kondo-mint-50: #EDF9F6;
+
+  /* ------------------------------------------------------------------------
+     2. Surfaces, Neutrals & Borders (SaaS Light First)
+     ------------------------------------------------------------------------ */
+  --kondo-bg-canvas: #F4F7FA;
+  --kondo-bg-surface: #FFFFFF;
+  --kondo-bg-subtle: #EAF0F6;
+  --kondo-bg-elevated: #FFFFFF;
+  --kondo-bg-dark: #142B4A;
+  --kondo-bg-dark-deep: #0D1F38;
+
+  --kondo-border: #DCE5EE;
+  --kondo-border-strong: #C1CFD9;
+  --kondo-border-focus: #42B8A5;
+
+  --kondo-text-primary: #142B4A;
+  --kondo-text-body: #323B49;
+  --kondo-text-secondary: #536379;
+  --kondo-text-muted: #7789A3;
+  --kondo-text-inverse: #FFFFFF;
+
+  /* ------------------------------------------------------------------------
+     3. Semantic Feedback States (WCAG AA+)
+     ------------------------------------------------------------------------ */
+  --kondo-success: #1B993B;
+  --kondo-success-bg: #ECFDF5;
+  --kondo-warning: #D97706;
+  --kondo-warning-bg: #FEF3C7;
+  --kondo-danger: #B42318;
+  --kondo-danger-bg: #FEE2E2;
+  --kondo-info: #167C80;
+  --kondo-info-bg: #E8F4F4;
+
+  /* ------------------------------------------------------------------------
+     4. Typography — Manrope Official Stack
+     ------------------------------------------------------------------------ */
+  --kondo-font-sans: "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --kondo-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --kondo-text-xs: 0.75rem;     /* 12px */
+  --kondo-text-sm: 0.875rem;    /* 14px */
+  --kondo-text-base: 1rem;      /* 16px */
+  --kondo-text-lg: 1.125rem;    /* 18px */
+  --kondo-text-xl: 1.25rem;     /* 20px */
+  --kondo-text-2xl: 1.5rem;     /* 24px */
+  --kondo-text-3xl: 2rem;       /* 32px */
+  --kondo-text-4xl: 2.5rem;     /* 40px */
+  --kondo-text-5xl: 3.25rem;    /* 52px */
+  --kondo-text-6xl: 4rem;       /* 64px */
+
+  /* ------------------------------------------------------------------------
+     5. Spacing Scale (4px / 8px Base Grid)
+     ------------------------------------------------------------------------ */
+  --kondo-space-1: 4px;
+  --kondo-space-2: 8px;
+  --kondo-space-3: 12px;
+  --kondo-space-4: 16px;
+  --kondo-space-5: 20px;
+  --kondo-space-6: 24px;
+  --kondo-space-8: 32px;
+  --kondo-space-10: 40px;
+  --kondo-space-12: 48px;
+  --kondo-space-16: 64px;
+  --kondo-space-20: 80px;
+
+  /* ------------------------------------------------------------------------
+     6. Radii, Elevation & Motion
+     ------------------------------------------------------------------------ */
+  --kondo-radius-xs: 6px;
+  --kondo-radius-sm: 10px;
+  --kondo-radius-md: 14px;
+  --kondo-radius-lg: 20px;
+  --kondo-radius-xl: 24px;
+  --kondo-radius-pill: 9999px;
+
+  --kondo-shadow-xs: 0 1px 2px rgba(20, 43, 74, 0.05);
+  --kondo-shadow-sm: 0 2px 8px rgba(20, 43, 74, 0.08);
+  --kondo-shadow-md: 0 8px 24px rgba(20, 43, 74, 0.10);
+  --kondo-shadow-lg: 0 16px 40px rgba(20, 43, 74, 0.14);
+  --kondo-shadow-focus: 0 0 0 3px rgba(66, 184, 165, 0.35);
+
+  --kondo-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --kondo-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --kondo-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --kondo-dur-fast: 150ms;
+  --kondo-dur-base: 260ms;
+  --kondo-dur-slow: 450ms;
+
+  /* ------------------------------------------------------------------------
+     7. Multi-Tenant & Layout Geometry (Admin / Síndico / Morador Shells)
+     ------------------------------------------------------------------------ */
+  --kondo-sidebar-width: 264px;
+  --kondo-sidebar-collapsed: 76px;
+  --kondo-topbar-height: 64px;
+  --kondo-container-max: 1440px;
+  --kondo-z-dropdown: 30;
+  --kondo-z-sticky: 50;
+  --kondo-z-header: 60;
+  --kondo-z-drawer: 80;
+  --kondo-z-modal: 100;
+  --kondo-z-toast: 120;
+
+  /* Multi-tenant white-label override hooks (default = KONDO official) */
+  --tenant-primary: var(--kondo-navy);
+  --tenant-secondary: var(--kondo-teal);
+  --tenant-accent: var(--kondo-mint);
+}

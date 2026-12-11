@@ -1,0 +1,1089 @@
+/* ==========================================================================
+   KONDO Admin — Painel Administrativo Multiempresa & Multi-Condomínio
+   100% baseado nos tokens oficiais (src/design-system/tokens.css)
+   ========================================================================== */
+@import "../../design-system/tokens.css";
+
+.ka-app {
+  min-height: 100vh;
+  display: flex;
+  background: var(--kondo-bg-canvas);
+  color: var(--kondo-text-body);
+  font-family: var(--kondo-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ka-app * {
+  box-sizing: border-box;
+}
+
+.ka-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Sidebar (Navy #142B4A — Confiança & Navegação Multi-Tenant)
+   ========================================================================== */
+.ka-sidebar {
+  width: var(--kondo-sidebar-width);
+  flex-shrink: 0;
+  background: var(--kondo-navy);
+  color: var(--kondo-text-inverse);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: var(--kondo-z-sticky);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ka-brand {
+  padding: 20px 20px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ka-brand-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: var(--kondo-radius-pill);
+  background: rgba(66, 184, 165, 0.18);
+  color: var(--kondo-mint);
+}
+
+/* Multi-Tenant Context Switcher (Organização -> Condomínio) */
+.ka-switcher {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ka-sw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ka-sw-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.56);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ka-sw-select {
+  width: 100%;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--kondo-radius-sm);
+  padding: 9px 12px;
+  font-family: var(--kondo-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--kondo-dur-fast), background var(--kondo-dur-fast);
+}
+
+.ka-sw-select:hover,
+.ka-sw-select:focus {
+  border-color: var(--kondo-mint);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ka-sw-select option {
+  background: var(--kondo-navy);
+  color: #ffffff;
+}
+
+.ka-sw-locked {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: var(--kondo-radius-sm);
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ka-sw-locked span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ka-sw-locked-mint {
+  background: rgba(66, 184, 165, 0.14);
+  border: 1px solid rgba(66, 184, 165, 0.45);
+  color: #ffffff;
+}
+
+.ka-role-summary-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 4px;
+}
+
+.ka-role-summary-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--kondo-mint);
+  margin-bottom: 4px;
+}
+
+.ka-role-summary-box p {
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.68);
+  margin: 0;
+}
+
+/* Sidebar Navigation */
+.ka-nav {
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  flex: 1;
+}
+
+.ka-nav-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ka-nav-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 0 12px 4px;
+}
+
+.ka-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 10px 12px;
+  border-radius: var(--kondo-radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--kondo-dur-fast), color var(--kondo-dur-fast);
+  position: relative;
+}
+
+.ka-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.ka-nav-btn.active {
+  background: linear-gradient(90deg, rgba(66, 184, 165, 0.22), rgba(22, 124, 128, 0.12));
+  color: #ffffff;
+}
+
+.ka-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--kondo-mint);
+}
+
+.ka-nav-btn .ka-nav-pill {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--kondo-radius-pill);
+  background: rgba(66, 184, 165, 0.2);
+  color: var(--kondo-mint);
+}
+
+.ka-sidebar-foot {
+  padding: 14px 16px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ka-back-site {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--kondo-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-back-site:hover {
+  border-color: var(--kondo-mint);
+  color: var(--kondo-mint);
+  background: rgba(66, 184, 165, 0.08);
+}
+
+/* ==========================================================================
+   Main Workspace Shell
+   ========================================================================== */
+.ka-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ka-topbar {
+  height: var(--kondo-topbar-height);
+  background: var(--kondo-bg-surface);
+  border-bottom: 1px solid var(--kondo-border);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.ka-top-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ka-menu-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--kondo-radius-sm);
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ka-crumb {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ka-crumb-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--kondo-teal);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ka-crumb-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ka-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ka-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--kondo-bg-canvas);
+  border: 1px solid var(--kondo-border);
+  border-radius: var(--kondo-radius-pill);
+  padding: 0 14px;
+  height: 38px;
+  width: 240px;
+  transition: border-color var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast);
+}
+
+.ka-search:focus-within {
+  border-color: var(--kondo-teal);
+  box-shadow: var(--kondo-shadow-focus);
+  background: #ffffff;
+}
+
+.ka-search input {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+}
+
+.ka-role-switcher-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--kondo-radius-pill);
+  border: 1.5px solid var(--kondo-teal-200, #a7d7d8);
+  background: var(--kondo-teal-50, #e8f4f4);
+}
+
+.ka-role-pill {
+  border: 0;
+  background: transparent;
+  font-family: var(--kondo-font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  cursor: pointer;
+  max-width: 230px;
+  outline: none;
+}
+
+/* Resident Portal Hero & Isolation Bar */
+.ka-resident-isolation-bar {
+  background: #ffffff;
+  border: 1px solid var(--kondo-mint-200, #a4e0d5);
+  border-left: 4px solid var(--kondo-mint);
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: var(--kondo-shadow-xs);
+}
+
+.ka-resident-hero {
+  background: linear-gradient(135deg, #142B4A 0%, #167C80 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 26px 28px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  box-shadow: 0 14px 34px rgba(20, 43, 74, 0.16);
+}
+
+.ka-resident-hero-main h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 12px;
+  color: #ffffff;
+}
+
+.ka-resident-hero-main p {
+  font-size: 14.5px;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 4px;
+}
+
+.ka-resident-meta-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbe7e8;
+}
+
+.ka-resident-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ka-content {
+  padding: 24px 28px 48px;
+  max-width: var(--kondo-container-max);
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ==========================================================================
+   Buttons & Badges (Strict WCAG Contrast Rules)
+   ========================================================================== */
+.ka-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--kondo-radius-sm);
+  border: 1px solid transparent;
+  font-family: var(--kondo-font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.ka-btn-teal {
+  background: var(--kondo-teal);
+  color: #ffffff;
+}
+.ka-btn-teal:hover {
+  background: var(--kondo-navy);
+}
+
+.ka-btn-mint {
+  background: var(--kondo-mint);
+  color: var(--kondo-navy);
+}
+.ka-btn-mint:hover {
+  background: var(--kondo-mint-600);
+  color: #ffffff;
+}
+
+.ka-btn-navy {
+  background: var(--kondo-navy);
+  color: #ffffff;
+}
+.ka-btn-navy:hover {
+  background: var(--kondo-navy-800);
+}
+
+.ka-btn-outline {
+  background: #ffffff;
+  border-color: var(--kondo-border);
+  color: var(--kondo-navy);
+}
+.ka-btn-outline:hover {
+  border-color: var(--kondo-teal);
+  color: var(--kondo-teal);
+  background: var(--kondo-teal-50);
+}
+
+.ka-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--kondo-radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ka-badge-ok {
+  background: var(--kondo-success-bg);
+  color: var(--kondo-success);
+}
+.ka-badge-warn {
+  background: var(--kondo-warning-bg);
+  color: #92400e;
+}
+.ka-badge-err {
+  background: var(--kondo-danger-bg);
+  color: var(--kondo-danger);
+}
+.ka-badge-teal {
+  background: var(--kondo-teal-50);
+  color: var(--kondo-teal);
+}
+.ka-badge-navy {
+  background: var(--kondo-navy-50);
+  color: var(--kondo-navy);
+}
+.ka-badge-mint {
+  background: var(--kondo-mint-100);
+  color: var(--kondo-navy);
+}
+
+/* ==========================================================================
+   Cards, Headers & Grids
+   ========================================================================== */
+.ka-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ka-page-head h1 {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.ka-page-head p {
+  font-size: 14px;
+  color: var(--kondo-text-secondary);
+  margin-top: 4px;
+}
+
+.ka-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ka-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ka-kpi {
+  background: var(--kondo-bg-surface);
+  border: 1px solid var(--kondo-border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--kondo-shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast);
+}
+
+.ka-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--kondo-shadow-sm);
+}
+
+.ka-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ka-kpi-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--kondo-text-secondary);
+}
+
+.ka-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ka-kpi-val {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.ka-kpi-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kondo-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ka-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.ka-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ka-card {
+  background: var(--kondo-bg-surface);
+  border: 1px solid var(--kondo-border);
+  border-radius: 16px;
+  box-shadow: var(--kondo-shadow-xs);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ka-card-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--kondo-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ka-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  letter-spacing: -0.015em;
+}
+
+.ka-card-sub {
+  font-size: 12px;
+  color: var(--kondo-text-muted);
+  margin-top: 2px;
+}
+
+.ka-card-body {
+  padding: 18px 20px;
+}
+
+/* ==========================================================================
+   Tables
+   ========================================================================== */
+.ka-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ka-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ka-table th {
+  text-align: left;
+  padding: 11px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--kondo-text-secondary);
+  background: var(--kondo-bg-canvas);
+  border-bottom: 1px solid var(--kondo-border);
+  white-space: nowrap;
+}
+
+.ka-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--kondo-border);
+  vertical-align: middle;
+  color: var(--kondo-text-body);
+}
+
+.ka-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.ka-table tbody tr:hover {
+  background: #f8fbfd;
+}
+
+.ka-cell-main {
+  font-weight: 700;
+  color: var(--kondo-navy);
+}
+
+.ka-cell-sub {
+  font-size: 11.5px;
+  color: var(--kondo-text-muted);
+  margin-top: 2px;
+}
+
+/* Tabs & Filters */
+.ka-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--kondo-bg-subtle);
+  border-radius: 12px;
+}
+
+.ka-tab {
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-family: var(--kondo-font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--kondo-text-secondary);
+  cursor: pointer;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-tab.active {
+  background: #ffffff;
+  color: var(--kondo-navy);
+  box-shadow: var(--kondo-shadow-xs);
+}
+
+.ka-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ka-input,
+.ka-select,
+.ka-textarea {
+  height: 40px;
+  padding: 0 13px;
+  border-radius: var(--kondo-radius-sm);
+  border: 1.5px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: border-color var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast);
+}
+
+.ka-textarea {
+  height: auto;
+  padding: 10px 13px;
+  resize: vertical;
+  min-height: 84px;
+}
+
+.ka-input:focus,
+.ka-select:focus,
+.ka-textarea:focus {
+  border-color: var(--kondo-teal);
+  box-shadow: var(--kondo-shadow-focus);
+}
+
+/* Toggle Switch (Modules per Condominium) */
+.ka-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--kondo-border);
+  background: var(--kondo-bg-canvas);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--kondo-navy);
+  cursor: pointer;
+  transition: all var(--kondo-dur-fast);
+}
+
+.ka-toggle.on {
+  background: var(--kondo-mint-50);
+  border-color: var(--kondo-mint-200);
+}
+
+.ka-switch-pill {
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #c1cfd9;
+  position: relative;
+  flex-shrink: 0;
+  transition: background var(--kondo-dur-fast);
+}
+
+.ka-toggle.on .ka-switch-pill {
+  background: var(--kondo-mint);
+}
+
+.ka-switch-pill::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 2px;
+  left: 2px;
+  transition: transform var(--kondo-dur-fast);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.ka-toggle.on .ka-switch-pill::after {
+  transform: translateX(14px);
+}
+
+/* Progress Bar */
+.ka-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--kondo-bg-subtle);
+  overflow: hidden;
+}
+
+.ka-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--kondo-teal), var(--kondo-mint));
+  transition: width 0.35s var(--kondo-ease-out);
+}
+
+/* Modals */
+.ka-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 31, 56, 0.56);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: var(--kondo-z-modal);
+}
+
+.ka-modal {
+  background: #ffffff;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: var(--kondo-shadow-lg);
+  border: 1px solid var(--kondo-border);
+}
+
+.ka-modal-head {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--kondo-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ka-modal-head h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+}
+
+.ka-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--kondo-bg-canvas);
+  color: var(--kondo-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ka-modal-form {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ka-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ka-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ka-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--kondo-navy);
+}
+
+.ka-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+/* Toasts */
+.ka-toasts {
+  position: fixed;
+  right: 22px;
+  bottom: 94px;
+  z-index: var(--kondo-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 380px;
+}
+
+.ka-toast {
+  background: var(--kondo-navy);
+  color: #ffffff;
+  padding: 12px 16px;
+  border-radius: 12px;
+  box-shadow: var(--kondo-shadow-lg);
+  border-left: 4px solid var(--kondo-mint);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ka-toast.info {
+  border-left-color: var(--kondo-teal-400);
+}
+
+/* QR Pass Box */
+.ka-qr-card {
+  background: var(--kondo-navy);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ka-qr-box {
+  width: 82px;
+  height: 82px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 8px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mobile Drawer Backdrop */
+.ka-drawer-mask {
+  display: none;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 1180px) {
+  .ka-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ka-grid-2,
+  .ka-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 920px) {
+  .ka-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 0.25s var(--kondo-ease-out);
+  }
+  .ka-sidebar.open {
+    transform: translateX(0);
+  }
+  .ka-drawer-mask.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(13, 31, 56, 0.5);
+    z-index: 45;
+  }
+  .ka-menu-toggle {
+    display: inline-flex;
+  }
+  .ka-search {
+    display: none;
+  }
+  .ka-topbar {
+    padding: 0 16px;
+  }
+  .ka-content {
+    padding: 18px 16px 40px;
+  }
+}
+
+@media (max-width: 580px) {
+  .ka-kpi-grid,
+  .ka-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .ka-role-pill {
+    max-width: 140px;
+  }
+}

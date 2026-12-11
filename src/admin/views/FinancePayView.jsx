@@ -1,0 +1,230 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, Clock, Copy, CreditCard, Layers, Plus, Send } from 'lucide-react';
+import { formatKz } from '../data/mockTenants';
+import { useKondoStore } from '../store/useKondoStore';
+
+export function FinancePayView({ searchQuery, onOpenModal }) {
+  const { activeCondo, roleConfig, invoices, emitMonthlyBatch, markInvoiceStatus, notify } = useKondoStore();
+  const [statusFilter, setStatusFilter] = useState('Todos');
+
+  const totals = useMemo(() => {
+    let paid = 0;
+    let pending = 0;
+    let overdue = 0;
+    invoices.forEach((i) => {
+      if (i.status === 'Pago') paid += i.amountKz;
+      else if (i.status === 'Em atraso') overdue += i.amountKz;
+      else pending += i.amountKz;
+    });
+    return { paid, pending, overdue, total: paid + pending + overdue };
+  }, [invoices]);
+
+  const filtered = useMemo(() => {
+    const q = (searchQuery || '').trim().toLowerCase();
+    return invoices.filter((i) => {
+      if (statusFilter !== 'Todos' && i.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        i.residentName.toLowerCase().includes(q) ||
+        i.unit.toLowerCase().includes(q) ||
+        i.reference.toLowerCase().includes(q) ||
+        i.description.toLowerCase().includes(q)
+      );
+    });
+  }, [invoices, statusFilter, searchQuery]);
+
+  const copyReference = (inv) => {
+    const text = `KONDO Pay • Entidade: ${inv.entity} | Referência: ${inv.reference} | Montante: ${formatKz(inv.amountKz)}`;
+    try {
+      navigator.clipboard?.writeText(text);
+    } catch {}
+    notify(`Referência Multicaixa ${inv.reference} copiada.`);
+  };
+
+  return (
+    <>
+      <div className="ka-page-head">
+        <div>
+          <h1>KONDO Pay — Finanças &amp; Multicaixa Express</h1>
+          <p>
+            Gestão de quotas em Kwanzas (<strong>Kz</strong>) • Entidade Multicaixa{' '}
+            <strong>{activeCondo.multicaixaEntity}</strong> ({activeCondo.name})
+          </p>
+        </div>
+        <div className="ka-actions-row">
+          {roleConfig.canEmitBatchBilling && (
+            <button type="button" className="ka-btn ka-btn-outline" onClick={emitMonthlyBatch}>
+              <Layers size={15} />
+              Emitir Quotas em Lote
+            </button>
+          )}
+          <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('invoice')}>
+            <Plus size={15} />
+            Nova Cobrança Individual
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="ka-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <div className="ka-kpi">
+          <div className="ka-kpi-top">
+            <span className="ka-kpi-label">Recebido (Reconciliado)</span>
+            <span className="ka-badge ka-badge-ok">Pago</span>
+          </div>
+          <div className="ka-kpi-val ka-tabular" style={{ color: '#167C80' }}>
+            {formatKz(totals.paid)}
+          </div>
+          <div className="ka-kpi-meta">Conciliação automática Multicaixa Express</div>
+        </div>
+
+        <div className="ka-kpi">
+          <div className="ka-kpi-top">
+            <span className="ka-kpi-label">A Receber (A vencer)</span>
+            <span className="ka-badge ka-badge-warn">Pendente</span>
+          </div>
+          <div className="ka-kpi-val ka-tabular">{formatKz(totals.pending)}</div>
+          <div className="ka-kpi-meta">Referências ativas no app KONDO Morador</div>
+        </div>
+
+        <div className="ka-kpi">
+          <div className="ka-kpi-top">
+            <span className="ka-kpi-label">Em Atraso</span>
+            <span className="ka-badge ka-badge-err">Atenção</span>
+          </div>
+          <div className="ka-kpi-val ka-tabular" style={{ color: '#B42318' }}>
+            {formatKz(totals.overdue)}
+          </div>
+          <div className="ka-kpi-meta">Notificação automática disponível via WhatsApp</div>
+        </div>
+      </div>
+
+      <section className="ka-card">
+        <div className="ka-card-head">
+          <div className="ka-tabs" role="tablist">
+            {['Todos', 'Pago', 'Pendente', 'Em atraso'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`ka-tab${statusFilter === st ? ' active' : ''}`}
+                onClick={() => setStatusFilter(st)}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <span className="ka-badge ka-badge-teal">
+            <CreditCard size={12} /> {filtered.length} lançamentos
+          </span>
+        </div>
+
+        <div className="ka-table-wrap">
+          <table className="ka-table">
+            <thead>
+              <tr>
+                <th>Fracção &amp; Condómino</th>
+                <th>Descrição</th>
+                <th>Referência Multicaixa</th>
+                <th>Montante (Kz)</th>
+                <th>Vencimento</th>
+                <th>Estado</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((inv) => (
+                <tr key={inv.id}>
+                  <td>
+                    <div className="ka-cell-main">{inv.unit}</div>
+                    <div className="ka-cell-sub">{inv.residentName}</div>
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{inv.description}</div>
+                    <div className="ka-cell-sub">{inv.method}</div>
+                  </td>
+                  <td>
+                    <div className="ka-tabular" style={{ fontWeight: 700, color: '#142B4A', fontSize: '12.5px' }}>
+                      Ent. {inv.entity} • {inv.reference}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyReference(inv)}
+                      style={{
+                        border: 0,
+                        background: 'none',
+                        padding: 0,
+                        marginTop: '2px',
+                        color: '#167C80',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Copy size={11} /> Copiar ref.
+                    </button>
+                  </td>
+                  <td className="ka-tabular" style={{ fontWeight: 800, color: '#142B4A' }}>
+                    {formatKz(inv.amountKz)}
+                  </td>
+                  <td className="ka-tabular">{inv.dueDate}</td>
+                  <td>
+                    <span
+                      className={`ka-badge ${
+                        inv.status === 'Pago'
+                          ? 'ka-badge-ok'
+                          : inv.status === 'Em atraso'
+                          ? 'ka-badge-err'
+                          : 'ka-badge-warn'
+                      }`}
+                    >
+                      {inv.status === 'Pago' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                      {inv.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {inv.status !== 'Pago' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-mint"
+                            onClick={() => markInvoiceStatus(inv.id, 'Pago')}
+                          >
+                            Confirmar Pago
+                          </button>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => notify(`Lembrete Multicaixa enviado via WhatsApp para ${inv.residentName}.`, 'info')}
+                            title="Enviar lembrete via WhatsApp"
+                          >
+                            <Send size={12} />
+                          </button>
+                        </>
+                      ) : roleConfig.canRefundInvoice ? (
+                        <button
+                          type="button"
+                          className="ka-btn ka-btn-sm ka-btn-outline"
+                          onClick={() => markInvoiceStatus(inv.id, 'Pendente')}
+                        >
+                          Estornar
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: '12px', color: '#0E8A5F', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckCircle2 size={13} /> Conciliado
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,114 @@
+import React, { useState } from 'react';
+import { Lock } from 'lucide-react';
+import { AdminModals } from './components/AdminModals';
+import { AdminShell } from './components/AdminShell';
+import { KondoStoreProvider, useKondoStore } from './store/useKondoStore';
+import { AccessView } from './views/AccessView';
+import { CondominiumsView } from './views/CondominiumsView';
+import { DashboardView } from './views/DashboardView';
+import { FinancePayView } from './views/FinancePayView';
+import { OperationsView } from './views/OperationsView';
+import { ResidentPortalView } from './views/ResidentPortalView';
+import { ResidentsView } from './views/ResidentsView';
+import { ServicesView } from './views/ServicesView';
+import './styles/admin.css';
+
+function KondoAdminInner({ onNavigateSite }) {
+  const { activeRole, roleConfig } = useKondoStore();
+  const [selectedTab, setSelectedTab] = useState(roleConfig.defaultTab);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [modalState, setModalState] = useState({ type: null, role: activeRole });
+
+  // Derive active tab & modal synchronously against the current RBAC role boundary
+  const activeTab = roleConfig.allowedTabs.includes(selectedTab)
+    ? selectedTab
+    : roleConfig.defaultTab;
+  const modalType = modalState.role === activeRole ? modalState.type : null;
+
+  const openModal = (type) => setModalState({ type, role: activeRole });
+  const closeModal = () => setModalState({ type: null, role: activeRole });
+
+  const isAllowed = roleConfig.allowedTabs.includes(activeTab);
+
+  const renderContent = () => {
+    if (!isAllowed) {
+      return (
+        <section className="ka-card">
+          <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '12px' }}>
+            <span className="ka-badge ka-badge-err">
+              <Lock size={12} /> Acesso Restrito pelo Perfil RBAC
+            </span>
+            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#142B4A' }}>
+              O perfil {roleConfig.product} não tem permissão para aceder a este módulo.
+            </h2>
+            <p style={{ fontSize: '13.5px', color: '#536379' }}>{roleConfig.description}</p>
+            <button
+              type="button"
+              className="ka-btn ka-btn-teal"
+              onClick={() => setSelectedTab(roleConfig.defaultTab)}
+            >
+              Voltar ao painel permitido
+            </button>
+          </div>
+        </section>
+      );
+    }
+
+    if (activeRole === 'RESIDENT_OWNER') {
+      return (
+        <ResidentPortalView
+          activeTab={activeTab}
+          onNavigate={setSelectedTab}
+          onOpenModal={openModal}
+        />
+      );
+    }
+
+    return (
+      <>
+        {activeTab === 'dashboard' && (
+          <DashboardView onNavigate={setSelectedTab} onOpenModal={openModal} />
+        )}
+        {activeTab === 'condominiums' && (
+          <CondominiumsView onNavigate={setSelectedTab} onOpenModal={openModal} />
+        )}
+        {activeTab === 'residents' && (
+          <ResidentsView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
+        {activeTab === 'finance' && (
+          <FinancePayView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
+        {activeTab === 'access' && (
+          <AccessView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
+        {activeTab === 'operations' && <OperationsView onOpenModal={openModal} />}
+        {activeTab === 'services' && <ServicesView searchQuery={searchQuery} />}
+      </>
+    );
+  };
+
+  return (
+    <>
+      <AdminShell
+        activeTab={activeTab}
+        setActiveTab={setSelectedTab}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        onOpenModal={openModal}
+        onNavigateSite={onNavigateSite}
+      >
+        {renderContent()}
+      </AdminShell>
+
+      <AdminModals modalType={modalType} onClose={closeModal} />
+    </>
+  );
+}
+
+export function KondoAdminApp({ onNavigateSite }) {
+  return (
+    <KondoStoreProvider>
+      <KondoAdminInner onNavigateSite={onNavigateSite} />
+    </KondoStoreProvider>
+  );
+}
