@@ -8,6 +8,10 @@ describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
     assert.equal(canPerformAction('TENANT_ADMIN', 'switch_org'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'switch_condo'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'create_condo'), true);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'edit_condo'), true);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'archive_condo'), true);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'delete_condo'), true);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'view_audit'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'toggle_module'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'manage_team'), true);
 
@@ -15,6 +19,10 @@ describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
       assert.equal(canPerformAction(role, 'switch_org'), false, `${role} não deve trocar org`);
       assert.equal(canPerformAction(role, 'switch_condo'), false, `${role} não deve trocar condomínio`);
       assert.equal(canPerformAction(role, 'create_condo'), false, `${role} não deve criar condomínio`);
+      assert.equal(canPerformAction(role, 'edit_condo'), false, `${role} não deve editar condomínio`);
+      assert.equal(canPerformAction(role, 'archive_condo'), false, `${role} não deve arquivar condomínio`);
+      assert.equal(canPerformAction(role, 'delete_condo'), false, `${role} não deve excluir condomínio`);
+      assert.equal(canPerformAction(role, 'view_audit'), false, `${role} não deve ver auditoria`);
       assert.equal(canPerformAction(role, 'toggle_module'), false, `${role} não deve alternar módulos`);
       assert.equal(canPerformAction(role, 'manage_team'), false, `${role} não deve gerir equipa`);
     }

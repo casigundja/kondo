@@ -43,7 +43,7 @@ function buildRealMonthlySeries(invoices) {
 export function DashboardView({ onNavigate, onOpenModal }) {
   const {
     activeOrg,
-    orgCondominiums,
+    activeOrgCondominiums,
     activeCondo,
     roleConfig,
     residents,
@@ -290,7 +290,7 @@ export function DashboardView({ onNavigate, onOpenModal }) {
               </button>
             </div>
             <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {orgCondominiums.map((c) => {
+              {activeOrgCondominiums.map((c) => {
                 const occ = Math.round((c.occupiedUnits / Math.max(1, c.totalUnits)) * 100);
                 const isCurrent = c.id === activeCondo.id;
                 return (

@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 
 /**
- * Modal padronizado de confirmação de exclusão com exibição clara das regras
- * de integridade e eventual bloqueio devolvido pelo PostgreSQL.
+ * Modal padronizado de confirmação de exclusão/arquivamento com exibição clara das regras
+ * de integridade, confirmação digitada opcional (ex.: código do condomínio) e erro do servidor.
  */
 export function ConfirmDeleteModal({
   open,
@@ -11,23 +11,40 @@ export function ConfirmDeleteModal({
   subject,
   description,
   rules = [],
+  requiredCode = '',
   errorMsg = '',
   submitting = false,
   confirmLabel = 'Confirmar Exclusão',
   onCancel,
   onConfirm,
 }) {
+  const [typedCode, setTypedCode] = useState('');
+
   if (!open) return null;
+
+  const needsCode = Boolean(requiredCode);
+  const codeMatches =
+    !needsCode || typedCode.trim().toUpperCase() === String(requiredCode).trim().toUpperCase();
+
+  const handleClose = () => {
+    setTypedCode('');
+    onCancel();
+  };
+
+  const handleConfirm = () => {
+    if (!codeMatches || submitting) return;
+    onConfirm(typedCode.trim().toUpperCase());
+  };
 
   return (
     <div
       className="ka-modal-backdrop"
-      onClick={submitting ? undefined : onCancel}
+      onClick={submitting ? undefined : handleClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="ka-modal" style={{ maxWidth: '470px' }} onClick={(e) => e.stopPropagation()}>
+      <div className="ka-modal" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
         <div className="ka-modal-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span
@@ -50,7 +67,7 @@ export function ConfirmDeleteModal({
           <button
             type="button"
             className="ka-modal-close"
-            onClick={onCancel}
+            onClick={handleClose}
             disabled={submitting}
             aria-label="Fechar janela"
           >
@@ -100,6 +117,22 @@ export function ConfirmDeleteModal({
             </ul>
           )}
 
+          {needsCode && (
+            <div className="ka-field">
+              <label>
+                Confirmação obrigatória — digite o código <strong>{requiredCode}</strong>
+              </label>
+              <input
+                type="text"
+                className="ka-input"
+                placeholder={`Digite ${requiredCode} para confirmar`}
+                value={typedCode}
+                onChange={(e) => setTypedCode(e.target.value)}
+                autoFocus
+              />
+            </div>
+          )}
+
           {errorMsg && (
             <div
               role="alert"
@@ -119,10 +152,15 @@ export function ConfirmDeleteModal({
           )}
 
           <div className="ka-modal-foot">
-            <button type="button" className="ka-btn ka-btn-outline" onClick={onCancel} disabled={submitting}>
+            <button type="button" className="ka-btn ka-btn-outline" onClick={handleClose} disabled={submitting}>
               Cancelar
             </button>
-            <button type="button" className="ka-btn ka-btn-danger" onClick={onConfirm} disabled={submitting}>
+            <button
+              type="button"
+              className="ka-btn ka-btn-danger"
+              onClick={handleConfirm}
+              disabled={submitting || !codeMatches}
+            >
               <Trash2 size={14} />
               {submitting ? 'A verificar...' : confirmLabel}
             </button>

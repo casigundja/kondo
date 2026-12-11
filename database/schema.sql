@@ -72,10 +72,16 @@ CREATE TABLE IF NOT EXISTS condominiums (
   syndic_phone TEXT NOT NULL,
   multicaixa_entity VARCHAR(5) NOT NULL,
   modules JSONB NOT NULL DEFAULT '{"pay":true,"access":true,"services":true,"reservations":true,"assemblies":true,"aiAssist":true}'::jsonb,
+  is_archived BOOLEAN NOT NULL DEFAULT false,
+  archived_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (organization_id, code)
 );
+
+-- Migração idempotente para bases existentes
+ALTER TABLE condominiums ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE condominiums ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS residents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

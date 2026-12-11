@@ -13,6 +13,7 @@ import {
   Menu,
   Plus,
   QrCode,
+  ScrollText,
   Search,
   ShieldCheck,
   UserCog,
@@ -28,6 +29,7 @@ const VIEW_META = {
   dashboard: { title: 'Visão Geral Executiva', subtitle: 'Monitorização em tempo real' },
   condominiums: { title: 'Carteira de Condomínios', subtitle: 'KONDO Admin • Arquitetura Multiempresa' },
   team: { title: 'Equipa & Acessos', subtitle: 'KONDO Admin • Síndicos, Portaria & Perfis' },
+  audit: { title: 'Registo de Auditoria', subtitle: 'KONDO Admin • Rastreabilidade & Segurança' },
   residents: { title: 'Unidades & Moradores', subtitle: 'Cadastro sincronizado do condomínio' },
   finance: { title: 'Finanças & Cobranças (Kz)', subtitle: 'KONDO Pay • Multicaixa Express & Balancete' },
   access: { title: 'Portaria & Controlo de Acessos', subtitle: 'KONDO Access • Biometria Facial & Passe QR' },
@@ -75,6 +77,7 @@ function getPrimaryAction(roleId, activeTab) {
     access: { label: 'Gerar Passe QR', modal: 'access' },
     operations: { label: 'Nova Manutenção', modal: 'ticket' },
     services: { label: 'Nova Ordem', modal: 'ticket' },
+    audit: { label: 'Novo Condomínio', modal: 'condo' },
   };
   return adminMap[activeTab] || adminMap.dashboard;
 }
@@ -93,7 +96,9 @@ export function AdminShell({
     organizations,
     activeOrg,
     orgCondominiums,
+    activeOrgCondominiums,
     teamUsers,
+    auditLogs,
     activeCondo,
     activeRole,
     roleConfig,
@@ -187,7 +192,7 @@ export function AdminShell({
               <div className="ka-sw-group">
                 <span className="ka-sw-label">
                   <Building2 size={11} />
-                  Condomínio Ativo ({orgCondominiums.length})
+                  Condomínio Ativo ({activeOrgCondominiums.length})
                 </span>
                 <select
                   className="ka-sw-select"
@@ -195,7 +200,7 @@ export function AdminShell({
                   onChange={(e) => switchCondominium(e.target.value)}
                   aria-label="Selecionar condomínio"
                 >
-                  {orgCondominiums.map((c) => (
+                  {(activeOrgCondominiums.length > 0 ? activeOrgCondominiums : orgCondominiums).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -307,6 +312,17 @@ export function AdminShell({
                       <UserCog size={17} />
                       <span>Equipa &amp; Acessos</span>
                       {teamUsers.length > 0 && <span className="ka-nav-pill">{teamUsers.length}</span>}
+                    </button>
+                  )}
+                  {canSee('audit') && (
+                    <button
+                      type="button"
+                      className={`ka-nav-btn${activeTab === 'audit' ? ' active' : ''}`}
+                      onClick={() => handleNav('audit')}
+                    >
+                      <ScrollText size={17} />
+                      <span>Auditoria</span>
+                      {auditLogs.length > 0 && <span className="ka-nav-pill">{auditLogs.length}</span>}
                     </button>
                   )}
                 </div>

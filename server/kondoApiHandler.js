@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashPasswordScrypt, verifyPasswordScrypt } from '../database/migrate.js';
+import { hashPasswordScrypt, verifyPasswordScrypt } from './password.js';
 import { ROLE_PERMISSION_TAGS, validateRegistrationInput } from '../src/admin/auth/accounts.js';
 import { generateMulticaixaRef, generateQrCode } from '../src/admin/data/mockTenants.js';
 import { canPerformAction, reconcileResidentsFinancialStatus } from '../src/admin/rbac/permissions.js';
@@ -135,6 +135,8 @@ function mapCondo(r) {
       assemblies: true,
       aiAssist: true,
     },
+    isArchived: Boolean(r.is_archived),
+    archivedAt: r.archived_at ? new Date(r.archived_at).toISOString() : null,
   };
 }
 
@@ -267,6 +269,24 @@ function mapTeamUser(r) {
     unit: r.resident_unit || null,
     isActive: Boolean(r.is_active),
     createdAt: formatDateIso(r.created_at),
+  };
+}
+
+function mapAuditLog(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    condoName: r.condo_name || 'Toda a Administradora',
+    actorUserId: r.actor_user_id,
+    actorName: r.actor_name || 'Sistema / Conta Removida',
+    actorEmail: r.actor_email || '',
+    actorRole: r.actor_role,
+    action: r.action,
+    entityType: r.entity_type,
+    entityId: r.entity_id || '',
+    metadata: r.metadata && typeof r.metadata === 'object' ? r.metadata : {},
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
   };
 }
 
@@ -748,6 +768,22 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
               )
             : { rows: [] };
 
+          const auditRes = isAdmin
+            ? await client.query(
+                `SELECT al.*,
+                        up.full_name AS actor_name,
+                        up.email AS actor_email,
+                        c.name AS condo_name
+                   FROM audit_logs al
+                   LEFT JOIN user_profiles up ON up.id = al.actor_user_id
+                   LEFT JOIN condominiums c ON c.id = al.condominium_id
+                  WHERE al.organization_id = $1
+                  ORDER BY al.created_at DESC
+                  LIMIT 150`,
+                [session.organization_id]
+              )
+            : { rows: [] };
+
           const invoices = invoicesRes.rows.map(mapInvoice);
           const residents = isConcierge
             ? residentsRes.rows.map((r) => ({ ...mapResident(r), financialStatus: '' }))
@@ -758,6 +794,7 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
             organizations: orgsRes.rows.map(mapOrg),
             condominiums: condosRes.rows.map(mapCondo),
             teamUsers: teamRes.rows.map(mapTeamUser),
+            auditLogs: auditRes.rows.map(mapAuditLog),
             residents,
             invoices,
             accessLogs: accessRes.rows.map(mapAccessLog),
@@ -1320,6 +1357,319 @@ export function createKondoApiMiddleware({ env = {}, poolOverride = null } = {})
           return;
         }
         writeJson(res, 200, { condominium: updated });
+        return;
+      }
+
+      // 9b. Edit Condominium (TENANT_ADMIN only)
+      const condoItemMatch = pathname.match(/^\/condominiums\/([^/]+)$/);
+      if (method === 'PATCH' && condoItemMatch) {
+        if (!canPerformAction(session.role, 'edit_condo')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode editar condomínios.' });
+          return;
+        }
+        const condoId = condoItemMatch[1];
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim();
+        const code = String(body.code || '').trim().toUpperCase();
+        const location = String(body.location || '').trim();
+        const nif = String(body.nif || '').trim();
+        const totalUnits = Math.max(1, Number(body.totalUnits) || 0);
+        const occupiedUnits = Math.max(0, Number(body.occupiedUnits) || 0);
+        const monthlyFeeKz = Math.max(0, Number(body.monthlyFeeKz) || 0);
+        const syndicName = String(body.syndicName || '').trim();
+        const syndicPhone = String(body.syndicPhone || '').trim();
+        const multicaixaEntity = String(body.multicaixaEntity || '').replace(/\D/g, '').slice(0, 5);
+
+        if (name.length < 2 || code.length < 2 || location.length < 2) {
+          writeJson(res, 400, { error: 'Nome, código e localização do condomínio são obrigatórios.' });
+          return;
+        }
+        if (occupiedUnits > totalUnits) {
+          writeJson(res, 400, { error: 'As fracções ocupadas não podem ultrapassar o total de fracções.' });
+          return;
+        }
+        if (multicaixaEntity.length !== 5) {
+          writeJson(res, 400, { error: 'A Entidade Multicaixa deve ter exatamente 5 dígitos (ex.: 00428).' });
+          return;
+        }
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Condomínio não encontrado.' };
+
+          const dupCode = await client.query(
+            'SELECT id FROM condominiums WHERE organization_id = $1 AND upper(code) = $2 AND id <> $3',
+            [session.organization_id, code, condoId]
+          );
+          if (dupCode.rows.length > 0) {
+            return { status: 409, error: `Já existe outro condomínio com o código "${code}" nesta administradora.` };
+          }
+
+          const upd = await client.query(
+            `UPDATE condominiums
+                SET name = $1,
+                    code = $2,
+                    location = $3,
+                    nif = $4,
+                    total_units = $5,
+                    occupied_units = $6,
+                    monthly_fee_kz = $7,
+                    syndic_name = $8,
+                    syndic_phone = $9,
+                    multicaixa_entity = $10,
+                    updated_at = now()
+              WHERE id = $11 AND organization_id = $12
+              RETURNING *`,
+            [
+              name,
+              code,
+              location,
+              nif || cur.nif,
+              totalUnits,
+              occupiedUnits,
+              monthlyFeeKz,
+              syndicName || cur.syndic_name,
+              syndicPhone || cur.syndic_phone,
+              multicaixaEntity,
+              condoId,
+              session.organization_id,
+            ]
+          );
+
+          await writeAuditLog(client, session, 'UPDATE_CONDOMINIUM', 'condominiums', condoId, {
+            code,
+            name,
+            monthlyFeeKz,
+            totalUnits,
+            multicaixaEntity,
+          });
+
+          return { status: 200, condominium: mapCondo(upd.rows[0]) };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { condominium: result.condominium });
+        return;
+      }
+
+      // 9c. Archive / Restore Condominium (TENANT_ADMIN only — soft-delete with financial & operational guards)
+      const archiveCondoMatch = pathname.match(/^\/condominiums\/([^/]+)\/archive$/);
+      if (method === 'PATCH' && archiveCondoMatch) {
+        if (!canPerformAction(session.role, 'archive_condo')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode arquivar ou reativar condomínios.' });
+          return;
+        }
+        const condoId = archiveCondoMatch[1];
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Condomínio não encontrado.' };
+
+          const nextArchived = !cur.is_archived;
+
+          if (nextArchived) {
+            // Trava 1: manter pelo menos 1 condomínio ativo na administradora
+            const activeCount = await client.query(
+              'SELECT COUNT(*)::int AS cnt FROM condominiums WHERE organization_id = $1 AND is_archived = false AND id <> $2',
+              [session.organization_id, condoId]
+            );
+            if ((activeCount.rows[0]?.cnt || 0) < 1) {
+              return {
+                status: 409,
+                error: 'A administradora precisa manter pelo menos 1 condomínio ativo na carteira.',
+              };
+            }
+
+            // Trava 2: não arquivar com quotas em aberto (Pendente ou Em atraso)
+            const openInv = await client.query(
+              `SELECT COUNT(*)::int AS cnt
+                 FROM invoices
+                WHERE organization_id = $1 AND condominium_id = $2 AND status IN ('Pendente', 'Em atraso')`,
+              [session.organization_id, condoId]
+            );
+            if ((openInv.rows[0]?.cnt || 0) > 0) {
+              return {
+                status: 409,
+                error: `Não é possível arquivar "${cur.name}": existem ${openInv.rows[0].cnt} quota(s) em aberto em KONDO Pay. Liquide ou regularize primeiro.`,
+              };
+            }
+
+            // Trava 3: não arquivar com visitante atualmente no condomínio
+            const activeAccess = await client.query(
+              `SELECT COUNT(*)::int AS cnt
+                 FROM access_logs
+                WHERE organization_id = $1 AND condominium_id = $2 AND status = 'No condomínio'`,
+              [session.organization_id, condoId]
+            );
+            if ((activeAccess.rows[0]?.cnt || 0) > 0) {
+              return {
+                status: 409,
+                error: `Não é possível arquivar "${cur.name}": há ${activeAccess.rows[0].cnt} visitante(s) com entrada aberta na portaria.`,
+              };
+            }
+          }
+
+          const upd = await client.query(
+            `UPDATE condominiums
+                SET is_archived = $1,
+                    archived_at = CASE WHEN $1 THEN now() ELSE NULL END,
+                    updated_at = now()
+              WHERE id = $2 AND organization_id = $3
+              RETURNING *`,
+            [nextArchived, condoId, session.organization_id]
+          );
+
+          await writeAuditLog(
+            client,
+            session,
+            nextArchived ? 'ARCHIVE_CONDOMINIUM' : 'RESTORE_CONDOMINIUM',
+            'condominiums',
+            condoId,
+            { code: cur.code, name: cur.name }
+          );
+
+          return { status: 200, condominium: mapCondo(upd.rows[0]) };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { condominium: result.condominium });
+        return;
+      }
+
+      // 9d. Permanently Delete Empty Condominium (TENANT_ADMIN only — requires strong confirmCode + ZERO history)
+      if (method === 'DELETE' && condoItemMatch) {
+        if (!canPerformAction(session.role, 'delete_condo')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode excluir condomínios.' });
+          return;
+        }
+        const condoId = condoItemMatch[1];
+        const body = await readJsonBody(req);
+        const confirmCode = String(body.confirmCode || '').trim().toUpperCase();
+
+        const result = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Condomínio não encontrado.' };
+
+          // Confirmação forte: exigir o código exato do condomínio
+          if (confirmCode !== String(cur.code || '').toUpperCase()) {
+            return {
+              status: 400,
+              error: `Confirmação inválida. Digite exatamente o código "${cur.code}" para confirmar a exclusão definitiva.`,
+            };
+          }
+
+          // Trava 1: nunca deixar a administradora sem condomínios
+          const totalOther = await client.query(
+            'SELECT COUNT(*)::int AS cnt FROM condominiums WHERE organization_id = $1 AND id <> $2',
+            [session.organization_id, condoId]
+          );
+          if ((totalOther.rows[0]?.cnt || 0) < 1) {
+            return {
+              status: 409,
+              error: 'Não é possível excluir o único condomínio da administradora.',
+            };
+          }
+
+          // Trava 2: bloqueia se existirem moradores vinculados
+          const resCount = await client.query(
+            'SELECT COUNT(*)::int AS cnt FROM residents WHERE organization_id = $1 AND condominium_id = $2',
+            [session.organization_id, condoId]
+          );
+          if ((resCount.rows[0]?.cnt || 0) > 0) {
+            return {
+              status: 409,
+              error: `Não é possível excluir "${cur.name}": existem ${resCount.rows[0].cnt} morador(es) vinculados. Utilize “Arquivar” para preservar o histórico.`,
+            };
+          }
+
+          // Trava 3: bloqueia se existir qualquer fatura (paga ou pendente — proteção contábil/fiscal)
+          const invCount = await client.query(
+            'SELECT COUNT(*)::int AS cnt FROM invoices WHERE organization_id = $1 AND condominium_id = $2',
+            [session.organization_id, condoId]
+          );
+          if ((invCount.rows[0]?.cnt || 0) > 0) {
+            return {
+              status: 409,
+              error: `Não é possível excluir "${cur.name}": existem ${invCount.rows[0].cnt} fatura(s) no histórico financeiro. Por segurança fiscal, utilize “Arquivar”.`,
+            };
+          }
+
+          // Trava 4: bloqueia se houver Síndico ou Portaria ativos vinculados
+          const staffCount = await client.query(
+            `SELECT COUNT(*)::int AS cnt
+               FROM user_profiles
+              WHERE organization_id = $1 AND condominium_id = $2 AND role IN ('CONDO_MANAGER', 'STAFF_CONCIERGE')`,
+            [session.organization_id, condoId]
+          );
+          if ((staffCount.rows[0]?.cnt || 0) > 0) {
+            return {
+              status: 409,
+              error: `Não é possível excluir "${cur.name}": existem ${staffCount.rows[0].cnt} conta(s) de Síndico/Portaria vinculadas. Remova ou transfira os acessos em Equipa & Acessos primeiro.`,
+            };
+          }
+
+          await client.query(
+            'DELETE FROM condominiums WHERE id = $1 AND organization_id = $2',
+            [condoId, session.organization_id]
+          );
+
+          await writeAuditLog(client, session, 'DELETE_CONDOMINIUM', 'condominiums', condoId, {
+            code: cur.code,
+            name: cur.name,
+          });
+
+          return { status: 200, deletedId: condoId };
+        }, pool);
+
+        if (result.status !== 200) {
+          writeJson(res, result.status, { error: result.error });
+          return;
+        }
+        writeJson(res, 200, { ok: true, id: result.deletedId });
+        return;
+      }
+
+      // 9e. Audit Logs Feed (TENANT_ADMIN only)
+      if (method === 'GET' && pathname === '/audit-logs') {
+        if (!canPerformAction(session.role, 'view_audit')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode consultar o registo de auditoria.' });
+          return;
+        }
+        const logs = await withRlsTransaction(session, async (client) => {
+          const auditRes = await client.query(
+            `SELECT al.*,
+                    up.full_name AS actor_name,
+                    up.email AS actor_email,
+                    c.name AS condo_name
+               FROM audit_logs al
+               LEFT JOIN user_profiles up ON up.id = al.actor_user_id
+               LEFT JOIN condominiums c ON c.id = al.condominium_id
+              WHERE al.organization_id = $1
+              ORDER BY al.created_at DESC
+              LIMIT 200`,
+            [session.organization_id]
+          );
+          return auditRes.rows.map(mapAuditLog);
+        }, pool);
+        writeJson(res, 200, { auditLogs: logs });
         return;
       }
 

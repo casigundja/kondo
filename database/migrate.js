@@ -1,26 +1,11 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { closePool, getPool } from '../server/db.js';
+import { hashPasswordScrypt, verifyPasswordScrypt } from '../server/password.js';
+
+export { hashPasswordScrypt, verifyPasswordScrypt };
 
 const DEMO_PASSWORD = 'kondo123';
-
-export function hashPasswordScrypt(plainPassword) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(String(plainPassword), salt, 64).toString('hex');
-  return `scrypt$${salt}$${derived}`;
-}
-
-export function verifyPasswordScrypt(plainPassword, stored) {
-  if (!stored || typeof stored !== 'string') return false;
-  const parts = stored.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, hashHex] = parts;
-  const candidate = crypto.scryptSync(String(plainPassword), salt, 64);
-  const expected = Buffer.from(hashHex, 'hex');
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
 
 const checkOnly = process.argv.includes('--check');
 

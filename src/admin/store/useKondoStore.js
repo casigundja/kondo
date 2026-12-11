@@ -40,6 +40,7 @@ const DEFAULT_PERSISTED = {
   announcements: INITIAL_ANNOUNCEMENTS,
   providers: SERVICE_PROVIDERS,
   teamUsers: [],
+  auditLogs: [],
   activeOrgId: INITIAL_ORGANIZATIONS[0].id,
   activeCondoId: INITIAL_CONDOMINIUMS[0].id,
   activeRole: 'TENANT_ADMIN',
@@ -68,6 +69,7 @@ function sanitizePersistedState(parsed) {
     announcements: Array.isArray(parsed.announcements) ? parsed.announcements : INITIAL_ANNOUNCEMENTS,
     providers: Array.isArray(parsed.providers) ? parsed.providers : SERVICE_PROVIDERS,
     teamUsers: Array.isArray(parsed.teamUsers) ? parsed.teamUsers : [],
+    auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
     customPasswords:
       parsed.customPasswords && typeof parsed.customPasswords === 'object'
         ? parsed.customPasswords
@@ -113,6 +115,7 @@ export function KondoStoreProvider({ children }) {
       organizations: d.organizations?.length ? d.organizations : cur.organizations,
       condominiums: d.condominiums?.length ? d.condominiums : cur.condominiums,
       teamUsers: Array.isArray(d.teamUsers) ? d.teamUsers : cur.teamUsers,
+      auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : cur.auditLogs,
       residents: d.residents || [],
       invoices: d.invoices || [],
       accessLogs: d.accessLogs || [],
@@ -179,9 +182,18 @@ export function KondoStoreProvider({ children }) {
     [state.condominiums, activeOrg.id]
   );
 
+  const activeOrgCondominiums = useMemo(
+    () => orgCondominiums.filter((c) => !c.isArchived),
+    [orgCondominiums]
+  );
+
   const activeCondo = useMemo(
-    () => orgCondominiums.find((c) => c.id === state.activeCondoId) || orgCondominiums[0] || null,
-    [orgCondominiums, state.activeCondoId]
+    () =>
+      orgCondominiums.find((c) => c.id === state.activeCondoId && !c.isArchived) ||
+      activeOrgCondominiums[0] ||
+      orgCondominiums[0] ||
+      null,
+    [orgCondominiums, activeOrgCondominiums, state.activeCondoId]
   );
 
   const roleConfig = useMemo(() => getRoleConfig(state.activeRole), [state.activeRole]);
@@ -392,6 +404,159 @@ export function KondoStoreProvider({ children }) {
       notify('Configuração de módulo atualizada em tempo real.');
     },
     [dbMode, state.activeRole, notify]
+  );
+
+  const refreshAuditLogs = useCallback(async () => {
+    if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+    if (dbMode === 'postgres') {
+      const res = await kondoApi.getAuditLogs();
+      if (!res.ok) {
+        notify(res.data?.error || 'Erro ao atualizar registo de auditoria.', 'info');
+        return { ok: false };
+      }
+      setState((cur) => ({
+        ...cur,
+        auditLogs: Array.isArray(res.data?.auditLogs) ? res.data.auditLogs : [],
+      }));
+      return { ok: true };
+    }
+    return { ok: true };
+  }, [dbMode, state.activeRole, notify]);
+
+  const updateCondominium = useCallback(
+    async (condoId, payload) => {
+      if (!canPerformAction(state.activeRole, 'edit_condo')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode editar condomínios.' };
+      }
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.updateCondominium(condoId, payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao atualizar condomínio.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const updated = res.data.condominium;
+        setState((cur) => ({
+          ...cur,
+          condominiums: cur.condominiums.map((c) => (c.id === condoId ? updated : c)),
+        }));
+        notify(`Condomínio "${updated.name}" atualizado no PostgreSQL.`);
+        return { ok: true, condominium: updated };
+      }
+
+      setState((cur) => ({
+        ...cur,
+        condominiums: cur.condominiums.map((c) =>
+          c.id === condoId
+            ? {
+                ...c,
+                name: payload.name.trim(),
+                code: payload.code.trim().toUpperCase(),
+                location: payload.location.trim(),
+                nif: payload.nif?.trim() || c.nif,
+                totalUnits: Math.max(1, Number(payload.totalUnits) || c.totalUnits),
+                occupiedUnits: Math.max(0, Number(payload.occupiedUnits) || 0),
+                monthlyFeeKz: Math.max(0, Number(payload.monthlyFeeKz) || 0),
+                syndicName: payload.syndicName?.trim() || c.syndicName,
+                syndicPhone: payload.syndicPhone?.trim() || c.syndicPhone,
+                multicaixaEntity: payload.multicaixaEntity?.trim() || c.multicaixaEntity,
+              }
+            : c
+        ),
+      }));
+      notify('Condomínio atualizado.');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const toggleArchiveCondominium = useCallback(
+    async (condoId) => {
+      if (!canPerformAction(state.activeRole, 'archive_condo')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode arquivar ou reativar condomínios.' };
+      }
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.toggleArchiveCondominium(condoId);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Não foi possível arquivar o condomínio.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const updated = res.data.condominium;
+        setState((cur) => {
+          const nextCondos = cur.condominiums.map((c) => (c.id === condoId ? updated : c));
+          const nextActive =
+            cur.activeCondoId === condoId && updated.isArchived
+              ? nextCondos.find((c) => c.organization_id === cur.activeOrgId && !c.isArchived)?.id || cur.activeCondoId
+              : cur.activeCondoId;
+          return { ...cur, condominiums: nextCondos, activeCondoId: nextActive };
+        });
+        notify(
+          updated.isArchived
+            ? `Condomínio "${updated.name}" arquivado com preservação de histórico.`
+            : `Condomínio "${updated.name}" reativado na carteira.`
+        );
+        return { ok: true, condominium: updated };
+      }
+
+      const target = state.condominiums.find((c) => c.id === condoId);
+      if (!target) return { ok: false, error: 'Condomínio não encontrado.' };
+      const nextArchived = !target.isArchived;
+      if (nextArchived) {
+        const remaining = orgCondominiums.filter((c) => !c.isArchived && c.id !== condoId);
+        if (remaining.length < 1) {
+          return { ok: false, error: 'A administradora precisa manter pelo menos 1 condomínio ativo.' };
+        }
+      }
+      setState((cur) => ({
+        ...cur,
+        condominiums: cur.condominiums.map((c) =>
+          c.id === condoId ? { ...c, isArchived: nextArchived, archivedAt: nextArchived ? new Date().toISOString() : null } : c
+        ),
+      }));
+      notify(nextArchived ? 'Condomínio arquivado.' : 'Condomínio reativado.');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, state.condominiums, orgCondominiums, notify]
+  );
+
+  const deleteCondominium = useCallback(
+    async (condoId, confirmCode) => {
+      if (!canPerformAction(state.activeRole, 'delete_condo')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode excluir condomínios.' };
+      }
+      if (dbMode === 'postgres') {
+        const res = await kondoApi.deleteCondominium(condoId, confirmCode);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Não foi possível excluir o condomínio.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        setState((cur) => {
+          const nextCondos = cur.condominiums.filter((c) => c.id !== condoId);
+          const nextActive =
+            cur.activeCondoId === condoId
+              ? nextCondos.find((c) => c.organization_id === cur.activeOrgId && !c.isArchived)?.id || ''
+              : cur.activeCondoId;
+          return { ...cur, condominiums: nextCondos, activeCondoId: nextActive };
+        });
+        notify('Condomínio vazio excluído definitivamente do PostgreSQL.');
+        return { ok: true };
+      }
+
+      const target = state.condominiums.find((c) => c.id === condoId);
+      if (!target) return { ok: false, error: 'Condomínio não encontrado.' };
+      if (String(confirmCode || '').trim().toUpperCase() !== String(target.code || '').toUpperCase()) {
+        return { ok: false, error: `Digite exatamente "${target.code}" para confirmar.` };
+      }
+      setState((cur) => ({
+        ...cur,
+        condominiums: cur.condominiums.filter((c) => c.id !== condoId),
+      }));
+      notify(`Condomínio "${target.name}" excluído.`);
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, state.condominiums, notify]
   );
 
   const addTeamUser = useCallback(
@@ -1476,10 +1641,12 @@ export function KondoStoreProvider({ children }) {
       organizations: state.organizations,
       condominiums: state.condominiums,
       teamUsers: state.teamUsers,
+      auditLogs: state.auditLogs,
       allResidents: state.residents,
       sessionUser: state.sessionUser,
       activeOrg,
       orgCondominiums,
+      activeOrgCondominiums,
       activeCondo,
       activeRole: state.activeRole,
       roleConfig,
@@ -1504,7 +1671,11 @@ export function KondoStoreProvider({ children }) {
       setActiveRole,
       switchResident,
       addCondominium,
+      updateCondominium,
+      toggleArchiveCondominium,
+      deleteCondominium,
       toggleCondoModule,
+      refreshAuditLogs,
       addTeamUser,
       updateTeamUser,
       deleteTeamUser,
@@ -1532,12 +1703,14 @@ export function KondoStoreProvider({ children }) {
       state.organizations,
       state.condominiums,
       state.teamUsers,
+      state.auditLogs,
       state.residents,
       state.sessionUser,
       state.activeRole,
       state.providers,
       activeOrg,
       orgCondominiums,
+      activeOrgCondominiums,
       activeCondo,
       roleConfig,
       effectiveAllowedTabs,
@@ -1560,7 +1733,11 @@ export function KondoStoreProvider({ children }) {
       setActiveRole,
       switchResident,
       addCondominium,
+      updateCondominium,
+      toggleArchiveCondominium,
+      deleteCondominium,
       toggleCondoModule,
+      refreshAuditLogs,
       addTeamUser,
       updateTeamUser,
       deleteTeamUser,

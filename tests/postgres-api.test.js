@@ -425,4 +425,155 @@ describe('Sessões Assinadas HMAC & API PostgreSQL KONDO (/api/kondo/*)', () => 
       }
     }
   });
+
+  it('aplica regras de Editar, Arquivar, Excluir Condomínio e Registo de Auditoria no PostgreSQL', async () => {
+    const mw = createKondoApiMiddleware();
+    const pool = getPool();
+
+    const adminLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+      adminLogin
+    );
+    assert.equal(adminLogin.statusCode, 200);
+    const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+    // Síndico NÃO pode ver auditoria (403)
+    const synLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'sindico@atlanticosul.co.ao', password: 'kondo123' } }),
+      synLogin
+    );
+    assert.equal(synLogin.statusCode, 200);
+    const synCookie = String(synLogin.headers['set-cookie'] || '').split(';')[0];
+
+    const forbiddenAudit = mockRes();
+    await mw(mockReq({ method: 'GET', url: '/audit-logs', headers: { cookie: synCookie } }), forbiddenAudit);
+    assert.equal(forbiddenAudit.statusCode, 403);
+
+    const stamp = String(Date.now()).slice(-4);
+    const condoCode = `TST-${stamp}`;
+    let tempCondoId = null;
+
+    try {
+      // 1. Condomínio com moradores/faturas (RAS-01) NÃO pode ser excluído definitivamente (409)
+      const blockedCondoDel = mockRes();
+      await mw(
+        mockReq({
+          method: 'DELETE',
+          url: '/condominiums/22222222-2222-4222-8222-222222222201',
+          headers: { cookie: adminCookie },
+          body: { confirmCode: 'RAS-01' },
+        }),
+        blockedCondoDel
+      );
+      assert.equal(blockedCondoDel.statusCode, 409);
+
+      // 2. Admin cria condomínio vazio -> edita -> arquiva -> reativa -> falha delete sem código -> exclui com código exato
+      const createRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/condominiums',
+          headers: { cookie: adminCookie },
+          body: {
+            name: 'Condomínio Teste Auditoria',
+            code: condoCode,
+            location: 'Talatona, Luanda',
+            totalUnits: 20,
+            occupiedUnits: 0,
+            monthlyFeeKz: 55000,
+            syndicName: 'A definir',
+            syndicPhone: '+244 923 000 111',
+          },
+        }),
+        createRes
+      );
+      assert.equal(createRes.statusCode, 201);
+      tempCondoId = createRes.json.condominium.id;
+
+      const editRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: `/condominiums/${tempCondoId}`,
+          headers: { cookie: adminCookie },
+          body: {
+            name: 'Condomínio Teste Editado',
+            code: condoCode,
+            location: 'Kilamba, Luanda',
+            totalUnits: 30,
+            occupiedUnits: 5,
+            monthlyFeeKz: 70000,
+            multicaixaEntity: '00991',
+            syndicName: 'Eng. Teste',
+            syndicPhone: '+244 923 000 222',
+          },
+        }),
+        editRes
+      );
+      assert.equal(editRes.statusCode, 200);
+      assert.equal(editRes.json.condominium.name, 'Condomínio Teste Editado');
+      assert.equal(editRes.json.condominium.monthlyFeeKz, 70000);
+
+      const archRes = mockRes();
+      await mw(
+        mockReq({ method: 'PATCH', url: `/condominiums/${tempCondoId}/archive`, headers: { cookie: adminCookie } }),
+        archRes
+      );
+      assert.equal(archRes.statusCode, 200);
+      assert.equal(archRes.json.condominium.isArchived, true);
+
+      const restoreRes = mockRes();
+      await mw(
+        mockReq({ method: 'PATCH', url: `/condominiums/${tempCondoId}/archive`, headers: { cookie: adminCookie } }),
+        restoreRes
+      );
+      assert.equal(restoreRes.statusCode, 200);
+      assert.equal(restoreRes.json.condominium.isArchived, false);
+
+      // Tentativa de exclusão com código errado -> 400
+      const wrongCodeDel = mockRes();
+      await mw(
+        mockReq({
+          method: 'DELETE',
+          url: `/condominiums/${tempCondoId}`,
+          headers: { cookie: adminCookie },
+          body: { confirmCode: 'ERRADO' },
+        }),
+        wrongCodeDel
+      );
+      assert.equal(wrongCodeDel.statusCode, 400);
+
+      // Exclusão com código exato -> 200
+      const okDel = mockRes();
+      await mw(
+        mockReq({
+          method: 'DELETE',
+          url: `/condominiums/${tempCondoId}`,
+          headers: { cookie: adminCookie },
+          body: { confirmCode: condoCode },
+        }),
+        okDel
+      );
+      assert.equal(okDel.statusCode, 200);
+
+      // 3. Consultar /audit-logs como Admin e confirmar o rastro das ações
+      const auditRes = mockRes();
+      await mw(mockReq({ method: 'GET', url: '/audit-logs', headers: { cookie: adminCookie } }), auditRes);
+      assert.equal(auditRes.statusCode, 200);
+      assert.ok(Array.isArray(auditRes.json.auditLogs) && auditRes.json.auditLogs.length > 0);
+      const actions = auditRes.json.auditLogs.map((a) => a.action);
+      assert.ok(actions.includes('DELETE_CONDOMINIUM'));
+      assert.ok(actions.includes('ARCHIVE_CONDOMINIUM'));
+      tempCondoId = null;
+    } finally {
+      if (tempCondoId) {
+        await pool.query('DELETE FROM condominiums WHERE id = $1', [tempCondoId]).catch(() => {});
+      }
+      await pool
+        .query("DELETE FROM audit_logs WHERE metadata->>'code' = $1", [condoCode])
+        .catch(() => {});
+    }
+  });
 });

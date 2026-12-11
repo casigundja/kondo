@@ -38,9 +38,14 @@ export function canPerformAction(roleId, action, context = {}) {
     case 'switch_condo':
       return cfg.canSwitchCondo;
     case 'create_condo':
+    case 'edit_condo':
+    case 'archive_condo':
+    case 'delete_condo':
       return cfg.canCreateCondo;
     case 'toggle_module':
       return cfg.canToggleModules;
+    case 'view_audit':
+      return Boolean(cfg.canViewAudit);
     case 'manage_team':
     case 'edit_team_user':
       return Boolean(cfg.canManageTeam);

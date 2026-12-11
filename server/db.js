@@ -24,8 +24,9 @@ function readEnvFile(cwd = process.cwd()) {
 }
 
 export function getServerConfig(overrideEnv = {}) {
-  const fileEnv = readEnvFile();
-  const merged = { ...fileEnv, ...process.env, ...overrideEnv };
+  const fileEnv = overrideEnv?.DATABASE_URL ? {} : readEnvFile();
+  const procEnv = typeof process !== 'undefined' && process.env ? process.env : {};
+  const merged = { ...fileEnv, ...procEnv, ...overrideEnv };
   return {
     databaseUrl: merged.DATABASE_URL || '',
     sessionSecret: merged.KONDO_SESSION_SECRET || 'kondo_fallback_dev_secret_change_me',

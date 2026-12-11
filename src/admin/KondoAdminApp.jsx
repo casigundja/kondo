@@ -4,6 +4,7 @@ import { AdminModals } from './components/AdminModals';
 import { AdminShell } from './components/AdminShell';
 import { useKondoStore } from './store/useKondoStore';
 import { AccessView } from './views/AccessView';
+import { AuditLogView } from './views/AuditLogView';
 import { CondominiumsView } from './views/CondominiumsView';
 import { DashboardView } from './views/DashboardView';
 import { FinancePayView } from './views/FinancePayView';
@@ -86,6 +87,7 @@ export function KondoAdminApp({ onNavigateSite, onLogout }) {
         )}
         {activeTab === 'operations' && <OperationsView onOpenModal={openModal} />}
         {activeTab === 'services' && <ServicesView searchQuery={searchQuery} />}
+        {activeTab === 'audit' && <AuditLogView searchQuery={searchQuery} />}
       </>
     );
   };

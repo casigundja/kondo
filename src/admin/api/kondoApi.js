@@ -35,11 +35,21 @@ export const kondoApi = {
   bootstrap: () => request('/bootstrap'),
 
   createCondominium: (payload) => request('/condominiums', { method: 'POST', body: payload }),
+  updateCondominium: (condoId, payload) =>
+    request(`/condominiums/${encodeURIComponent(condoId)}`, { method: 'PATCH', body: payload }),
+  toggleArchiveCondominium: (condoId) =>
+    request(`/condominiums/${encodeURIComponent(condoId)}/archive`, { method: 'PATCH' }),
+  deleteCondominium: (condoId, confirmCode) =>
+    request(`/condominiums/${encodeURIComponent(condoId)}`, {
+      method: 'DELETE',
+      body: { confirmCode },
+    }),
   toggleModule: (condoId, moduleKey) =>
     request(`/condominiums/${encodeURIComponent(condoId)}/modules`, {
       method: 'PATCH',
       body: { moduleKey },
     }),
+  getAuditLogs: () => request('/audit-logs'),
 
   createTeamUser: (payload) => request('/team', { method: 'POST', body: payload }),
   updateTeamUser: (userId, payload) =>
