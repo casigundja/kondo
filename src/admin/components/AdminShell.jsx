@@ -90,7 +90,6 @@ export function AdminShell({
   searchQuery,
   setSearchQuery,
   onOpenModal,
-  onNavigateSite,
   onLogout,
   children,
 }) {
@@ -471,28 +470,9 @@ export function AdminShell({
                 <span>{promoCard.brand}</span>
                 <Sparkles size={13} aria-hidden="true" />
               </div>
-              <button
-                type="button"
-                className="ka-promo-cta"
-                onClick={onNavigateSite}
-              >
-                <span>Ver Site Institucional</span>
-                <Globe size={14} className="ka-promo-cta-icon" aria-hidden="true" />
-              </button>
             </div>
           )}
 
-          {sidebarCollapsed && (
-            <button
-              type="button"
-              className="ka-back-site"
-              onClick={onNavigateSite}
-              title="Ver Site Institucional"
-            >
-              <Globe size={14} />
-              <span>Ver Site Institucional</span>
-            </button>
-          )}
           <button
             type="button"
             className="ka-back-site ka-logout-side"
