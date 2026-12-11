@@ -139,7 +139,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
       if (res?.ok) {
         setDeleteTarget(null);
       } else {
-        setDeleteErr(res?.error || 'Exclusão bloqueada pelas regras fiscais/integridade.');
+        setDeleteErr(res?.error || 'Eliminação bloqueada pelas regras fiscais/integridade.');
       }
     } finally {
       setDeleting(false);
@@ -353,7 +353,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                         setDeleteTarget(c);
                         setDeleteErr('');
                       }}
-                      title={`Excluir definitivamente ${c.name} (apenas se vazio)`}
+                      title={`Eliminar definitivamente ${c.name} (apenas se vazio)`}
                     >
                       <Trash2 size={12} />
                     </button>
@@ -559,7 +559,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
         description={
           archiveTarget?.isArchived
             ? 'O condomínio voltará a aparecer no seletor ativo da carteira e nos painéis operacionais.'
-            : 'Arquivar (exclusão lógica) retira o condomínio da operação diária sem destruir faturas, moradores nem auditorias.'
+            : 'Arquivar (eliminação lógica) retira o condomínio da operação diária sem destruir faturas, moradores nem auditorias.'
         }
         rules={
           archiveTarget?.isArchived
@@ -583,9 +583,9 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
       {/* Permanent Delete Modal (with required code confirmation) */}
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
-        title="Excluir Condomínio Definitivamente"
+        title="Eliminar Condomínio Definitivamente"
         subject={deleteTarget ? `${deleteTarget.name} — Código: ${deleteTarget.code}` : ''}
-        description="Exclusão definitiva só é permitida para condomínios vazios (sem histórico). Para condomínios já utilizados, utilize sempre “Arquivar”."
+        description="Eliminação definitiva só é permitida para condomínios vazios (sem histórico). Para condomínios já utilizados, utilize sempre “Arquivar”."
         rules={[
           'Bloqueado se existir qualquer fatura no histórico contábil (mesmo já paga).',
           'Bloqueado se existirem moradores ou contas de Síndico/Portaria vinculadas.',
@@ -594,7 +594,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
         requiredCode={deleteTarget?.code || ''}
         errorMsg={deleteErr}
         submitting={deleting}
-        confirmLabel="Excluir Definitivamente"
+        confirmLabel="Eliminar Definitivamente"
         onCancel={() => {
           setDeleteTarget(null);
           setDeleteErr('');

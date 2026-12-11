@@ -128,7 +128,7 @@ export function ResponsiveView({ v }) {
               <BrandWordmark color="#142B4A" height={26} />
             </a>
             <nav className="m-links" aria-label="Secções">
-              <a href="#administradora">Gestão conectada</a>
+              <a href="#administradora">Gestão ligada</a>
               <a href="#perfis">Perfis</a>
               <a href="#desafios">Um só KONDO</a>
               <a href="#ecossistema">Soluções</a>
@@ -234,7 +234,7 @@ export function ResponsiveView({ v }) {
                 para o <span className="h1-pill">condomínio inteiro</span>
               </h1>
               <p className="h1-p">
-                KONDO é a plataforma multiempresa e multi-condomínio que conecta administradora, síndico, portaria e moradores em Angola com KONDO Pay e KONDO Access.
+                KONDO é a plataforma multiempresa e multi-condomínio que liga administradora, síndico, portaria e moradores em Angola com KONDO Pay e KONDO Access.
               </p>
               <a href="#" className="h1-cta" onClick={v.openModal}>
                 Quero o KONDO agora
@@ -256,7 +256,7 @@ export function ResponsiveView({ v }) {
           <div className="mw">
             <div className="hd" data-rv="">
               <div className="hd-l">
-                <span className="ov">Administradora no controle</span>
+                <span className="ov">Administradora no controlo</span>
                 <h2 className="t2 pu">Cada condomínio, uma gestão diferente</h2>
               </div>
             </div>
@@ -269,13 +269,13 @@ export function ResponsiveView({ v }) {
               </div>
               <div className="adm-it" data-rv="" data-d="2">
                 <span className="nb">02</span>
-                <b>Monte uma experiência para cada perfil</b>
-                <p>Você avalia as necessidades de cada condomínio caso a caso.</p>
+                <b>Crie uma experiência para cada perfil</b>
+                <p>Avalia as necessidades de cada condomínio caso a caso.</p>
               </div>
               <div className="adm-it" data-rv="" data-d="3">
                 <span className="nb">03</span>
                 <b>Visualização em tempo real</b>
-                <p>Acompanhe a adoção e o engajamento por condomínio e por fracção.</p>
+                <p>Acompanhe a adoção e o envolvimento por condomínio e por fracção.</p>
               </div>
             </div>
 
@@ -285,7 +285,7 @@ export function ResponsiveView({ v }) {
                 src="/assets/administradora-gestao.jpg"
                 width="1344"
                 height="520"
-                alt="Gestora e diretor angolanos acompanhando o condomínio pelo portátil"
+                alt="Gestora e diretor angolanos a acompanhar o condomínio pelo portátil"
                 draggable={false}
               />
               <span className="adm-sh" aria-hidden="true" />
@@ -314,9 +314,9 @@ export function ResponsiveView({ v }) {
               </div>
             </div>
 
-            <p className="t3 adm-end" data-rv="" data-t=".92" aria-label="Você customiza o acesso e a visualização dos usuários.">
-              <span className="w" aria-hidden="true"><span style={{ '--i': '0' }}>Você</span></span>{' '}
-              <span className="w" aria-hidden="true"><span style={{ '--i': '1' }}>customiza</span></span>{' '}
+            <p className="t3 adm-end" data-rv="" data-t=".92" aria-label="Personalize facilmente o acesso e a visualização dos utilizadores.">
+              <span className="w" aria-hidden="true"><span style={{ '--i': '0' }}>Personalize</span></span>{' '}
+              <span className="w" aria-hidden="true"><span style={{ '--i': '1' }}>facilmente</span></span>{' '}
               <em>
                 <span className="w" aria-hidden="true"><span style={{ '--i': '2' }}>o</span></span>{' '}
                 <span className="w" aria-hidden="true"><span style={{ '--i': '3' }}>acesso</span></span>{' '}
@@ -325,7 +325,7 @@ export function ResponsiveView({ v }) {
                 <span className="w" aria-hidden="true"><span style={{ '--i': '6' }}>visualização</span></span>
               </em>{' '}
               <span className="w" aria-hidden="true"><span style={{ '--i': '7' }}>dos</span></span>{' '}
-              <span className="w" aria-hidden="true"><span style={{ '--i': '8' }}>usuários.</span></span>
+              <span className="w" aria-hidden="true"><span style={{ '--i': '8' }}>utilizadores.</span></span>
             </p>
           </div>
         </section>
@@ -335,7 +335,7 @@ export function ResponsiveView({ v }) {
           <div className="mw hd-c">
             <span className="ov">Perfis</span>
             <h2 className="t2 pu">Todos os perfis num só KONDO</h2>
-            <p className="bd">Jornada conectada entre administradora, síndico, equipa do condomínio e moradores</p>
+            <p className="bd">Jornada ligada entre administradora, síndico, equipa do condomínio e moradores</p>
           </div>
         </section>
 
@@ -345,7 +345,7 @@ export function ResponsiveView({ v }) {
               <div className="pf-hd2 hd-c">
                 <span className="ov">Perfis</span>
                 <h2 className="t2 pu">Todos os perfis num só KONDO</h2>
-                <p className="bd">Jornada conectada entre administradora, síndico, equipa do condomínio e moradores</p>
+                <p className="bd">Jornada ligada entre administradora, síndico, equipa do condomínio e moradores</p>
               </div>
               <div className="pf-tabs" role="tablist" aria-label="Perfis">
                 <button type="button" className="pf-tab k0" role="tab" aria-selected="true" onClick={v.pick0}>
@@ -379,7 +379,7 @@ export function ResponsiveView({ v }) {
                           </svg>
                           <b>Controle a experiência do condomínio</b>
                         </span>
-                        <p>Você define os recursos e informações que cada condomínio acessa.</p>
+                        <p>Define os recursos e informações a que cada condomínio acede.</p>
                       </div>
                       <div className="pn-it">
                         <span className="hd">
@@ -399,7 +399,7 @@ export function ResponsiveView({ v }) {
                           </svg>
                           <b>Atendimento centralizado</b>
                         </span>
-                        <p>Comunicação e serviços num único canal com menos demanda operacional.</p>
+                        <p>Comunicação e serviços num único canal com menos carga operacional.</p>
                       </div>
                     </div>
                   </div>
@@ -407,11 +407,11 @@ export function ResponsiveView({ v }) {
 
                 <article className="pf-pn pf-c1" role="tabpanel" aria-label="Condomínio">
                   <div className="pn-im">
-                    <img src="/assets/perfis-sindico.jpg" alt="Síndico angolano usando o tablet" width="441" height="478" draggable={false} />
+                    <img src="/assets/perfis-sindico.jpg" alt="Síndico angolano a usar o tablet" width="441" height="478" draggable={false} />
                   </div>
                   <div className="pn-tx">
                     <span className="pn-eb"><i><CondoIcon size={14} /></i><span>Condomínio</span></span>
-                    <h3 className="t3 pn-h">Rotina de síndicos e colaboradores sem planilhas soltas</h3>
+                    <h3 className="t3 pn-h">Rotina de síndicos e colaboradores sem folhas de cálculo soltas</h3>
                     <div className="pn-its">
                       <div className="pn-it">
                         <span className="hd">
@@ -448,11 +448,11 @@ export function ResponsiveView({ v }) {
 
                 <article className="pf-pn pf-c2" role="tabpanel" aria-label="Moradores">
                   <div className="pn-im">
-                    <img src="/assets/perfis-morador.jpg" alt="Moradora angolana usando o app no telemóvel" width="441" height="464" draggable={false} />
+                    <img src="/assets/perfis-morador.jpg" alt="Moradora angolana a usar a app no telemóvel" width="441" height="464" draggable={false} />
                   </div>
                   <div className="pn-tx">
                     <span className="pn-eb"><i><ResidentIcon size={14} /></i><span>Moradores</span></span>
-                    <h3 className="t3 pn-h">O dia a dia no condomínio num único aplicativo</h3>
+                    <h3 className="t3 pn-h">O dia a dia no condomínio numa única aplicação</h3>
                     <div className="pn-its">
                       <div className="pn-it">
                         <span className="hd">
@@ -460,7 +460,7 @@ export function ResponsiveView({ v }) {
                             <path d="M11 20H2" /><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z" />
                             <path d="M11 4H8a2 2 0 0 0-2 2v14" /><path d="M14 12h.01" /><path d="M22 20h-3" />
                           </svg>
-                          <b>Fale direto com a portaria</b>
+                          <b>Fale diretamente com a portaria</b>
                         </span>
                         <p>Contacto com a guarita e avisos da administração no telemóvel.</p>
                       </div>
@@ -478,7 +478,7 @@ export function ResponsiveView({ v }) {
                           <svg className="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                             <rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" />
                           </svg>
-                          <b>Um app para tudo</b>
+                          <b>Uma app para tudo</b>
                         </span>
                         <p>Quotas por Multicaixa Express, reservas e entregas no smartphone.</p>
                       </div>
@@ -520,13 +520,13 @@ export function ResponsiveView({ v }) {
           <div className="x-stk">
             <div className="d4-hd" data-rv="" data-t=".85">
               <span className="ov">Vários desafios, um só KONDO</span>
-              <h2 className="t3" aria-label="Sem um ecossistema, você vive pelo menos uma dessas situações:">
-                {['Sem', 'um', 'ecossistema,', 'você', 'vive', 'pelo', 'menos', 'uma', 'dessas', 'situações:'].map((word, idx) => (
+              <h2 className="t3" aria-label="Sem um ecossistema, vive pelo menos uma destas situações:">
+                {['Sem', 'um', 'ecossistema,', 'vive', 'pelo', 'menos', 'uma', 'destas', 'situações:'].map((word, idx) => (
                   <React.Fragment key={idx}>
                     <span className="w" aria-hidden="true">
                       <span style={{ '--i': String(idx) }}>{word}</span>
                     </span>
-                    {idx < 9 ? ' ' : ''}
+                    {idx < 8 ? ' ' : ''}
                   </React.Fragment>
                 ))}
               </h2>
@@ -545,7 +545,7 @@ export function ResponsiveView({ v }) {
               </div>
               <div className="tx">
                 <h3 className="t3">Dados conflitantes</h3>
-                <p>Cadastro desatualizado em várias planilhas diferentes.</p>
+                <p>Registo desatualizado em várias folhas de cálculo diferentes.</p>
               </div>
             </article>
 
@@ -561,7 +561,7 @@ export function ResponsiveView({ v }) {
               </div>
               <div className="tx">
                 <h3 className="t3">Caos multicanal</h3>
-                <p>Solicitações do síndico chegando por WhatsApp, e-mail e telemóvel.</p>
+                <p>Solicitações do síndico a chegar por WhatsApp, e-mail e telemóvel.</p>
               </div>
             </article>
 
@@ -576,8 +576,8 @@ export function ResponsiveView({ v }) {
                 </svg>
               </div>
               <div className="tx">
-                <h3 className="t3">Um app para cada coisa</h3>
-                <p>Morador com um app para quotas, outro para portaria e outro para reservas.</p>
+                <h3 className="t3">Uma app para cada coisa</h3>
+                <p>Morador com uma app para quotas, outra para a portaria e outra para reservas.</p>
               </div>
             </article>
 
@@ -618,10 +618,10 @@ export function ResponsiveView({ v }) {
             <div className="d4-end">
               <p className="t2">
                 Todas as soluções estão <br className="mbr" />
-                em um só ecossistema.
+                num só ecossistema.
               </p>
               <p className="t2 l2">
-                <span>Vem pro</span>
+                <span>Venha para o</span>
                 <AppIconMark className="g" />
               </p>
               <a href="#" className="btn btn-w" onClick={v.openModal}>
@@ -636,8 +636,8 @@ export function ResponsiveView({ v }) {
         <section className="m06" id="como-funciona">
           <div className="cd-bg">
             <div className="cd-hd hd-c" data-rv="">
-              <span className="ov">Cadastro integrado</span>
-              <h2 className="t3">Dados de aplicativo, ERP e portaria se alimentam. O cadastro fica sempre atualizado.</h2>
+              <span className="ov">Registo integrado</span>
+              <h2 className="t3">Dados da aplicação, ERP e portaria alimentam-se. O registo fica sempre atualizado.</h2>
             </div>
 
             <div className="cd-tl" data-prog="" data-o="0" style={{ '--h': '1242px', '--ht': '860px' }}>
@@ -654,7 +654,7 @@ export function ResponsiveView({ v }) {
               <div className="cd-it i1" style={{ '--t': '0px', '--hh': '354px', '--tt': '0px', '--hht': '260px' }} data-rv="" data-t=".7">
                 <div className="cd-t">
                   <span className="tag"><i style={{ background: '#D7E6F3' }}><AdminIcon size={14} /></i>Administradora</span>
-                  <p>Recebe pedidos de atualização no ERP sem planilha no meio.</p>
+                  <p>Recebe pedidos de atualização no ERP sem folhas de cálculo pelo meio.</p>
                 </div>
                 <div className="cd-ph p-adm">
                   <img src="/assets/cadastro-administradora.jpg" width="496" height="382" alt="Gestora angolana" draggable={false} />
@@ -664,7 +664,7 @@ export function ResponsiveView({ v }) {
               <div className="cd-it i2" style={{ '--t': '394px', '--hh': '404px', '--tt': '300px', '--hht': '260px' }} data-rv="" data-t=".7">
                 <div className="cd-t">
                   <span className="tag"><i style={{ background: '#D6F1EC' }}><ResidentIcon size={14} /></i>Morador</span>
-                  <p>Atualiza os próprios dados, a família, a viatura e visitantes pelo app.</p>
+                  <p>Atualiza os próprios dados, a família, a viatura e visitantes pela app.</p>
                 </div>
                 <div className="cd-ph p-mor">
                   <img src="/assets/cadastro-morador.jpg" width="447" height="478" alt="Casal angolano de moradores" draggable={false} />
@@ -711,7 +711,7 @@ export function ResponsiveView({ v }) {
               </svg>
               Segurança
             </span>
-            <h2 className="t2" aria-label="Segurança de banco na validação de identidade">
+            <h2 className="t2" aria-label="Segurança bancária na validação de identidade">
               <span data-rv="" data-d="0">Segurança</span>
               <span data-rv="" data-d="1">de</span>
               <span data-rv="" data-d="2">banco</span>
@@ -738,7 +738,7 @@ export function ResponsiveView({ v }) {
               <span data-rv="" data-d="6">identidade</span>
             </h2>
             <p data-rv="" data-d="6">
-              Autenticação com biometria facial como prova de vida e validação de Bilhete de Identidade garante cadastro único sempre em dia.
+              Autenticação com biometria facial como prova de vida e validação de Bilhete de Identidade garante registo único sempre em dia.
             </p>
           </div>
         </section>
@@ -749,7 +749,7 @@ export function ResponsiveView({ v }) {
             <div className="hd-l" data-rv="">
               <span className="ov">Família de Produtos KONDO</span>
               <h2 className="t2 pu eco-t">
-                Monte o combo <br className="mbr" />de funções <br className="mbr" />para cada condomínio
+                Crie o conjunto <br className="mbr" />de funções <br className="mbr" />para cada condomínio
               </h2>
               <p className="bd gy">Soluções integradas à gestão financeira em Angola. A administradora escolhe.</p>
             </div>
@@ -760,7 +760,7 @@ export function ResponsiveView({ v }) {
                   <AppIconMark className="ai" />
                   <span className="ov2">Para o morador</span>
                   <h3 className="t3">KONDO Morador</h3>
-                  <p>Aplicativo gratuito para o morador: quotas em Kwanzas, Multicaixa, reservas, assembleias e portaria.</p>
+                  <p>Aplicação gratuita para o morador: quotas em Kwanzas, Multicaixa, reservas, assembleias e portaria.</p>
                 </div>
                 <EcoAppCardMockup style={{ width: '220px', height: '340px' }} />
                 <a href="#" className="plus" aria-label="Conhecer o KONDO Morador" onClick={v.eco0}><PlusIcon /></a>
@@ -770,7 +770,7 @@ export function ResponsiveView({ v }) {
                 <div className="txt">
                   <span className="ov2">Para os funcionários</span>
                   <h3 className="t3">KONDO Admin &amp; Síndico</h3>
-                  <p>Portaria, encomendas e manutenções num só portal que conecta síndico, porteiros e zelador.</p>
+                  <p>Portaria, encomendas e manutenções num só portal que liga síndico, porteiros e zelador.</p>
                 </div>
                 <EcoPlusCardMockup style={{ width: '100%', height: '215px' }} />
                 <a href="#" className="plus" aria-label="Conhecer o KONDO Admin & Síndico" onClick={v.eco1}><PlusIcon /></a>
@@ -780,7 +780,7 @@ export function ResponsiveView({ v }) {
                 <div className="txt">
                   <span className="er"><AccessIconMark /><span className="ov2">Controlo de acesso</span></span>
                   <h3 className="t3">KONDO Access</h3>
-                  <p>Equipamentos de acesso conectados ao sistema, sem necessidade de troca.</p>
+                  <p>Equipamentos de acesso ligados ao sistema, sem necessidade de troca.</p>
                 </div>
                 <img className="im ang-sq-img" src="/assets/eco-access.jpg" alt="Reconhecimento facial" width="225" height="225" />
                 <a href="#" className="plus" aria-label="Conhecer o KONDO Access" onClick={v.eco2}><PlusIcon /></a>
@@ -806,9 +806,9 @@ export function ResponsiveView({ v }) {
             <div className="ai-tx" data-rv="">
               <AiBadgeLogo className="ai-lg" size={96} />
               <h2 className="t3">
-                Deixe a <b>IA da KONDO</b> organizar os documentos do condomínio e atender o morador por você.
+                Deixe a <b>IA da KONDO</b> organizar os documentos do condomínio e atender o morador por si.
               </h2>
-              <p>Menos perguntas repetidas, mais tempo para o que só você resolve.</p>
+              <p>Menos perguntas repetidas, mais tempo para o que só a sua equipa resolve.</p>
             </div>
 
             <div className="ai-ph ai-g" data-rv="" data-t=".8">
@@ -886,7 +886,7 @@ export function ResponsiveView({ v }) {
                             <p>Olá, queria saber o que o regulamento do condomínio diz sobre reservas aos domingos?</p>
                           </div>
                           <p className="gc-tx">
-                            Pelo regulamento interno, o salão de festas e a zona de lazer podem ser reservados aos domingos, das 10h às 22h, com pelo menos 48 horas de antecedência, direto pelo app.
+                            Pelo regulamento interno, o salão de festas e a zona de lazer podem ser reservados aos domingos, das 10h às 22h, com pelo menos 48 horas de antecedência, diretamente pela app.
                           </p>
                           <p className="gc-tx">Posso ajudar com mais alguma dúvida?</p>
                           <span className="gc-hr">08:31</span>
@@ -935,7 +935,7 @@ export function ResponsiveView({ v }) {
           </div>
           <div className="mw">
             <p className="bd mk-p" data-rv="">
-              Ative parcerias com os maiores nomes de Angola em internet fibra, energia, entregas e serviços residenciais dentro do app.
+              Ative parcerias com os maiores nomes de Angola em internet fibra, energia, entregas e serviços residenciais dentro da app.
             </p>
             <a href="#" className="btn btn-w mk-cta" onClick={v.openModal}>
               Quero o KONDO agora
@@ -944,8 +944,8 @@ export function ResponsiveView({ v }) {
             <div className="mk-cs">
               {[
                 { key: 'servicos', b: 'Parceiros verificados', s: 'Empresas angolanas já integradas, de acordo com a necessidade do condomínio.' },
-                { key: 'parceiros', b: 'Integre os seus parceiros', s: 'Conecte prestadores de Luanda e personalize a vitrine de serviços.' },
-                { key: 'pagina', b: 'Contratação simples', s: 'Poucos toques dentro do app do morador com segurança total.' },
+                { key: 'parceiros', b: 'Integre os seus parceiros', s: 'Ligue prestadores de Luanda e personalize a vitrine de serviços.' },
+                { key: 'pagina', b: 'Contratação simples', s: 'Poucos toques dentro da app do morador com segurança total.' },
               ].map((card, i) => (
                 <div key={card.key} className="mk-c" data-rv="" data-d={String(i + 1)}>
                   <div className="mc" style={{ background: '#F4F7FA' }}>
@@ -977,7 +977,7 @@ export function ResponsiveView({ v }) {
               <div className="nm-s n1" data-rv="pop" data-d="1">
                 <svg width="100%" height="100%" viewBox="0 0 124 124" aria-hidden="true"><path d="M61.79 123.58C95.9157 123.58 123.58 95.9157 123.58 61.79C123.58 27.6643 95.9157 0 61.79 0C27.6643 0 0 27.6643 0 61.79C0 95.9157 27.6643 123.58 61.79 123.58Z" fill="#42B8A5" /></svg>
                 <b data-rv="fade" data-d="3" data-count="180" data-pre="+" data-suf="">+180</b>
-                <span>condomínios e administradoras em Angola conectados</span>
+                <span>condomínios e administradoras em Angola ligados</span>
               </div>
               <div className="nm-s n2" data-rv="pop" data-d="3">
                 <svg width="100%" height="100%" viewBox="0 0 112 112" aria-hidden="true"><path d="M0 58.267C0.452888 97.6043 13.1841 110.903 53.159 111.531H58.3722C98.2968 111.077 111.078 97.8554 111.531 58.267V53.2642C110.958 13.5599 98.1056 0.453929 58.3722 0H53.159C13.3753 0.627774 0.573658 13.811 0.0100644 53.2642V58.267H0Z" fill="#167C80" /></svg>
@@ -1001,7 +1001,7 @@ export function ResponsiveView({ v }) {
               <div data-rv="" data-d="1" className="cd rt">
                 <span className="n">4,8</span>
                 <span className="st" role="img" aria-label="5 estrelas"><StarIcon /><StarIcon /><StarIcon /><StarIcon /><StarIcon /></span>
-                <span className="lb">nota do app no Google Play</span>
+                <span className="lb">nota da app no Google Play</span>
                 <span className="stores">
                   <a href="#" onClick={v.openModal}><AppStoreBadge /></a>
                   <a href="#" onClick={v.openModal}><GooglePlayBadge /></a>
@@ -1063,7 +1063,7 @@ export function ResponsiveView({ v }) {
 
             <div className="ct-tx">
               <h2 className="t2">
-                Fale com um <br className="mbr" />especialista e <br className="mbr" />vem para a{' '}
+                Fale com um <br className="mbr" />especialista e <br className="mbr" />venha para a{' '}
                 <BrandWordmark
                   color="#142B4A"
                   className="lg"
@@ -1086,7 +1086,7 @@ export function ResponsiveView({ v }) {
               <div className="c">
                 <span className="lb">Nesta página</span>
                 <nav className="nv" aria-label="Nesta página">
-                  <a href="#administradora">Gestão conectada</a>
+                  <a href="#administradora">Gestão ligada</a>
                   <a href="#ecossistema">Soluções</a>
                   <a href="#perfis">Perfis</a>
                   <a href="#marketplace">Marketplace</a>
@@ -1125,7 +1125,7 @@ export function ResponsiveView({ v }) {
                 <a href="mailto:ola@kondo.co.ao" className="lk">ola@kondo.co.ao</a>
               </div>
               <div className="c">
-                <span className="lb">Baixe o app</span>
+                <span className="lb">Descarregue a app</span>
                 <p>Disponível para Android e iOS em Angola.</p>
                 <span className="bg">
                   <a href="#" onClick={v.openModal}><AppStoreBadge /></a>
@@ -1149,7 +1149,7 @@ export function ResponsiveView({ v }) {
               <nav aria-label="Documentos">
                 <a href="#topo" onClick={v.openModal}>Políticas de privacidade</a>
                 <span aria-hidden="true">•</span>
-                <a href="#topo" onClick={v.openModal}>Termos de uso</a>
+                <a href="#topo" onClick={v.openModal}>Termos de utilização</a>
               </nav>
             </div>
           </div>

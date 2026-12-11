@@ -31,11 +31,11 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
     setErrorMsg('');
 
     if (!identifier.trim()) {
-      setErrorMsg('Informe o seu e-mail ou telemóvel cadastrado na KONDO.');
+      setErrorMsg('Indique o seu e-mail ou telemóvel registado na KONDO.');
       return;
     }
     if (!password.trim()) {
-      setErrorMsg('Digite a sua senha para continuar.');
+      setErrorMsg('Introduza a sua palavra-passe para continuar.');
       return;
     }
 
@@ -57,11 +57,11 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
     setErrorMsg('');
     const clean = forgotEmail.trim();
     if (!clean) {
-      setErrorMsg('Informe o e-mail utilizado no seu cadastro KONDO.');
+      setErrorMsg('Indique o e-mail utilizado no seu registo KONDO.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(clean)) {
-      setErrorMsg('Informe um endereço de e-mail válido.');
+      setErrorMsg('Indique um endereço de e-mail válido.');
       return;
     }
     setForgotSent(true);
@@ -112,7 +112,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
             <>
               <div className="kl-heading">
                 <h1>Bem-vindo!</h1>
-                <p>Acesse a sua conta</p>
+                <p>Aceda à sua conta</p>
               </div>
 
               <form className="kl-form" onSubmit={handleLoginSubmit} noValidate>
@@ -131,7 +131,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                     }}
                   />
                   <label htmlFor="kl-email" className="kl-float-label">
-                    Seu e-mail
+                    O seu e-mail
                   </label>
                 </div>
 
@@ -149,13 +149,13 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                     }}
                   />
                   <label htmlFor="kl-password" className="kl-float-label">
-                    Sua senha
+                    A sua palavra-passe
                   </label>
                   <button
                     type="button"
                     className="kl-eye-btn"
                     onClick={() => setShowPass((cur) => !cur)}
-                    aria-label={showPass ? 'Ocultar senha' : 'Mostrar senha'}
+                    aria-label={showPass ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
                   >
                     {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -184,7 +184,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                     setErrorMsg('');
                   }}
                 >
-                  Esqueceu sua senha?
+                  Esqueceu-se da palavra-passe?
                 </button>
               </div>
             </>
@@ -194,8 +194,8 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
           {mode === 'forgot' && (
             <>
               <div className="kl-heading">
-                <h1>Recuperar senha</h1>
-                <p>Informe o e-mail da sua conta KONDO</p>
+                <h1>Recuperar palavra-passe</h1>
+                <p>Indique o e-mail da sua conta KONDO</p>
               </div>
 
               {forgotSent ? (
@@ -206,7 +206,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                   </div>
                   <span>
                     Enviámos as instruções para <strong>{forgotEmail}</strong> a partir de{' '}
-                    <strong>naoresponder@kondo.co.ao</strong>. Verifique também o Spam.
+                    <strong>naoresponder@kondo.co.ao</strong>. Verifique também a pasta de Spam.
                   </span>
                   <button
                     type="button"
@@ -217,7 +217,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                       setForgotSent(false);
                     }}
                   >
-                    Voltar para o login
+                    Voltar ao início de sessão
                   </button>
                 </div>
               ) : (
@@ -236,7 +236,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                       }}
                     />
                     <label htmlFor="kl-forgot-email" className="kl-float-label">
-                      Seu e-mail
+                      O seu e-mail
                     </label>
                   </div>
 
@@ -260,7 +260,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                         setErrorMsg('');
                       }}
                     >
-                      Voltar para o login
+                      Voltar ao início de sessão
                     </button>
                   </div>
                 </form>

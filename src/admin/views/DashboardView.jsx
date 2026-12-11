@@ -142,7 +142,7 @@ export function DashboardView({ onNavigate, onOpenModal }) {
           value={`${occupancyRate}%`}
           icon={<Building2 />}
           tone="navy"
-          meta={`${activeCondo.occupiedUnits} / ${activeCondo.totalUnits} fracções • ${residents.length} cadastros ativos`}
+          meta={`${activeCondo.occupiedUnits} / ${activeCondo.totalUnits} fracções • ${residents.length} registos ativos`}
         />
 
         <KpiCard

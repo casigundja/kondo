@@ -208,7 +208,7 @@ export function AppStoreBadge() {
         fill="#FFFFFF"
       />
       <text x="42" y="20" fill="#D5D8DF" fontFamily="'Manrope', sans-serif" fontSize="9.5" fontWeight="500">
-        Baixar na
+        Descarregar na
       </text>
       <text x="42" y="36" fill="#FFFFFF" fontFamily="'Manrope', sans-serif" fontSize="16" fontWeight="700">
         App Store
@@ -876,7 +876,7 @@ export function EcoModalVisual({ visualId }) {
         >
           <div style={{ fontSize: '10px', fontWeight: 700, color: '#1C1F24', marginBottom: '12px' }}>9:41 &nbsp;&nbsp;&nbsp; ‹ &nbsp; Perfil e segurança</div>
           <div style={{ background: '#F4F7FA', border: '1px solid #E5E7EB', borderRadius: '12px', padding: '12px', marginBottom: '14px' }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#1C1F24' }}>Atualizar cadastro</div>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#1C1F24' }}>Atualizar registo</div>
             <div style={{ fontSize: '10px', color: '#6E7787', marginTop: '3px' }}>
               Mantenha os seus dados sempre em dia com a sua administradora na KONDO.
             </div>
@@ -1324,7 +1324,7 @@ export function EcoModalVisual({ visualId }) {
               Entendi! Quer saber as regras de reserva do salão de festas. Vou verificar no regulamento interno e já respondo!
             </div>
             <div style={{ alignSelf: 'flex-start', background: '#FFFFFF', borderRadius: '12px', padding: '9px 11px', fontSize: '10.5px', color: '#1F2937', maxWidth: '92%', lineHeight: 1.38 }}>
-              <strong>• Uso Exclusivo:</strong> As reservas do salão de festas e churrasqueira são exclusivas para moradores ativos, com 48h de antecedência direto pelo app.
+              <strong>• Uso Exclusivo:</strong> As reservas do salão de festas e churrasqueira são exclusivas para moradores ativos, com 48h de antecedência diretamente pela app.
             </div>
           </div>
         </div>

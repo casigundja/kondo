@@ -76,7 +76,7 @@ function formatClock(ts) {
 
 function formatRelativeTime(ts, nowMs) {
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
-  if (diffSec < 50) return 'alguns segundos atrás';
+  if (diffSec < 50) return 'há alguns segundos';
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `há ${diffMin} min.`;
   const hrs = Math.floor(diffMin / 60);
@@ -110,7 +110,7 @@ function createFreshThread() {
         id: `m_${now}`,
         sender: 'ai',
         ts: now,
-        text: 'Olá! Sou a assistente ao vivo da KONDO. Dê preferência ao e-mail com que acede à KONDO ou escreva livremente como posso ajudar.',
+        text: 'Olá! Sou a assistente ao vivo da KONDO. Indique o e-mail com que acede à KONDO ou escreva livremente como posso ajudar.',
       },
     ],
   };
@@ -274,7 +274,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
     screenRef.current = screen;
   }, [open, screen]);
 
-  // Live relative timestamps ("alguns segundos atrás", "há 1 min.")
+  // Live relative timestamps ("há alguns segundos", "há 1 min.")
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 12000);
     return () => clearInterval(id);
@@ -323,7 +323,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
             id: `chk_${ts}`,
             sender: 'ai',
             ts,
-            text: 'Oi, ainda está por aí? Caso não responda em alguns minutos, continuo disponível assim que quiser retomar.',
+            text: 'Olá, ainda está por aí? Caso não responda em alguns minutos, continuo disponível assim que quiser retomar.',
           };
           return {
             ...t,
@@ -540,7 +540,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
           {isCustomPos && (
             <button type="button" className="kc-shortcut-item" onClick={handleResetDockPos}>
               <RotateCcw size={15} color="#637792" />
-              <span>Repor posição padrão</span>
+              <span>Repor posição predefinida</span>
             </button>
           )}
         </div>
@@ -609,7 +609,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
                   className="kc-icon-btn"
                   onClick={() => setKeyConfigOpen((v) => !v)}
                   aria-label="Configurar chave de IA (Gemini / OpenAI)"
-                  title="Conectar chave Gemini ou OpenAI"
+                  title="Ligar chave Gemini ou OpenAI"
                 >
                   <KeyRound size={15} />
                 </button>
@@ -648,7 +648,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
           {screen === 'chat' && keyConfigOpen && (
             <form className="kc-key-bar" onSubmit={handleSaveApiKey}>
               <div className="kc-key-bar-title">
-                <span>Conectar IA externa (Gemini ou OpenAI)</span>
+                <span>Ligar IA externa (Gemini ou OpenAI)</span>
                 <button
                   type="button"
                   onClick={() => setKeyConfigOpen(false)}
@@ -792,7 +792,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
           }}
           onDoubleClick={handleResetDockPos}
           aria-label="Arrastar posição do chat ou abrir atalhos rápidos"
-          title="Arraste para mover • Clique para atalhos • Duplo clique para posição padrão"
+          title="Arraste para mover • Clique para atalhos • Duplo clique para posição predefinida"
         >
           <GripVertical size={18} />
         </button>

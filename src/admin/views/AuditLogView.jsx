@@ -19,17 +19,17 @@ const ACTION_META = {
   UPDATE_CONDOMINIUM: { label: 'Condomínio editado', category: 'condos', tone: 'teal' },
   ARCHIVE_CONDOMINIUM: { label: 'Condomínio arquivado', category: 'condos', tone: 'warn' },
   RESTORE_CONDOMINIUM: { label: 'Condomínio reativado', category: 'condos', tone: 'ok' },
-  DELETE_CONDOMINIUM: { label: 'Condomínio excluído', category: 'condos', tone: 'err' },
+  DELETE_CONDOMINIUM: { label: 'Condomínio eliminado', category: 'condos', tone: 'err' },
   TOGGLE_MODULE: { label: 'Módulo alterado', category: 'condos', tone: 'navy' },
   CREATE_TEAM_USER: { label: 'Utilizador criado', category: 'team', tone: 'ok' },
   UPDATE_TEAM_USER: { label: 'Utilizador editado', category: 'team', tone: 'teal' },
-  TOGGLE_USER_ACTIVE: { label: 'Estado de conta alterado', category: 'team', tone: 'warn' },
-  RESET_USER_PASSWORD: { label: 'Senha redefinida', category: 'auth', tone: 'warn' },
-  DELETE_TEAM_USER: { label: 'Utilizador excluído', category: 'team', tone: 'err' },
-  CREATE_RESIDENT: { label: 'Morador cadastrado', category: 'team', tone: 'ok' },
+  TOGGLE_USER_ACTIVE: { label: 'Estado da conta alterado', category: 'team', tone: 'warn' },
+  RESET_USER_PASSWORD: { label: 'Palavra-passe redefinida', category: 'auth', tone: 'warn' },
+  DELETE_TEAM_USER: { label: 'Utilizador eliminado', category: 'team', tone: 'err' },
+  CREATE_RESIDENT: { label: 'Morador registado', category: 'team', tone: 'ok' },
   UPDATE_RESIDENT: { label: 'Morador editado', category: 'team', tone: 'teal' },
   TOGGLE_BIOMETRIC: { label: 'Biometria atualizada', category: 'team', tone: 'mint' },
-  DELETE_RESIDENT: { label: 'Morador excluído', category: 'team', tone: 'err' },
+  DELETE_RESIDENT: { label: 'Morador eliminado', category: 'team', tone: 'err' },
   CREATE_INVOICE: { label: 'Cobrança Kz emitida', category: 'finance', tone: 'teal' },
   EMIT_BATCH_BILLING: { label: 'Lote mensal emitido', category: 'finance', tone: 'navy' },
   EMIT_BATCH_INVOICES: { label: 'Lote mensal emitido', category: 'finance', tone: 'navy' },
@@ -175,7 +175,7 @@ export function AuditLogView({ searchQuery }) {
           value={counts.team}
           icon={<Users />}
           tone="teal"
-          meta="Cadastros, edições, bloqueios e exclusões"
+          meta="Cadastros, edições, bloqueios e eliminações"
         />
         <KpiCard
           label="Condomínios & Módulos"
@@ -189,7 +189,7 @@ export function AuditLogView({ searchQuery }) {
           value={counts.finance + counts.auth}
           icon={<ShieldCheck />}
           tone="ok"
-          meta={`${counts.finance} Pay • ${counts.auth} logins/senhas`}
+          meta={`${counts.finance} Pay • ${counts.auth} acessos/palavras-passe`}
         />
       </div>
 

@@ -14,8 +14,8 @@ export const ECO_PRODUCTS = [
   {
     k: 'app',
     n: 'KONDO Morador',
-    t: 'Aplicativo dos residentes',
-    r: 'Aplicativo completo para residentes: quotas via KONDO Pay (Multicaixa), reservas, assembleias e autorizações de portaria.',
+    t: 'Aplicação dos residentes',
+    r: 'Aplicação completa para residentes: quotas via KONDO Pay (Multicaixa), reservas, assembleias e autorizações de portaria.',
     h: 'coloca a comunidade inteira no bolso do morador',
     hl: 'KONDO Morador',
     its: [
@@ -34,7 +34,7 @@ export const ECO_PRODUCTS = [
       {
         i: 'contact-round',
         t: 'Experiência unificada para cada unidade',
-        d: 'Comunicados, ocorrências, documentos, consumos, encomendas e notificações em tempo real num só aplicativo moderno.',
+        d: 'Comunicados, ocorrências, documentos, consumos, encomendas e notificações em tempo real numa só aplicação moderna.',
         v: 'app-3',
       },
     ],
@@ -56,7 +56,7 @@ export const ECO_PRODUCTS = [
       {
         i: 'wrench',
         t: 'KONDO Síndico com controlo total da rotina',
-        d: 'Manutenções preventivas de geradores, elevadores e áreas comuns integradas com o aplicativo do morador e a equipa técnica.',
+        d: 'Manutenções preventivas de geradores, elevadores e áreas comuns integradas com a aplicação do morador e a equipa técnica.',
         v: 'plus-2',
       },
       {
@@ -70,8 +70,8 @@ export const ECO_PRODUCTS = [
   {
     k: 'acc',
     n: 'KONDO Access',
-    t: 'Controle de acessos',
-    r: 'Biometria facial, QR Code e equipamentos de portaria conectados sem precisar trocar hardware.',
+    t: 'Controlo de acessos',
+    r: 'Biometria facial, QR Code e equipamentos de portaria ligados sem precisar de trocar o hardware.',
     h: 'transforma hardware e software em segurança contínua',
     hl: 'KONDO Access',
     its: [
@@ -100,7 +100,7 @@ export const ECO_PRODUCTS = [
     n: 'KONDO Services & IA',
     t: 'Serviços, fornecedores & IA',
     r: 'Atendimento inteligente no WhatsApp + rede verificada de serviços e fornecedores para o condomínio.',
-    h: 'conecta inteligência artificial e prestadores verificados',
+    h: 'liga inteligência artificial e prestadores verificados',
     hl: 'KONDO Services',
     its: [
       {
@@ -1174,15 +1174,15 @@ export function useLandingController(engine, layout) {
     : [];
 
   const emVal = st.fEm || '';
-  const nmErr = st.tNm && !v.nm ? 'Digite o seu nome completo.' : '';
+  const nmErr = st.tNm && !v.nm ? 'Introduza o seu nome completo.' : '';
   const emErr =
     st.tEm && !v.em
       ? emVal.indexOf('@') < 0
-        ? 'Confira o e-mail — falta o @.'
-        : 'Confira o e-mail — falta o domínio (ex.: .co.ao ou .com)'
+        ? 'Verifique o e-mail — falta o @.'
+        : 'Verifique o e-mail — falta o domínio (ex.: .co.ao ou .com)'
       : '';
   const phErr =
-    st.tPh && !v.ph ? 'Confira o número — formato Angola, ex.: +244 923 456 789.' : '';
+    st.tPh && !v.ph ? 'Verifique o número — formato Angola, ex.: +244 923 456 789.' : '';
 
   return {
     pv: 'cor',

@@ -175,7 +175,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   if (EMAIL_RE.test(raw)) {
     const foundEmail = raw.match(EMAIL_RE)[0];
     return {
-      text: `Obrigado${greetName}! Registei o e-mail ${foundEmail} nesta conversa. Você procura usar a KONDO para gerir uma administradora multi-condomínio, um condomínio específico como síndico ou aceder como morador?`,
+      text: `Obrigado${greetName}! Registei o e-mail ${foundEmail} nesta conversa. Procura usar a KONDO para gerir uma administradora multi-condomínio, um condomínio específico como síndico ou aceder como morador?`,
       detectedEmail: foundEmail,
       provider: 'local',
     };
@@ -184,7 +184,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 2. Visitor introduced themselves
   if (NAME_RE.test(raw) && raw.split(/\s+/).length <= 8) {
     return {
-      text: `Prazer falar consigo${greetName}! Em que posso ajudar hoje na plataforma KONDO? Pode perguntar sobre finanças em Kwanzas, portaria biométrica, painel multi-condomínio ou qualquer rotina do seu condomínio.`,
+      text: `É um prazer falar consigo${greetName}! Em que posso ajudar hoje na plataforma KONDO? Pode perguntar sobre finanças em Kwanzas, portaria biométrica, painel multi-condomínio ou qualquer rotina do seu condomínio.`,
       provider: 'local',
     };
   }
@@ -212,7 +212,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
     return {
       text:
         route === 'admin' && snapshot?.scope === 'management'
-          ? `Olá${greetName}! Estou acompanhando consigo o painel de ${snapshot.condoName}. Pode perguntar qualquer detalhe financeiro, de portaria ou operacional.`
+          ? `Olá${greetName}! Estou a acompanhar consigo o painel de ${snapshot.condoName}. Pode perguntar qualquer detalhe financeiro, de portaria ou operacional.`
           : `Olá${greetName}! Como posso ajudar hoje? Se já tem conta na KONDO, pode também indicar o seu e-mail de acesso ou contar o que precisa para o seu condomínio.`,
       provider: 'local',
     };
@@ -221,7 +221,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 4. Thanks / Goodbye
   if (/(obrigad|valeu|ate logo|tchau|bom trabalho|perfeito|entendi|otimo)/.test(q) && q.length < 48) {
     return {
-      text: `Por nada${greetName}! Fico por aqui se surgir mais alguma dúvida sobre a KONDO. Bom trabalho!`,
+      text: `De nada${greetName}! Fico por aqui se surgir mais alguma dúvida sobre a KONDO. Bom trabalho!`,
       provider: 'local',
     };
   }
@@ -242,7 +242,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
     }
     if (snapshot.scope === 'management') {
       return {
-        text: `Olhando agora para ${snapshot.condoName} (${snapshot.orgName}): já foram recebidos ${fmtKz(snapshot.paidKz)} via KONDO Pay, restam ${fmtKz(snapshot.overdueKz)} em atraso (${snapshot.overdueCount} quota${snapshot.overdueCount === 1 ? '' : 's'}), a ocupação está em ${snapshot.occupiedUnits}/${snapshot.totalUnits} fracções e há ${snapshot.insideNow} pessoas registadas no local com ${snapshot.openTickets} manutenções abertas. Quer aprofundar alguma dessas áreas?`,
+        text: `Olhando agora para ${snapshot.condoName} (${snapshot.orgName}): já foram recebidos ${fmtKz(snapshot.paidKz)} via KONDO Pay, restam ${fmtKz(snapshot.overdueKz)} em atraso (${snapshot.overdueCount} quota${snapshot.overdueCount === 1 ? '' : 's'}), a ocupação está em ${snapshot.occupiedUnits}/${snapshot.totalUnits} fracções e há ${snapshot.insideNow} pessoas registadas no local com ${snapshot.openTickets} manutenções abertas. Quer aprofundar alguma destas áreas?`,
         provider: 'local',
       };
     }
@@ -257,7 +257,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
         ? ` Na sua fracção (${snapshot.unit}), a Entidade Multicaixa é ${snapshot.entity} e o saldo atual por pagar é ${fmtKz(snapshot.myOpenKz)}.`
         : '';
     return {
-      text: `No KONDO Pay, a emissão de quotas em Kwanzas (Kz) gera automaticamente Entidade e Referência Multicaixa Express e reconcilia o pagamento assim que o morador liquida pelo app ou banco.${extra} Quer saber mais sobre como funciona?`,
+      text: `No KONDO Pay, a emissão de quotas em Kwanzas (Kz) gera automaticamente Entidade e Referência Multicaixa Express e reconcilia o pagamento assim que o morador liquida pela app ou banco.${extra} Quer saber mais sobre como funciona?`,
       action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };
@@ -266,7 +266,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 7. Access / Gate / QR / Biometrics / BI / Visitors
   if (/(access|portaria|qr|biometr|facial|visitante|acesso|guarita|cancela|seguranca|entrega|prestador)/.test(q)) {
     return {
-      text: `O KONDO Access liga a portaria diretamente ao app do morador: visitantes e prestadores recebem um Passe QR temporário validado na guarita, e os moradores contam com validação do Bilhete de Identidade (BI) e reconhecimento facial compatível com Hikvision, Dahua, Intelbras e Control iD — continuando ativo mesmo se a internet oscilar. Você já utiliza algum equipamento de controlo de acesso no condomínio?`,
+      text: `O KONDO Access liga a portaria diretamente à app do morador: visitantes e prestadores recebem um Passe QR temporário validado na guarita, e os moradores contam com validação do Bilhete de Identidade (BI) e reconhecimento facial compatível com Hikvision, Dahua, Intelbras e Control iD — continuando ativo mesmo se a internet oscilar. Já utiliza algum equipamento de controlo de acesso no condomínio?`,
       action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };
@@ -275,7 +275,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 8. Multi-company / Admin / Dashboard / Portfolio
   if (/(admin|painel|multiempresa|multi|administradora|condominio|carteira|sistema|testar|demonstracao|demo)/.test(q)) {
     return {
-      text: `A KONDO opera em modelo multiempresa e multi-condomínio: cada administradora gere toda a sua carteira num só painel, com isolamento completo de dados, NIFs, equipas e módulos ativáveis individualmente por condomínio. Quantos condomínios ou fracções você gere atualmente?`,
+      text: `A KONDO opera em modelo multiempresa e multi-condomínio: cada administradora gere toda a sua carteira num só painel, com isolamento completo de dados, NIFs, equipas e módulos ativáveis individualmente por condomínio. Quantos condomínios ou fracções gere atualmente?`,
       action: route === 'site' ? { type: 'open_admin', label: 'Aceder à KONDO' } : null,
       provider: 'local',
     };
@@ -284,7 +284,7 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 9. Reservations / Maintenance / Syndic / Rules
   if (/(reserva|salao|festa|churras|piscina|manutencao|gerador|elevador|sindico|comunicado|assembleia|regimento|regra)/.test(q)) {
     return {
-      text: `Pelo KONDO Síndico integrado ao KONDO Morador, todas as reservas de áreas comuns seguem as regras do regulamento interno (com taxa automática em Kz quando aplicável), as manutenções preventivas de geradores e elevadores são acompanhadas por estado e os comunicados chegam por notificação e WhatsApp com taxa de leitura. Alguma dessas rotinas é a maior dor hoje no seu condomínio?`,
+      text: `Pelo KONDO Síndico integrado ao KONDO Morador, todas as reservas de áreas comuns seguem as regras do regulamento interno (com taxa automática em Kz quando aplicável), as manutenções preventivas de geradores e elevadores são acompanhadas por estado e os comunicados chegam por notificação e WhatsApp com taxa de leitura. Alguma destas rotinas é a maior dor hoje no seu condomínio?`,
       provider: 'local',
     };
   }
@@ -292,17 +292,17 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 10. Services / Providers
   if (/(servic|fornecedor|tecnico|marketplace|parceiro|limpeza|fibra)/.test(q)) {
     return {
-      text: `O KONDO Services reúne fornecedores homologados em Angola (geradores, AVAC, biometria, limpeza, hidráulica e fibra) para abrir ordens de serviço direto para o condomínio ou oferecer conveniências no app do morador. Procura cadastrar parceiros próprios ou usar a rede verificada?`,
+      text: `O KONDO Services reúne fornecedores homologados em Angola (geradores, AVAC, biometria, limpeza, hidráulica e fibra) para abrir ordens de serviço diretamente para o condomínio ou oferecer conveniências na app do morador. Procura registar parceiros próprios ou usar a rede verificada?`,
       provider: 'local',
     };
   }
 
   // 11. Pricing / Plans / Contact / Login
-  if (/(preco|plano|valor|custo|mensalidade|contratar|falar|especialista|whatsapp|telefone|login|senha|entrar|acessar)/.test(q)) {
+  if (/(preco|plano|valor|custo|mensalidade|contratar|falar|especialista|whatsapp|telefone|login|palavra-passe|entrar|aceder)/.test(q)) {
     return {
       text:
         route === 'login'
-          ? `Para entrar na KONDO, basta digitar o seu e-mail ou telemóvel (+244) e a sua palavra-passe no formulário ao lado — a plataforma identifica automaticamente o seu perfil e permissões. Se ainda não tiver acesso ou esqueceu a senha, contacte o Síndico ou a Administradora do seu condomínio.`
+          ? `Para entrar na KONDO, basta digitar o seu e-mail ou telemóvel (+244) e a sua palavra-passe no formulário ao lado — a plataforma identifica automaticamente o seu perfil e permissões. Se ainda não tiver acesso ou esqueceu a palavra-passe, contacte o Síndico ou a Administradora do seu condomínio.`
           : `Os planos da KONDO são dimensionados em Kwanzas (Kz) de acordo com o número de fracções e módulos ativos, sem custos escondidos. Se deixar o seu e-mail ou número (+244) aqui mesmo, já direciono para um especialista em Luanda — ou pode entrar agora na plataforma.`,
       action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
@@ -312,10 +312,10 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
   // 12. Natural open-ended continuation
   const followUp =
     mem.role === 'administradora'
-      ? 'Como você atua em administradora, posso detalhar a gestão multi-condomínio, a cobrança em lote via Multicaixa ou os relatórios por carteira — o que prefere ver primeiro?'
+      ? 'Como atua numa administradora, posso detalhar a gestão multi-condomínio, a cobrança em lote via Multicaixa ou os relatórios por carteira — o que prefere ver primeiro?'
       : mem.role === 'síndico'
-      ? 'Para a sua rotina como síndico, posso ajudar com controlo de portaria, manutenções de geradores/elevadores, reservas ou transparência financeira. O que está a precisar resolver agora?'
-      : 'Para eu responder de forma bem precisa ao que você precisa, conte-me um pouco mais: trata-se de gestão administrativa, pagamentos em Kwanzas, portaria ou aplicativo do morador?';
+      ? 'Para a sua rotina como síndico, posso ajudar com controlo de portaria, manutenções de geradores/elevadores, reservas ou transparência financeira. O que precisa de resolver agora?'
+      : 'Para responder com precisão ao que precisa, conte-me um pouco mais: trata-se de gestão administrativa, pagamentos em Kwanzas, portaria ou aplicação do morador?';
 
   return {
     text: `Certo${greetName}, entendi o ponto sobre "${raw}". ${followUp}`,

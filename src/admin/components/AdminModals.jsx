@@ -73,11 +73,11 @@ export function AdminModals({ modalType, onClose }) {
     try {
       if (modalType === 'condo') {
         if (!form.name?.trim()) {
-          setFormErr('Informe o nome do condomínio.');
+          setFormErr('Indique o nome do condomínio.');
           return;
         }
         if (form.syndicEmail && String(form.syndicPassword || '').trim().length < 6) {
-          setFormErr('Para criar login do Síndico, informe uma senha com mínimo de 6 caracteres.');
+          setFormErr('Para criar login do Síndico, indique uma palavra-passe com um mínimo de 6 caracteres.');
           return;
         }
         res = await addCondominium({
@@ -139,7 +139,7 @@ export function AdminModals({ modalType, onClose }) {
         });
       } else if (modalType === 'access') {
         if (!form.visitorName?.trim()) {
-          setFormErr('Informe o nome do visitante ou prestador.');
+          setFormErr('Indique o nome do visitante ou prestador.');
           return;
         }
         res = await addAccessPass({
@@ -168,7 +168,7 @@ export function AdminModals({ modalType, onClose }) {
         });
       } else if (modalType === 'ticket') {
         if (!form.title?.trim()) {
-          setFormErr('Informe o título da manutenção ou ocorrência.');
+          setFormErr('Indique o título da manutenção ou ocorrência.');
           return;
         }
         res = await addTicket({
@@ -209,7 +209,7 @@ export function AdminModals({ modalType, onClose }) {
 
   const titles = {
     condo: `Novo Condomínio — ${activeOrg.name}`,
-    team_user: `Cadastrar Síndico / Equipa — ${activeOrg.name}`,
+    team_user: `Registar Síndico / Equipa — ${activeOrg.name}`,
     resident: `Novo Morador / Fracção — ${activeCondo?.name || ''}`,
     invoice: 'Emitir Cobrança via KONDO Pay (Multicaixa)',
     access: 'Gerar Passe QR Temporário (KONDO Access)',
@@ -331,7 +331,7 @@ export function AdminModals({ modalType, onClose }) {
                     />
                   </div>
                   <div className="ka-field">
-                    <label>Senha inicial (mín. 6)</label>
+                    <label>Palavra-passe inicial (mín. 6)</label>
                     <input
                       className="ka-input"
                       type="password"
@@ -448,7 +448,7 @@ export function AdminModals({ modalType, onClose }) {
               )}
 
               <div style={{ background: '#E8F4F4', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: '#142B4A' }}>
-                <strong>Acesso imediato:</strong> Após guardar, o utilizador já pode entrar em <strong>/login</strong> com este e-mail e senha — verá apenas o painel permitido ao seu perfil.
+                <strong>Acesso imediato:</strong> Após guardar, o utilizador já pode entrar em <strong>/login</strong> com este e-mail e palavra-passe — verá apenas o painel permitido ao seu perfil.
               </div>
             </>
           )}
@@ -527,7 +527,7 @@ export function AdminModals({ modalType, onClose }) {
                   />
                 </div>
                 <div className="ka-field">
-                  <label>Senha Inicial (opcional)</label>
+                  <label>Palavra-passe Inicial (opcional)</label>
                   <input
                     className="ka-input"
                     type="text"
@@ -598,7 +598,7 @@ export function AdminModals({ modalType, onClose }) {
               </div>
               <div style={{ background: '#E8F4F4', borderRadius: '10px', padding: '10px 14px', fontSize: '12px', color: '#142B4A' }}>
                 <strong>KONDO Pay:</strong> Uma referência única <strong>Multicaixa Express</strong> (Entidade{' '}
-                <strong>{activeCondo?.multicaixaEntity}</strong>) será gerada automaticamente e enviada ao app KONDO Morador.
+                <strong>{activeCondo?.multicaixaEntity}</strong>) será gerada automaticamente e enviada à app KONDO Morador.
               </div>
             </>
           )}

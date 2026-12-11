@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 
 /**
- * Modal padronizado de confirmação de exclusão/arquivamento com exibição clara das regras
+ * Modal padronizado de confirmação de eliminação/arquivamento com exibição clara das regras
  * de integridade, confirmação digitada opcional (ex.: código do condomínio), fecho por Escape e erro do servidor.
  */
 export function ConfirmDeleteModal({
@@ -14,7 +14,7 @@ export function ConfirmDeleteModal({
   requiredCode = '',
   errorMsg = '',
   submitting = false,
-  confirmLabel = 'Confirmar Exclusão',
+  confirmLabel = 'Confirmar Eliminação',
   onCancel,
   onConfirm,
 }) {
@@ -134,12 +134,12 @@ export function ConfirmDeleteModal({
           {needsCode && (
             <div className="ka-field">
               <label>
-                Confirmação obrigatória — digite o código <strong>{requiredCode}</strong>
+                Confirmação obrigatória — introduza o código <strong>{requiredCode}</strong>
               </label>
               <input
                 type="text"
                 className="ka-input"
-                placeholder={`Digite ${requiredCode} para confirmar`}
+                placeholder={`Introduza ${requiredCode} para confirmar`}
                 value={typedCode}
                 onChange={(e) => setCodeState({ key: scopeKey, value: e.target.value })}
                 autoFocus

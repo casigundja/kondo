@@ -72,7 +72,7 @@ export function ContactModal({ v, isMobile = false }) {
                   <input
                     type="email"
                     name="email"
-                    placeholder="voce@administradora.co.ao"
+                    placeholder="nome@administradora.co.ao"
                     autoComplete="email"
                     onInput={v.inEm}
                     onBlur={v.blEm}
@@ -175,7 +175,7 @@ export function ContactModal({ v, isMobile = false }) {
             {v.askOpen && (
               <div className="x-ask" role="alertdialog" aria-label="Sair sem enviar?">
                 <b>Sair sem enviar?</b>
-                <p>Os dados que digitou ainda não foram enviados.</p>
+                <p>Os dados que introduziu ainda não foram enviados.</p>
                 <div className="bt">
                   <button type="button" className="st" onClick={v.askStay}>
                     Continuar a preencher
@@ -199,7 +199,7 @@ export function ContactModal({ v, isMobile = false }) {
             <h2 className="d4">Recebemos os seus dados</h2>
             <p className="b1">Um especialista da nossa equipa em Luanda vai entrar em contacto consigo o mais rápido possível.</p>
             <a href="#" className="x-back" onClick={v.closeModal}>
-              Voltar para a página
+              Voltar à página
             </a>
           </div>
         )}
@@ -305,7 +305,7 @@ export function MobileNavDrawer({ v }) {
       </div>
       <nav className="m-nav-l" aria-label="Secções">
         <a href="#administradora" onClick={v.navGo} style={{ '--i': '0' }}>
-          Gestão conectada
+          Gestão ligada
         </a>
         <a href="#perfis" onClick={v.navGo} style={{ '--i': '1' }}>
           Perfis

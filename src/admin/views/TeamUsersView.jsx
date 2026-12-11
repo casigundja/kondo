@@ -95,7 +95,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
     e.preventDefault();
     setResetErr('');
     if (newPassword.trim().length < 6) {
-      setResetErr('A nova senha deve ter pelo menos 6 caracteres.');
+      setResetErr('A nova palavra-passe deve ter pelo menos 6 caracteres.');
       return;
     }
     const res = await resetTeamUserPassword(resetTarget.id, newPassword.trim());
@@ -151,7 +151,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
       if (res?.ok) {
         setDeleteTarget(null);
       } else {
-        setDeleteErr(res?.error || 'Exclusão bloqueada pelas regras de segurança.');
+        setDeleteErr(res?.error || 'Eliminação bloqueada pelas regras de segurança.');
       }
     } finally {
       setDeleting(false);
@@ -167,13 +167,13 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
         <div>
           <h1>Equipa &amp; Acessos — {activeOrg.name}</h1>
           <p>
-            Cadastre, edite e gira logins de <strong>Síndicos</strong>, <strong>Portaria</strong> e{' '}
+            Registe, edite e gira logins de <strong>Síndicos</strong>, <strong>Portaria</strong> e{' '}
             <strong>Administradores</strong> sincronizados em tempo real no Cloudflare D1.
           </p>
         </div>
         <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('team_user')}>
           <Plus size={16} />
-          Cadastrar Síndico / Equipa
+          Registar Síndico / Equipa
         </button>
       </div>
 
@@ -248,7 +248,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
               autoFocus
             />
             <button type="submit" className="ka-btn ka-btn-teal">
-              Guardar Nova Senha
+              Guardar Nova Palavra-passe
             </button>
             {resetErr && (
               <span style={{ width: '100%', fontSize: '12px', fontWeight: 700, color: '#B42318' }}>
@@ -320,7 +320,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                   <tr key={u.id} style={{ opacity: u.isActive ? 1 : 0.65 }}>
                     <td>
                       <div className="ka-cell-main">
-                        {u.name} {isSelf && <span className="ka-badge ka-badge-mint" style={{ marginLeft: '6px' }}>• Você</span>}
+                        {u.name} {isSelf && <span className="ka-badge ka-badge-mint" style={{ marginLeft: '6px' }}>• Eu</span>}
                       </div>
                       <div className="ka-cell-sub">
                         {u.email} {u.phone ? `• ${u.phone}` : ''}
@@ -372,9 +372,9 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                             setNewPassword('');
                             setResetErr('');
                           }}
-                          title="Redefinir senha"
+                          title="Redefinir palavra-passe"
                         >
-                          <KeyRound size={12} /> Senha
+                          <KeyRound size={12} /> Palavra-passe
                         </button>
                         {!isSelf && (
                           <>
@@ -393,9 +393,9 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                                 setDeleteTarget(u);
                                 setDeleteErr('');
                               }}
-                              title={`Excluir conta de ${u.name}`}
+                              title={`Eliminar conta de ${u.name}`}
                             >
-                              <Trash2 size={12} /> Excluir
+                              <Trash2 size={12} /> Eliminar
                             </button>
                           </>
                         )}
@@ -601,7 +601,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
       {/* Delete User Confirmation Modal */}
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
-        title="Excluir Conta de Utilizador"
+        title="Eliminar Conta de Utilizador"
         subject={
           deleteTarget
             ? `${deleteTarget.name} (${getRoleConfig(deleteTarget.role).shortLabel}) — ${deleteTarget.email}`
@@ -613,13 +613,13 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
             : 'Esta ação remove permanentemente o acesso de login deste utilizador no Cloudflare D1 e fica registada na auditoria.'
         }
         rules={[
-          'Não é permitido excluir a própria conta ativa nem o último KONDO Admin da administradora.',
-          'Não é permitido excluir o único Síndico ativo de um condomínio sem cadastrar substituto antes.',
+          'Não é permitido eliminar a própria conta ativa nem o último KONDO Admin da administradora.',
+          'Não é permitido eliminar o único Síndico ativo de um condomínio sem registar substituto antes.',
           'Para suspensão temporária reversível, prefira o botão “Bloquear”.',
         ]}
         errorMsg={deleteErr}
         submitting={deleting}
-        confirmLabel="Excluir Utilizador"
+        confirmLabel="Eliminar Utilizador"
         onCancel={() => {
           setDeleteTarget(null);
           setDeleteErr('');

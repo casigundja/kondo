@@ -195,7 +195,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
           <div className="ka-card-head">
             <div>
               <div className="ka-card-title">Reservas de Áreas Comuns</div>
-              <div className="ka-card-sub">Sincronizado com o calendário do aplicativo KONDO Morador</div>
+              <div className="ka-card-sub">Sincronizado com o calendário da aplicação KONDO Morador</div>
             </div>
             <span className="ka-badge ka-badge-navy">{filteredReservations.length} reservas</span>
           </div>

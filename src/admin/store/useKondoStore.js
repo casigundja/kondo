@@ -527,12 +527,12 @@ export function KondoStoreProvider({ children }) {
   const deleteCondominium = useCallback(
     async (condoId, confirmCode) => {
       if (!canPerformAction(state.activeRole, 'delete_condo')) {
-        return { ok: false, error: 'Apenas o KONDO Admin pode excluir condomínios.' };
+        return { ok: false, error: 'Apenas o KONDO Admin pode eliminar condomínios.' };
       }
       if (dbMode === 'd1') {
         const res = await kondoApi.deleteCondominium(condoId, confirmCode);
         if (!res.ok) {
-          const msg = res.data?.error || 'Não foi possível excluir o condomínio.';
+          const msg = res.data?.error || 'Não foi possível eliminar o condomínio.';
           notify(msg, 'info');
           return { ok: false, error: msg };
         }
@@ -544,20 +544,20 @@ export function KondoStoreProvider({ children }) {
               : cur.activeCondoId;
           return { ...cur, condominiums: nextCondos, activeCondoId: nextActive };
         });
-        notify('Condomínio vazio excluído definitivamente do Cloudflare D1.');
+        notify('Condomínio vazio eliminado definitivamente do Cloudflare D1.');
         return { ok: true };
       }
 
       const target = state.condominiums.find((c) => c.id === condoId);
       if (!target) return { ok: false, error: 'Condomínio não encontrado.' };
       if (String(confirmCode || '').trim().toUpperCase() !== String(target.code || '').toUpperCase()) {
-        return { ok: false, error: `Digite exatamente "${target.code}" para confirmar.` };
+        return { ok: false, error: `Introduza exatamente "${target.code}" para confirmar.` };
       }
       setState((cur) => ({
         ...cur,
         condominiums: cur.condominiums.filter((c) => c.id !== condoId),
       }));
-      notify(`Condomínio "${target.name}" excluído.`);
+      notify(`Condomínio "${target.name}" eliminado.`);
       return { ok: true };
     },
     [dbMode, state.activeRole, state.condominiums, notify]
@@ -566,13 +566,13 @@ export function KondoStoreProvider({ children }) {
   const addTeamUser = useCallback(
     async (payload) => {
       if (!canPerformAction(state.activeRole, 'manage_team')) {
-        return { ok: false, error: 'Apenas o KONDO Admin pode cadastrar utilizadores da equipa.' };
+        return { ok: false, error: 'Apenas o KONDO Admin pode registar utilizadores da equipa.' };
       }
 
       if (dbMode === 'd1') {
         const res = await kondoApi.createTeamUser(payload);
         if (!res.ok) {
-          const msg = res.data?.error || 'Erro ao cadastrar utilizador.';
+          const msg = res.data?.error || 'Erro ao registar utilizador.';
           notify(msg, 'info');
           return { ok: false, error: msg };
         }
@@ -752,8 +752,8 @@ export function KondoStoreProvider({ children }) {
       ) {
         const msg =
           state.sessionUser?.id === userId
-            ? 'Não é possível excluir a sua própria conta ativa.'
-            : 'Apenas o KONDO Admin pode excluir utilizadores.';
+            ? 'Não é possível eliminar a sua própria conta ativa.'
+            : 'Apenas o KONDO Admin pode eliminar utilizadores.';
         notify(msg, 'info');
         return { ok: false, error: msg };
       }
@@ -761,7 +761,7 @@ export function KondoStoreProvider({ children }) {
       if (dbMode === 'd1') {
         const res = await kondoApi.deleteTeamUser(userId);
         if (!res.ok) {
-          const msg = res.data?.error || 'Não foi possível excluir o utilizador.';
+          const msg = res.data?.error || 'Não foi possível eliminar o utilizador.';
           notify(msg, 'info');
           return { ok: false, error: msg };
         }
@@ -778,7 +778,7 @@ export function KondoStoreProvider({ children }) {
       if (target.role === 'TENANT_ADMIN') {
         const remaining = state.teamUsers.filter((u) => u.role === 'TENANT_ADMIN' && u.isActive && u.id !== userId);
         if (remaining.length < 1) {
-          return { ok: false, error: 'Não é possível excluir o único KONDO Admin ativo da administradora.' };
+          return { ok: false, error: 'Não é possível eliminar o único KONDO Admin ativo da administradora.' };
         }
       }
       if (target.role === 'CONDO_MANAGER' && target.condominium_id) {
@@ -788,7 +788,7 @@ export function KondoStoreProvider({ children }) {
         if (remainingSyn.length < 1) {
           return {
             ok: false,
-            error: 'Este é o único Síndico ativo deste condomínio. Cadastre outro Síndico antes de excluir.',
+            error: 'Este é o único Síndico ativo deste condomínio. Registe outro Síndico antes de eliminar.',
           };
         }
       }
@@ -796,7 +796,7 @@ export function KondoStoreProvider({ children }) {
         ...cur,
         teamUsers: cur.teamUsers.filter((u) => u.id !== userId),
       }));
-      notify(`Acesso de ${target.name} excluído.`);
+      notify(`Acesso de ${target.name} eliminado.`);
       return { ok: true };
     },
     [dbMode, state.activeRole, state.sessionUser, state.teamUsers, notify]
@@ -867,7 +867,7 @@ export function KondoStoreProvider({ children }) {
             r.id === resId ? { ...r, biometricStatus: updated.biometricStatus } : r
           ),
         }));
-        notify('Estado biométrico (KONDO Access) salvo no Cloudflare D1.');
+        notify('Estado biométrico (KONDO Access) guardado no Cloudflare D1.');
         return;
       }
 
@@ -943,13 +943,13 @@ export function KondoStoreProvider({ children }) {
   const deleteResident = useCallback(
     async (resId) => {
       if (!canPerformAction(state.activeRole, 'delete_resident')) {
-        return { ok: false, error: 'Sem permissão para excluir moradores.' };
+        return { ok: false, error: 'Sem permissão para eliminar moradores.' };
       }
 
       if (dbMode === 'd1') {
         const res = await kondoApi.deleteResident(resId);
         if (!res.ok) {
-          const msg = res.data?.error || 'Não foi possível excluir o morador.';
+          const msg = res.data?.error || 'Não foi possível eliminar o morador.';
           notify(msg, 'info');
           return { ok: false, error: msg };
         }
@@ -977,7 +977,7 @@ export function KondoStoreProvider({ children }) {
       if (openInvoices.length > 0) {
         return {
           ok: false,
-          error: `Não é possível excluir ${target.name}: existem ${openInvoices.length} quota(s) em aberto. Regularize em KONDO Pay.`,
+          error: `Não é possível eliminar ${target.name}: existem ${openInvoices.length} quota(s) em aberto. Regularize em KONDO Pay.`,
         };
       }
       const activeVisits = state.accessLogs.filter(
@@ -989,7 +989,7 @@ export function KondoStoreProvider({ children }) {
       if (activeVisits.length > 0) {
         return {
           ok: false,
-          error: `Não é possível excluir ${target.name}: há visitante autorizado por ${target.unit} atualmente dentro do condomínio.`,
+          error: `Não é possível eliminar ${target.name}: há visitante autorizado por ${target.unit} atualmente dentro do condomínio.`,
         };
       }
       setState((cur) => ({
@@ -997,7 +997,7 @@ export function KondoStoreProvider({ children }) {
         residents: cur.residents.filter((r) => r.id !== resId),
         teamUsers: cur.teamUsers.filter((u) => u.resident_id !== resId),
       }));
-      notify(`Morador ${target.name} excluído.`);
+      notify(`Morador ${target.name} eliminado.`);
       return { ok: true };
     },
     [dbMode, state.activeRole, state.residents, state.invoices, state.accessLogs, notify]
@@ -1082,7 +1082,7 @@ export function KondoStoreProvider({ children }) {
           residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
         };
       });
-      notify(`${batch.length} cobranças emitidas em lote e salvas no Cloudflare D1.`);
+      notify(`${batch.length} cobranças emitidas em lote e guardadas no Cloudflare D1.`);
       return;
     }
 
@@ -1504,7 +1504,7 @@ export function KondoStoreProvider({ children }) {
         return {
           ok: false,
           error:
-            'Utilizador não encontrado. Verifique o e-mail ou telemóvel (+244) cadastrado pela gestão do seu condomínio.',
+            'Utilizador não encontrado. Verifique o e-mail ou telemóvel (+244) registado pela gestão do seu condomínio.',
         };
       }
 
@@ -1516,7 +1516,7 @@ export function KondoStoreProvider({ children }) {
       if (!verifyPassword(matched.email, password, storedCredential)) {
         return {
           ok: false,
-          error: 'Palavra-passe incorreta. Tente novamente ou clique em “Esqueceu sua senha?”.',
+          error: 'Palavra-passe incorreta. Tente novamente ou clique em “Esqueceu-se da palavra-passe?”.',
         };
       }
 
@@ -1563,7 +1563,7 @@ export function KondoStoreProvider({ children }) {
       if (dbMode === 'd1') {
         return {
           ok: false,
-          error: 'O cadastro de contas é realizado exclusivamente pela administração do condomínio.',
+          error: 'O registo de contas é realizado exclusivamente pela administração do condomínio.',
         };
       }
 

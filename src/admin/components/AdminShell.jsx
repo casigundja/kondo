@@ -30,7 +30,7 @@ const VIEW_META = {
   condominiums: { title: 'Carteira de Condomínios', subtitle: 'KONDO Admin • Arquitetura Multiempresa' },
   team: { title: 'Equipa & Acessos', subtitle: 'KONDO Admin • Síndicos, Portaria & Perfis' },
   audit: { title: 'Registo de Auditoria', subtitle: 'KONDO Admin • Rastreabilidade & Segurança' },
-  residents: { title: 'Unidades & Moradores', subtitle: 'Cadastro sincronizado do condomínio' },
+  residents: { title: 'Unidades & Moradores', subtitle: 'Registo sincronizado do condomínio' },
   finance: { title: 'Finanças & Cobranças (Kz)', subtitle: 'KONDO Pay • Multicaixa Express & Balancete' },
   access: { title: 'Portaria & Controlo de Acessos', subtitle: 'KONDO Access • Biometria Facial & Passe QR' },
   operations: { title: 'Gestão Operacional do Condomínio', subtitle: 'KONDO Síndico • Reservas, Manutenção e Comunicados' },

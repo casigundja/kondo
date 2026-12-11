@@ -10,7 +10,7 @@ const KONDO_NODE_PALETTE = [
 /**
  * Fundo interativo animado KONDO ("Rede Inteligente de Comunidades").
  * - Malha arquitetónica suave + auroras em movimento nas cores oficiais (Navy, Teal, Mint)
- * - Nós luminosos conectados que reagem ao cursor do rato/toque com ligações suaves
+ * - Nós luminosos ligados que reagem ao cursor do rato/toque com ligações suaves
  * - Ondas de pulso ao clicar no fundo (efeito KONDO Access)
  * - Respeita prefers-reduced-motion e pausa quando a aba está inativa
  */

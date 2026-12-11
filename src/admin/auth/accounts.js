@@ -3,13 +3,13 @@ import { KONDO_ROLES } from '../rbac/roles.js';
 /**
  * Diretório inicial de contas de acesso (Admin, Síndicos e Portaria) +
  * resolução dinâmica dos moradores registados no condomínio.
- * Senha padrão de demonstração: "kondo123"
+ * Palavra-passe padrão de demonstração: "kondo123"
  */
 export const DEMO_PASSWORD = 'kondo123';
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i;
 
 /**
- * Hash determinístico com salt por utilizador para nunca gravar senhas em texto limpo no localStorage.
+ * Hash determinístico com salt por utilizador para nunca gravar palavras-passe em texto limpo no localStorage.
  * (Em produção com backend real, substituir por Argon2id/bcrypt no servidor.)
  */
 export function hashPasswordSync(email, plainPassword) {
@@ -45,10 +45,10 @@ export function validateRegistrationInput(payload = {}) {
   const phone = String(payload.phone || '').trim();
 
   if (name.length < 2) {
-    return { ok: false, error: 'Informe o seu nome completo (mínimo 2 caracteres).' };
+    return { ok: false, error: 'Indique o seu nome completo (mínimo 2 caracteres).' };
   }
   if (!EMAIL_REGEX.test(email)) {
-    return { ok: false, error: 'Informe um endereço de e-mail válido (ex.: nome@email.co.ao).' };
+    return { ok: false, error: 'Indique um endereço de e-mail válido (ex.: nome@email.co.ao).' };
   }
   if (unit.length < 2) {
     return { ok: false, error: 'Indique a sua fracção / unidade (ex.: Bloco B • Apt 305).' };

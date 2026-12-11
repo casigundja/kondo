@@ -176,7 +176,7 @@ export function DesktopView({ v }) {
               <BrandWordmark color="#142B4A" height={30} />
             </a>
             <nav className="x-nav" aria-label="Secções">
-              <a href="#administradora">Gestão conectada</a>
+              <a href="#administradora">Gestão ligada</a>
               <a href="#perfis">Perfis</a>
               <a href="#desafios">Um só KONDO</a>
               <a href="#ecossistema">Soluções</a>
@@ -281,7 +281,7 @@ export function DesktopView({ v }) {
                   completo para o <span className="h-pill">condomínio inteiro</span>
                 </h1>
                 <p className="p6 h-sub" style={{ width: '540px', color: '#FFFFFF' }}>
-                  KONDO é a plataforma multiempresa e multi-condomínio que conecta administradora, síndico, portaria, fornecedores e moradores em Angola. Tudo integrado ao KONDO Pay (Multicaixa) e KONDO Access. Com você no controle.
+                  KONDO é a plataforma multiempresa e multi-condomínio que liga administradora, síndico, portaria, fornecedores e moradores em Angola. Tudo integrado ao KONDO Pay (Multicaixa) e KONDO Access. Consigo no controlo.
                 </p>
                 <a href="#" className="x-cta x-cta-w h-cta" onClick={v.openModal}>
                   Quero o KONDO agora
@@ -306,7 +306,7 @@ export function DesktopView({ v }) {
           <div className="x-w" style={{ height: '1233px' }}>
             <div className="adm-hd" data-rv="">
               <div className="adm-ht">
-                <span className="ov1">Administradora no controle</span>
+                <span className="ov1">Administradora no controlo</span>
                 <h2 className="d3">Cada condomínio, uma gestão diferente</h2>
               </div>
             </div>
@@ -319,13 +319,13 @@ export function DesktopView({ v }) {
               </div>
               <div className="col" data-rv="" data-d="2">
                 <span className="nb">02</span>
-                <b>Monte uma experiência para cada perfil</b>
-                <p>Você avalia as necessidades de cada condomínio caso a caso.</p>
+                <b>Crie uma experiência para cada perfil</b>
+                <p>Avalia as necessidades de cada condomínio caso a caso.</p>
               </div>
               <div className="col" data-rv="" data-d="3">
                 <span className="nb">03</span>
                 <b>Visualização em tempo real</b>
-                <p>Acompanhe a adoção e o engajamento por condomínio e por fracção.</p>
+                <p>Acompanhe a adoção e o envolvimento por condomínio e por fracção.</p>
               </div>
             </div>
 
@@ -335,7 +335,7 @@ export function DesktopView({ v }) {
                 src="/assets/administradora-gestao.jpg"
                 width="1344"
                 height="520"
-                alt="Gestora e diretor angolanos acompanhando condomínios na plataforma KONDO pelo portátil"
+                alt="Gestora e diretor angolanos a acompanhar condomínios na plataforma KONDO pelo portátil"
                 draggable={false}
               />
               <div className="adm-cl">
@@ -365,9 +365,9 @@ export function DesktopView({ v }) {
               </div>
             </div>
 
-            <p className="d4 adm-end" data-rv="" data-t=".92" aria-label="Você customiza o acesso e a visualização dos usuários.">
-              <span className="w" aria-hidden="true"><span style={{ '--i': '0' }}>Você</span></span>{' '}
-              <span className="w" aria-hidden="true"><span style={{ '--i': '1' }}>customiza</span></span>{' '}
+            <p className="d4 adm-end" data-rv="" data-t=".92" aria-label="Personalize facilmente o acesso e a visualização dos utilizadores.">
+              <span className="w" aria-hidden="true"><span style={{ '--i': '0' }}>Personalize</span></span>{' '}
+              <span className="w" aria-hidden="true"><span style={{ '--i': '1' }}>facilmente</span></span>{' '}
               <em>
                 <span className="w" aria-hidden="true"><span style={{ '--i': '2' }}>o</span></span>{' '}
                 <span className="w" aria-hidden="true"><span style={{ '--i': '3' }}>acesso</span></span>{' '}
@@ -376,7 +376,7 @@ export function DesktopView({ v }) {
                 <span className="w" aria-hidden="true"><span style={{ '--i': '6' }}>visualização</span></span>
               </em>{' '}
               <span className="w" aria-hidden="true"><span style={{ '--i': '7' }}>dos</span></span>{' '}
-              <span className="w" aria-hidden="true"><span style={{ '--i': '8' }}>usuários.</span></span>
+              <span className="w" aria-hidden="true"><span style={{ '--i': '8' }}>utilizadores.</span></span>
             </p>
           </div>
         </section>
@@ -395,7 +395,7 @@ export function DesktopView({ v }) {
                     </React.Fragment>
                   ))}
                 </h2>
-                <p className="p6 t-s">Jornada conectada entre administradora, síndico, equipa do condomínio e moradores</p>
+                <p className="p6 t-s">Jornada ligada entre administradora, síndico, equipa do condomínio e moradores</p>
               </div>
 
               <div className="pf-tabs">
@@ -454,7 +454,7 @@ export function DesktopView({ v }) {
                           </svg>
                           <b>Controle a experiência do condomínio</b>
                         </span>
-                        <p>Você define a visibilidade dos recursos e informações que cada condomínio precisa acessar.</p>
+                        <p>Define a visibilidade dos recursos e informações a que cada condomínio precisa de aceder.</p>
                       </div>
                       <div className="pn-it">
                         <span className="hd">
@@ -480,7 +480,7 @@ export function DesktopView({ v }) {
                   </div>
                   <div className="pn-im">
                     <div className="pn-ph">
-                      <img src="/assets/perfis-administradora.jpg" alt="Gestor angolano da administradora trabalhando no portátil" width="441" height="478" draggable={false} />
+                      <img src="/assets/perfis-administradora.jpg" alt="Gestor angolano da administradora a trabalhar no portátil" width="441" height="478" draggable={false} />
                     </div>
                   </div>
                 </article>
@@ -497,7 +497,7 @@ export function DesktopView({ v }) {
                       </i>
                       <span>Condomínio</span>
                     </span>
-                    <h3 className="d4 pn-h">Rotina de síndicos e colaboradores sem planilhas soltas ou grupos informais</h3>
+                    <h3 className="d4 pn-h">Rotina de síndicos e colaboradores sem folhas de cálculo soltas nem grupos informais</h3>
                     <div className="pn-its">
                       <div className="pn-it">
                         <span className="hd">
@@ -516,7 +516,7 @@ export function DesktopView({ v }) {
                           </svg>
                           <b>Delegação com visibilidade</b>
                         </span>
-                        <p>Você delega manutenções de geradores, piscinas e áreas comuns acompanhando o progresso em tempo real.</p>
+                        <p>Delega manutenções de geradores, piscinas e áreas comuns a acompanhar o progresso em tempo real.</p>
                       </div>
                       <div className="pn-it">
                         <span className="hd">
@@ -532,7 +532,7 @@ export function DesktopView({ v }) {
                   </div>
                   <div className="pn-im">
                     <div className="pn-ph">
-                      <img src="/assets/perfis-sindico.jpg" alt="Síndico angolano usando o tablet no condomínio" width="441" height="478" draggable={false} />
+                      <img src="/assets/perfis-sindico.jpg" alt="Síndico angolano a usar o tablet no condomínio" width="441" height="478" draggable={false} />
                     </div>
                   </div>
                 </article>
@@ -547,7 +547,7 @@ export function DesktopView({ v }) {
                       </i>
                       <span>Moradores</span>
                     </span>
-                    <h3 className="d4 pn-h">O dia a dia no condomínio num único aplicativo</h3>
+                    <h3 className="d4 pn-h">O dia a dia no condomínio numa única aplicação</h3>
                     <div className="pn-its">
                       <div className="pn-it">
                         <span className="hd">
@@ -555,7 +555,7 @@ export function DesktopView({ v }) {
                             <path d="M11 20H2" /><path d="M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z" />
                             <path d="M11 4H8a2 2 0 0 0-2 2v14" /><path d="M14 12h.01" /><path d="M22 20h-3" />
                           </svg>
-                          <b>Fale direto com a portaria</b>
+                          <b>Fale diretamente com a portaria</b>
                         </span>
                         <p>Contacto rápido com a guarita e acompanhamento de avisos da administração sem sair do telemóvel.</p>
                       </div>
@@ -573,7 +573,7 @@ export function DesktopView({ v }) {
                           <svg className="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                             <rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" />
                           </svg>
-                          <b>Um app para tudo</b>
+                          <b>Uma app para tudo</b>
                         </span>
                         <p>Pagamento de quotas por Multicaixa Express, reserva de espaços e aviso de encomendas no smartphone.</p>
                       </div>
@@ -581,7 +581,7 @@ export function DesktopView({ v }) {
                   </div>
                   <div className="pn-im">
                     <div className="pn-ph">
-                      <img src="/assets/perfis-morador.jpg" alt="Moradora angolana usando o aplicativo no telemóvel" width="441" height="464" draggable={false} />
+                      <img src="/assets/perfis-morador.jpg" alt="Moradora angolana a usar a aplicação no telemóvel" width="441" height="464" draggable={false} />
                     </div>
                   </div>
                 </article>
@@ -636,11 +636,11 @@ export function DesktopView({ v }) {
               <div className="de-hd">
                 <div className="de-hi" data-rv="" data-t=".82">
                   <span className="ov1">Vários desafios, um só KONDO</span>
-                  <h2 className="d3" aria-label="Sem um ecossistema, você vive pelo menos uma dessas situações:">
-                    {['Sem', 'um', 'ecossistema,', 'você', 'vive', 'pelo', 'menos', 'uma', 'dessas', 'situações:'].map((w, i) => (
+                  <h2 className="d3" aria-label="Sem um ecossistema, vive pelo menos uma destas situações:">
+                    {['Sem', 'um', 'ecossistema,', 'vive', 'pelo', 'menos', 'uma', 'destas', 'situações:'].map((w, i) => (
                       <React.Fragment key={i}>
                         <span className="w" aria-hidden="true"><span>{w}</span></span>
-                        {i < 9 ? ' ' : ''}
+                        {i < 8 ? ' ' : ''}
                       </React.Fragment>
                     ))}
                   </h2>
@@ -711,9 +711,9 @@ export function DesktopView({ v }) {
               </div>
 
               {[
-                { cls: 'r0', left: '420px', k: '0', title: 'Dados conflitantes', words: ['Cadastro', 'desatualizado', 'em', 'várias', 'planilhas', 'diferentes.'] },
-                { cls: 'r0', left: '720px', k: '1', title: 'Caos multicanal', words: ['Solicitação', 'do', 'síndico', 'chegando', 'por', 'WhatsApp,', 'e-mail', 'e', 'telemóvel.'] },
-                { cls: 'r0', left: '1020px', k: '2', title: 'Um app para cada coisa', words: ['Morador', 'com', 'um', 'app', 'para', 'quotas,', 'outro', 'para', 'portaria', 'e', 'outro', 'para', 'reservas.'] },
+                { cls: 'r0', left: '420px', k: '0', title: 'Dados conflitantes', words: ['Registo', 'desatualizado', 'em', 'várias', 'folhas', 'de', 'cálculo', 'diferentes.'] },
+                { cls: 'r0', left: '720px', k: '1', title: 'Caos multicanal', words: ['Solicitação', 'do', 'síndico', 'a', 'chegar', 'por', 'WhatsApp,', 'e-mail', 'e', 'telemóvel.'] },
+                { cls: 'r0', left: '1020px', k: '2', title: 'Uma app para cada coisa', words: ['Morador', 'com', 'uma', 'app', 'para', 'quotas,', 'outra', 'para', 'a', 'portaria', 'e', 'outra', 'para', 'reservas.'] },
                 { cls: 'r1', left: '570px', k: '3', title: 'Distorção de papel', words: ['Administradora', 'vista', 'apenas', 'como', '“resolvedora', 'de', 'problemas”.'] },
                 { cls: 'r1', left: '870px', k: '4', title: 'Retrabalho sem fim', words: ['Muito', 'tempo', 'para', 'o', 'operacional', 'e', 'pouco', 'tempo', 'para', 'uma', 'atuação', 'mais', 'estratégica.'] },
               ].map((item) => (
@@ -731,9 +731,9 @@ export function DesktopView({ v }) {
               ))}
 
               <div className="de-end">
-                <p className="d1">Todas as soluções estão em um só ecossistema.</p>
+                <p className="d1">Todas as soluções estão num só ecossistema.</p>
                 <p className="d1 de-l2">
-                  <span>Vem pro</span>
+                  <span>Venha para o</span>
                   <AppIconMark className="de-g" />
                   <span>KONDO</span>
                 </p>
@@ -752,8 +752,8 @@ export function DesktopView({ v }) {
         <section className="s06 v1" id="como-funciona" data-prog="" data-o="294" data-l="1564">
           <div className="x-w" style={{ height: '2390px' }}>
             <div className="cd-hd" data-rv="">
-              <span className="ov1">Cadastro integrado</span>
-              <h2 className="d3">Dados de aplicativo, ERP e portaria se alimentam. O cadastro fica sempre atualizado.</h2>
+              <span className="ov1">Registo integrado</span>
+              <h2 className="d3">Dados da aplicação, ERP e portaria alimentam-se. O registo fica sempre atualizado.</h2>
             </div>
 
             <svg className="cd-wv" width="39" height="1572" viewBox="-4 -4 39 1572" aria-hidden="true">
@@ -785,7 +785,7 @@ export function DesktopView({ v }) {
               src="/assets/cadastro-administradora.jpg"
               width="496"
               height="382"
-              alt="Gestora angolana da administradora trabalhando no portátil"
+              alt="Gestora angolana da administradora a trabalhar no portátil"
               draggable={false}
               style={{ left: '852px', top: '366px', width: '496px', height: '382px' }}
             />
@@ -800,7 +800,7 @@ export function DesktopView({ v }) {
                 </i>
                 Administradora
               </span>
-              <p className="d4">Recebe pedidos de atualização diretamente no sistema sem planilhas pelo meio.</p>
+              <p className="d4">Recebe pedidos de atualização diretamente no sistema sem folhas de cálculo pelo meio.</p>
             </div>
 
             <img
@@ -808,7 +808,7 @@ export function DesktopView({ v }) {
               src="/assets/cadastro-morador.jpg"
               width="447"
               height="478"
-              alt="Casal angolano de moradores atualizando o cadastro pelo telemóvel"
+              alt="Casal angolano de moradores a atualizar o registo pelo telemóvel"
               draggable={false}
               style={{ left: '104px', top: '813px', width: '447px', height: '478px' }}
             />
@@ -821,7 +821,7 @@ export function DesktopView({ v }) {
                 </i>
                 Morador
               </span>
-              <p className="d4">Atualiza os próprios dados, a família, a viatura e os visitantes autorizados pelo app.</p>
+              <p className="d4">Atualiza os próprios dados, a família, a viatura e os visitantes autorizados pela app.</p>
             </div>
 
             <img
@@ -909,7 +909,7 @@ export function DesktopView({ v }) {
                   <span data-rv="" data-d="6">identidade</span>
                 </h2>
                 <p className="p6" data-rv="" data-d="6" style={{ width: '760px', color: '#CBE7E8' }}>
-                  Autenticação com biometria facial como prova de vida e validação de Bilhete de Identidade garante cadastro único sempre em dia em todos os condomínios em que cada pessoa tem acesso.
+                  Autenticação com biometria facial como prova de vida e validação de Bilhete de Identidade garante registo único sempre em dia em todos os condomínios em que cada pessoa tem acesso.
                 </p>
               </div>
             </div>
@@ -935,7 +935,7 @@ export function DesktopView({ v }) {
                 <span className="ov2">Para o morador</span>
                 <h3 className="d4">KONDO Morador</h3>
                 <p className="b1" style={{ width: '300px' }}>
-                  Aplicativo dos residentes: quotas em Kwanzas via KONDO Pay, reservas, assembleias, encomendas e portaria.
+                  Aplicação dos residentes: quotas em Kwanzas via KONDO Pay, reservas, assembleias, encomendas e portaria.
                 </p>
               </div>
               <EcoAppCardMockup style={{ left: '374px', top: '15px', width: '238px', height: '385px' }} />
@@ -966,13 +966,13 @@ export function DesktopView({ v }) {
                 </span>
                 <h3 className="d4">KONDO Access</h3>
                 <p className="b1" style={{ width: '320px' }}>
-                  Equipamentos de acesso conectados ao sistema, sem necessidade de troca de hardware.
+                  Equipamentos de acesso ligados ao sistema, sem necessidade de troca de hardware.
                 </p>
               </div>
               <img
                 className="im ang-sq-img"
                 src="/assets/eco-access.jpg"
-                alt="Morador angolano a liberar a entrada pelo reconhecimento facial"
+                alt="Morador angolano a desbloquear a entrada pelo reconhecimento facial"
                 width="225"
                 height="225"
                 style={{ left: '386px', top: '37px', width: '225px', height: '225px' }}
@@ -1023,9 +1023,9 @@ export function DesktopView({ v }) {
                   <br />
                   os documentos do condomínio
                   <br />
-                  e atender o morador por você.
+                  e atender o morador por si.
                 </p>
-                <p className="p6 ai-s">Menos perguntas repetidas, mais tempo para o que só você resolve.</p>
+                <p className="p6 ai-s">Menos perguntas repetidas, mais tempo para o que só a sua equipa resolve.</p>
               </div>
 
               <div className="ai-g" data-rv="" data-d="3">
@@ -1111,7 +1111,7 @@ export function DesktopView({ v }) {
                                 <p>Olá, queria saber o que o regulamento do condomínio diz sobre reservas aos domingos?</p>
                               </div>
                               <p className="gc-tx">
-                                Pelo regulamento interno, o salão de festas e a zona de lazer podem ser reservados aos domingos, das 10h às 22h, com pelo menos 48 horas de antecedência, direto pelo app.
+                                Pelo regulamento interno, o salão de festas e a zona de lazer podem ser reservados aos domingos, das 10h às 22h, com pelo menos 48 horas de antecedência, diretamente pela app.
                               </p>
                               <p className="gc-tx">Posso ajudar com mais alguma dúvida?</p>
                               <span className="gc-hr">08:31</span>
@@ -1170,7 +1170,7 @@ export function DesktopView({ v }) {
 
             <div className="mk-tx" data-rv="">
               <p className="p6 tx">
-                A experiência do morador ganha ainda mais qualidade quando você ativa parcerias com os maiores nomes de Angola em soluções para a vida em condomínio: internet fibra, energia, entregas, serviços residenciais e facilidades no mesmo app onde já resolve quotas Multicaixa, reservas e portaria.
+                A experiência do morador ganha ainda mais qualidade quando ativa parcerias com os maiores nomes de Angola em soluções para a vida em condomínio: internet fibra, energia, entregas, serviços residenciais e facilidades na mesma app onde já resolve quotas Multicaixa, reservas e portaria.
               </p>
               <a href="#" className="x-cta x-cta-w mk-cta" onClick={v.openModal}>
                 Quero o KONDO agora
@@ -1196,11 +1196,11 @@ export function DesktopView({ v }) {
             </p>
             <p data-rv="" data-d="3" className="cap" style={{ left: '506.67px', margin: '0' }}>
               <b>Integre os seus parceiros</b>
-              <span>Conecte prestadores homologados em Angola e personalize a vitrine de serviços do KONDO Services.</span>
+              <span>Ligue prestadores homologados em Angola e personalize a vitrine de serviços do KONDO Services.</span>
             </p>
             <p data-rv="" data-d="5" className="cap" style={{ left: '965.33px', margin: '0' }}>
               <b>Contratação simples</b>
-              <span>Poucos toques, dentro do app do morador, com pagamento facilitado e segurança total.</span>
+              <span>Poucos toques, dentro da app do morador, com pagamento facilitado e segurança total.</span>
             </p>
           </div>
         </section>
@@ -1231,7 +1231,7 @@ export function DesktopView({ v }) {
 
             <div data-rv="fade" data-d="4" className="num" style={{ left: '69px', top: '350px', width: '380px', height: '380px' }}>
               <b data-rv="fade" data-d="5" data-count="180" data-pre="+" data-suf="" style={{ color: '#142B4A' }}>+180</b>
-              <span style={{ width: '240px', color: '#142B4A' }}>condomínios e administradoras em Angola conectados</span>
+              <span style={{ width: '240px', color: '#142B4A' }}>condomínios e administradoras em Angola ligados</span>
             </div>
 
             <div data-rv="fade" data-d="8" className="num" style={{ left: '793px', top: '335px', width: '558px', height: '414px' }}>
@@ -1256,7 +1256,7 @@ export function DesktopView({ v }) {
               <span className="st" role="img" aria-label="5 estrelas">
                 <StarIcon /><StarIcon /><StarIcon /><StarIcon /><StarIcon />
               </span>
-              <span className="lb">nota do app no Google Play</span>
+              <span className="lb">nota da app no Google Play</span>
               <span className="stores">
                 <a href="#contato" onClick={v.openModal}><AppStoreBadge /></a>
                 <a href="#contato" onClick={v.openModal}><GooglePlayBadge /></a>
@@ -1296,7 +1296,7 @@ export function DesktopView({ v }) {
             <div data-rv="" data-d="2" className="cd ph" style={{ left: '965.33px', top: '642px', width: '426.67px', height: '392px' }}>
               <img
                 src="/assets/administradora-gestao.jpg"
-                alt="Equipa angolana de gestão condominial usando a plataforma KONDO no portátil"
+                alt="Equipa angolana de gestão condominial a usar a plataforma KONDO no portátil"
                 style={{ objectPosition: '84% 25%' }}
               />
             </div>
@@ -1319,19 +1319,19 @@ export function DesktopView({ v }) {
               </svg>
 
               <div className="cf w f1"><img src="/assets/cadastro-morador.jpg" alt="Casal angolano de moradores" style={{ objectPosition: '50% 25%' }} draggable={false} /></div>
-              <div className="cf w f2"><img src="/assets/cadastro-administradora.jpg" alt="Gestora angolana trabalhando no portátil" style={{ objectPosition: '60% 25%' }} draggable={false} /></div>
-              <div className="cf b f3"><img src="/assets/hero-petal-1.jpg" alt="Moradora angolana usando o app em casa" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
+              <div className="cf w f2"><img src="/assets/cadastro-administradora.jpg" alt="Gestora angolana a trabalhar no portátil" style={{ objectPosition: '60% 25%' }} draggable={false} /></div>
+              <div className="cf b f3"><img src="/assets/hero-petal-1.jpg" alt="Moradora angolana a usar a app em casa" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
               <div className="cf b aL f4"><img src="/assets/hero-petal-2.jpg" alt="Gestor angolano sorridente no escritório" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
               <div className="cf b aR f5"><img src="/assets/perfis-sindico.jpg" alt="Síndico angolano com tablet" style={{ objectPosition: '50% 18%' }} draggable={false} /></div>
-              <div className="cf w f6"><img src="/assets/hero-petal-3.jpg" alt="Moradora angolana usando o KONDO Morador" style={{ objectPosition: '50% 22%' }} draggable={false} /></div>
-              <div className="cf b f7"><img src="/assets/hero-petal-5.jpg" alt="Morador angolano usando o telemóvel" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
+              <div className="cf w f6"><img src="/assets/hero-petal-3.jpg" alt="Moradora angolana a usar o KONDO Morador" style={{ objectPosition: '50% 22%' }} draggable={false} /></div>
+              <div className="cf b f7"><img src="/assets/hero-petal-5.jpg" alt="Morador angolano a usar o telemóvel" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
               <div className="cf w f8"><img src="/assets/eco-assist.jpg" alt="Moradora angolana sorridente no sofá" style={{ objectPosition: '50% 20%' }} draggable={false} /></div>
 
               <div className="ct">
                 <h2 className="d1">
                   Fale com um especialista e
                   <br />
-                  vem para a{' '}
+                  venha para a{' '}
                   <BrandWordmark
                     color="#142B4A"
                     className="lg"
@@ -1358,7 +1358,7 @@ export function DesktopView({ v }) {
             <div className="col" style={{ left: '48px' }}>
               <span className="lb">Nesta página</span>
               <nav className="nv" aria-label="Nesta página">
-                <a href="#administradora">Gestão conectada</a>
+                <a href="#administradora">Gestão ligada</a>
                 <a href="#ecossistema">Soluções</a>
                 <a href="#perfis">Perfis</a>
                 <a href="#marketplace">Marketplace</a>
@@ -1410,9 +1410,9 @@ export function DesktopView({ v }) {
                 ola@kondo.co.ao
               </a>
 
-              <span className="lb" style={{ marginTop: '43px' }}>Baixe o app</span>
+              <span className="lb" style={{ marginTop: '43px' }}>Descarregue a app</span>
               <p style={{ marginTop: '18px' }}>
-                O app do morador está disponível
+                A app do morador está disponível
                 <br />
                 para Android e iOS em Angola.
               </p>
@@ -1446,7 +1446,7 @@ export function DesktopView({ v }) {
               <nav aria-label="Documentos">
                 <a href="#topo" onClick={v.openModal}>Políticas de privacidade</a>
                 <span aria-hidden="true">•</span>
-                <a href="#topo" onClick={v.openModal}>Termos de uso</a>
+                <a href="#topo" onClick={v.openModal}>Termos de utilização</a>
               </nav>
             </div>
           </div>

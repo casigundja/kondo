@@ -635,7 +635,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     audience: 'Todos os proprietários',
     date: '2026-12-11',
     readRate: 88,
-    body: 'Convocamos todos os condóminos para votação digital do orçamento 2027 e plano de manutenção preventiva dos geradores diretamente no app KONDO Morador.',
+    body: 'Convocamos todos os condóminos para votação digital do orçamento 2027 e plano de manutenção preventiva dos geradores diretamente na app KONDO Morador.',
   },
   {
     id: 'ann_02',
@@ -652,7 +652,7 @@ export const INITIAL_ANNOUNCEMENTS = [
     id: 'ann_03',
     organization_id: 'org_kilamba',
     condominium_id: 'condo_kilamba2',
-    title: 'Nova referência Multicaixa Express disponível no app',
+    title: 'Nova referência Multicaixa Express disponível na app',
     channel: 'KONDO Pay + Push',
     audience: 'Todos os moradores',
     date: '2026-12-08',

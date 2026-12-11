@@ -105,7 +105,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
       if (res?.ok) {
         setDeleteTarget(null);
       } else {
-        setDeleteErr(res?.error || 'Exclusão bloqueada pelas regras de integridade.');
+        setDeleteErr(res?.error || 'Eliminação bloqueada pelas regras de integridade.');
       }
     } finally {
       setDeleting(false);
@@ -122,7 +122,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
           <p>
             {canManage ? (
               <>
-                Cadastro integrado entre <strong>KONDO Morador</strong>, <strong>KONDO Admin</strong> e biometria{' '}
+                Registo integrado entre <strong>KONDO Morador</strong>, <strong>KONDO Admin</strong> e biometria{' '}
                 <strong>KONDO Access</strong> ({validatedCount}/{residents.length} com biometria validada).
               </>
             ) : (
@@ -163,7 +163,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
             value={overdueCount}
             icon={<Clock />}
             tone={overdueCount > 0 ? 'danger' : 'ok'}
-            meta={overdueCount > 0 ? 'Exclusão bloqueada até quitação' : 'Todas as fracções regulares'}
+            meta={overdueCount > 0 ? 'Eliminação bloqueada até quitação' : 'Todas as fracções regulares'}
           />
         </div>
       )}
@@ -289,9 +289,9 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
                             setDeleteTarget(r);
                             setDeleteErr('');
                           }}
-                          title={`Excluir morador ${r.name}`}
+                          title={`Eliminar morador ${r.name}`}
                         >
-                          <Trash2 size={12} /> Excluir
+                          <Trash2 size={12} /> Eliminar
                         </button>
                       </div>
                     </td>
@@ -467,7 +467,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
       {/* Delete Resident Confirmation Modal */}
       <ConfirmDeleteModal
         open={Boolean(deleteTarget)}
-        title="Excluir Morador"
+        title="Eliminar Morador"
         subject={deleteTarget ? `${deleteTarget.name} — ${deleteTarget.unit} (${deleteTarget.email})` : ''}
         description="Tem a certeza de que pretende remover este morador do condomínio? Esta ação é auditada no Cloudflare D1."
         rules={[
@@ -477,7 +477,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
         ]}
         errorMsg={deleteErr}
         submitting={deleting}
-        confirmLabel="Excluir Morador"
+        confirmLabel="Eliminar Morador"
         onCancel={() => {
           setDeleteTarget(null);
           setDeleteErr('');

@@ -568,7 +568,7 @@ export function createKondoApiMiddleware({
       if (method === 'POST' && pathname === '/auth/register') {
         writeJson(res, 403, {
           ok: false,
-          error: 'O cadastro de contas é realizado exclusivamente pela administração do condomínio.',
+          error: 'O registo de contas é realizado exclusivamente pela administração do condomínio.',
         });
         return;
       }
@@ -802,7 +802,7 @@ export function createKondoApiMiddleware({
         const syndicEmail = String(body.syndicEmail || '').trim().toLowerCase();
         const syndicPassword = String(body.syndicPassword || '').trim();
         if (syndicEmail && syndicPassword.length < 6) {
-          writeJson(res, 400, { error: 'A senha do Síndico deve ter pelo menos 6 caracteres.' });
+          writeJson(res, 400, { error: 'A palavra-passe do Síndico deve ter pelo menos 6 caracteres.' });
           return;
         }
 
@@ -819,7 +819,7 @@ export function createKondoApiMiddleware({
           }
           if (syndicEmail) {
             if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(syndicEmail)) {
-              const err = new Error('Informe um e-mail válido para o Síndico.');
+              const err = new Error('Indique um e-mail válido para o Síndico.');
               err.statusCode = 400;
               throw err;
             }
@@ -893,7 +893,7 @@ export function createKondoApiMiddleware({
       // 8b. Create Team User (Síndico, Portaria ou Admin — TENANT_ADMIN only)
       if (method === 'POST' && pathname === '/team') {
         if (!canPerformAction(session.role, 'manage_team')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode cadastrar utilizadores da equipa.' });
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode registar utilizadores da equipa.' });
           return;
         }
         const body = await readJsonBody(req);
@@ -906,11 +906,11 @@ export function createKondoApiMiddleware({
         const jobTitle = String(body.title || '').trim() || getRoleConfig(targetRole).label;
 
         if (fullName.length < 2) {
-          writeJson(res, 400, { error: 'Informe o nome completo do utilizador.' });
+          writeJson(res, 400, { error: 'Indique o nome completo do utilizador.' });
           return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
-          writeJson(res, 400, { error: 'Informe um e-mail válido.' });
+          writeJson(res, 400, { error: 'Indique um e-mail válido.' });
           return;
         }
         if (password.length < 6) {
@@ -1100,11 +1100,11 @@ export function createKondoApiMiddleware({
         const jobTitle = String(body.title || '').trim();
 
         if (fullName.length < 2) {
-          writeJson(res, 400, { error: 'Informe o nome completo do utilizador.' });
+          writeJson(res, 400, { error: 'Indique o nome completo do utilizador.' });
           return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
-          writeJson(res, 400, { error: 'Informe um e-mail válido.' });
+          writeJson(res, 400, { error: 'Indique um e-mail válido.' });
           return;
         }
 
@@ -1147,7 +1147,7 @@ export function createKondoApiMiddleware({
             return {
               status: 400,
               error:
-                'Para criar um acesso KONDO Morador vinculado a uma fracção, cadastre-o em Unidades & Moradores.',
+                'Para criar um acesso KONDO Morador vinculado a uma fracção, registe-o em Unidades & Moradores.',
             };
           }
 
@@ -1274,11 +1274,11 @@ export function createKondoApiMiddleware({
       if (method === 'DELETE' && teamItemMatch) {
         const targetId = teamItemMatch[1];
         if (!canPerformAction(session.role, 'manage_team')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode excluir utilizadores.' });
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode eliminar utilizadores.' });
           return;
         }
         if (targetId === session.id) {
-          writeJson(res, 400, { error: 'Não é possível excluir a sua própria conta ativa.' });
+          writeJson(res, 400, { error: 'Não é possível eliminar a sua própria conta ativa.' });
           return;
         }
 
@@ -1290,7 +1290,7 @@ export function createKondoApiMiddleware({
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
 
-          // Regra 1: Nunca excluir o último Admin ativo da administradora
+          // Regra 1: Nunca eliminar o último Admin ativo da administradora
           if (cur.role === 'TENANT_ADMIN') {
             const admCount = await client.query(
               `SELECT COUNT(*)::int AS cnt
@@ -1301,12 +1301,12 @@ export function createKondoApiMiddleware({
             if ((admCount.rows[0]?.cnt || 0) < 1) {
               return {
                 status: 409,
-                error: 'Não é possível excluir o único KONDO Admin ativo da administradora.',
+                error: 'Não é possível eliminar o único KONDO Admin ativo da administradora.',
               };
             }
           }
 
-          // Regra 2: Não excluir o único Síndico ativo de um condomínio sem substituto
+          // Regra 2: Não eliminar o único Síndico ativo de um condomínio sem substituto
           if (cur.role === 'CONDO_MANAGER' && cur.condominium_id) {
             const synCount = await client.query(
               `SELECT COUNT(*)::int AS cnt
@@ -1322,7 +1322,7 @@ export function createKondoApiMiddleware({
               return {
                 status: 409,
                 error:
-                  'Este é o único Síndico ativo deste condomínio. Cadastre outro Síndico antes de excluir este acesso (ou utilize Bloquear).',
+                  'Este é o único Síndico ativo deste condomínio. Registe outro Síndico antes de eliminar este acesso (ou utilize Bloquear).',
               };
             }
           }
@@ -1582,7 +1582,7 @@ export function createKondoApiMiddleware({
       // 9d. Permanently Delete Empty Condominium (TENANT_ADMIN only — requires strong confirmCode + ZERO history)
       if (method === 'DELETE' && condoItemMatch) {
         if (!canPerformAction(session.role, 'delete_condo')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode excluir condomínios.' });
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode eliminar condomínios.' });
           return;
         }
         const condoId = condoItemMatch[1];
@@ -1601,7 +1601,7 @@ export function createKondoApiMiddleware({
           if (confirmCode !== String(cur.code || '').toUpperCase()) {
             return {
               status: 400,
-              error: `Confirmação inválida. Digite exatamente o código "${cur.code}" para confirmar a exclusão definitiva.`,
+              error: `Confirmação inválida. Introduza exatamente o código "${cur.code}" para confirmar a eliminação definitiva.`,
             };
           }
 
@@ -1613,7 +1613,7 @@ export function createKondoApiMiddleware({
           if ((totalOther.rows[0]?.cnt || 0) < 1) {
             return {
               status: 409,
-              error: 'Não é possível excluir o único condomínio da administradora.',
+              error: 'Não é possível eliminar o único condomínio da administradora.',
             };
           }
 
@@ -1625,7 +1625,7 @@ export function createKondoApiMiddleware({
           if ((resCount.rows[0]?.cnt || 0) > 0) {
             return {
               status: 409,
-              error: `Não é possível excluir "${cur.name}": existem ${resCount.rows[0].cnt} morador(es) vinculados. Utilize “Arquivar” para preservar o histórico.`,
+              error: `Não é possível eliminar "${cur.name}": existem ${resCount.rows[0].cnt} morador(es) vinculados. Utilize “Arquivar” para preservar o histórico.`,
             };
           }
 
@@ -1637,7 +1637,7 @@ export function createKondoApiMiddleware({
           if ((invCount.rows[0]?.cnt || 0) > 0) {
             return {
               status: 409,
-              error: `Não é possível excluir "${cur.name}": existem ${invCount.rows[0].cnt} fatura(s) no histórico financeiro. Por segurança fiscal, utilize “Arquivar”.`,
+              error: `Não é possível eliminar "${cur.name}": existem ${invCount.rows[0].cnt} fatura(s) no histórico financeiro. Por segurança fiscal, utilize “Arquivar”.`,
             };
           }
 
@@ -1651,7 +1651,7 @@ export function createKondoApiMiddleware({
           if ((staffCount.rows[0]?.cnt || 0) > 0) {
             return {
               status: 409,
-              error: `Não é possível excluir "${cur.name}": existem ${staffCount.rows[0].cnt} conta(s) de Síndico/Portaria vinculadas. Remova ou transfira os acessos em Equipa & Acessos primeiro.`,
+              error: `Não é possível eliminar "${cur.name}": existem ${staffCount.rows[0].cnt} conta(s) de Síndico/Portaria vinculadas. Remova ou transfira os acessos em Equipa & Acessos primeiro.`,
             };
           }
 
@@ -1716,7 +1716,7 @@ export function createKondoApiMiddleware({
         }
         const rawEmail = String(body.email || '').trim().toLowerCase();
         if (rawEmail && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(rawEmail)) {
-          writeJson(res, 400, { error: 'Informe um e-mail válido para o morador.' });
+          writeJson(res, 400, { error: 'Indique um e-mail válido para o morador.' });
           return;
         }
         const customPass = String(body.password || '').trim();
@@ -1865,7 +1865,7 @@ export function createKondoApiMiddleware({
           return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(email)) {
-          writeJson(res, 400, { error: 'Informe um e-mail válido para o morador.' });
+          writeJson(res, 400, { error: 'Indique um e-mail válido para o morador.' });
           return;
         }
 
@@ -1989,7 +1989,7 @@ export function createKondoApiMiddleware({
       // 11c. Delete Resident (Admin / Síndico — blocks unpaid invoices & active visitors, revokes login, keeps paid history)
       if (method === 'DELETE' && residentItemMatch) {
         if (!canPerformAction(session.role, 'delete_resident')) {
-          writeJson(res, 403, { error: 'Sem permissão para excluir moradores.' });
+          writeJson(res, 403, { error: 'Sem permissão para eliminar moradores.' });
           return;
         }
         const resId = residentItemMatch[1];
@@ -2008,7 +2008,7 @@ export function createKondoApiMiddleware({
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Morador não encontrado neste condomínio.' };
 
-          // Regra 1: Bloqueia exclusão se houver faturas Pendentes ou Em atraso
+          // Regra 1: Bloqueia eliminação se houver faturas Pendentes ou Em atraso
           const openInv = await client.query(
             `SELECT COUNT(*)::int AS cnt
                FROM invoices
@@ -2021,11 +2021,11 @@ export function createKondoApiMiddleware({
           if ((openInv.rows[0]?.cnt || 0) > 0) {
             return {
               status: 409,
-              error: `Não é possível excluir ${cur.name}: existem ${openInv.rows[0].cnt} quota(s) em aberto (Pendente ou Em atraso). Regularize primeiro em KONDO Pay.`,
+              error: `Não é possível eliminar ${cur.name}: existem ${openInv.rows[0].cnt} quota(s) em aberto (Pendente ou Em atraso). Regularize primeiro em KONDO Pay.`,
             };
           }
 
-          // Regra 2: Bloqueia exclusão se houver visita/prestador da fracção atualmente dentro do condomínio
+          // Regra 2: Bloqueia eliminação se houver visita/prestador da fracção atualmente dentro do condomínio
           const activeVisits = await client.query(
             `SELECT COUNT(*)::int AS cnt
                FROM access_logs
@@ -2038,11 +2038,11 @@ export function createKondoApiMiddleware({
           if ((activeVisits.rows[0]?.cnt || 0) > 0) {
             return {
               status: 409,
-              error: `Não é possível excluir ${cur.name}: há visitante ou prestador autorizado por ${cur.unit} atualmente dentro do condomínio.`,
+              error: `Não é possível eliminar ${cur.name}: há visitante ou prestador autorizado por ${cur.unit} atualmente dentro do condomínio.`,
             };
           }
 
-          // Regra 3: Revoga imediatamente o login KONDO Morador vinculado e exclui o registo (faturas pagas ficam preservadas)
+          // Regra 3: Revoga imediatamente o login KONDO Morador vinculado e elimina o registo (faturas pagas ficam preservadas)
           const delUser = await client.query(
             'DELETE FROM user_profiles WHERE resident_id = $1 AND organization_id = $2 RETURNING id',
             [resId, session.organization_id]

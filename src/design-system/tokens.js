@@ -88,7 +88,7 @@ export const KONDO_PRODUCTS = [
   {
     id: 'morador',
     name: 'KONDO Morador',
-    role: 'Aplicativo dos residentes',
+    role: 'Aplicação dos residentes',
     audience: 'Proprietários e inquilinos',
     accent: '#42B8A5',
     accentSoft: '#D6F1EC',
@@ -106,7 +106,7 @@ export const KONDO_PRODUCTS = [
   {
     id: 'access',
     name: 'KONDO Access',
-    role: 'Controle de acessos',
+    role: 'Controlo de acessos',
     audience: 'Portaria inteligente e segurança perimetral',
     accent: '#142B4A',
     accentSoft: '#EBF3F9',
@@ -119,7 +119,7 @@ export const KONDO_PRODUCTS = [
     audience: 'Marketplace e manutenção predial',
     accent: '#42B8A5',
     accentSoft: '#EDF9F6',
-    summary: 'Rede de prestadores verificados em Angola, gestão de contratos de geradores/elevadores e conveniências no app.',
+    summary: 'Rede de prestadores verificados em Angola, gestão de contratos de geradores/elevadores e conveniências na app.',
   },
 ];
 
