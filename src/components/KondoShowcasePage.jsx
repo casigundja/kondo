@@ -18,13 +18,13 @@ import {
 import { BrandWordmark } from './BrandAssets';
 import '../styles/kondo-showcase.css';
 
-// Coreografia de 17s fiel ao ritmo e enquadramento do vídeo de referência
+// Coreografia de 30s (ritmo calmo e cinematográfico) fiel ao vídeo de referência
 const SCENES = [
-  { id: 'layers', short: 'Camadas 3D', duration: 3.2 },
-  { id: 'triptych', short: 'Triptych Web', duration: 3.2 },
-  { id: 'phones', short: '5 Telemóveis', duration: 3.2 },
-  { id: 'laptop', short: 'Portátil 3D', duration: 3.4 },
-  { id: 'mosaic', short: 'Mosaico', duration: 4.0 },
+  { id: 'layers', short: 'Camadas 3D', duration: 5.5 },
+  { id: 'triptych', short: 'Triptych Web', duration: 6.0 },
+  { id: 'phones', short: '5 Telemóveis', duration: 6.0 },
+  { id: 'laptop', short: 'Portátil 3D', duration: 6.0 },
+  { id: 'mosaic', short: 'Mosaico', duration: 6.5 },
 ];
 
 const TOTAL_DURATION = SCENES.reduce((acc, s) => acc + s.duration, 0);
@@ -106,7 +106,7 @@ function SceneLayers({ p }) {
             {renderWebHero(
               'GESTÃO INTELIGENTE',
               'PARA CONDOMÍNIOS',
-              '/assets/perfis-administradora.jpg',
+              '/assets/hero-petal-2.jpg',
               'Multi-condomínio, finanças em Kwanzas e portaria num único painel.'
             )}
             <div className="ks-s1-glare" />
@@ -123,8 +123,8 @@ function SceneLayers({ p }) {
           <div className="ks-s1-frame-inner">
             {renderWebHero(
               'PRECISANDO DE',
-              'CONTROLO TOTAL?',
-              '/assets/hero-petal-1.jpg',
+              'MAIS CONTROLO?',
+              '/assets/hero-petal-3.jpg',
               'KONDO Admin, Síndico, Morador, Pay, Access e Services ligados em tempo real.'
             )}
             <div className="ks-s1-glare" />
@@ -160,14 +160,14 @@ function SceneTriptych({ p }) {
         >
           <div className="ks-s2-page">
             <div className="ks-s2-hero">
-              <img src="/assets/perfis-morador.jpg" alt="" />
+              <img src="/assets/perfis-sindico.jpg" alt="" />
               <div className="ks-s2-nav">
                 <BrandWordmark color="#FFFFFF" height={16} />
-                <span className="ks-s2-mini-btn">Área do Morador</span>
+                <span className="ks-s2-mini-btn">KONDO Síndico</span>
               </div>
               <div>
-                <h3>Simples para cada morador</h3>
-                <p>Quotas Kz, Passes QR e reservas na palma da mão.</p>
+                <h3>Simples para cada condomínio</h3>
+                <p>Gestão próxima, moderna e transparente.</p>
               </div>
             </div>
             <div className="ks-s2-body">
@@ -177,16 +177,16 @@ function SceneTriptych({ p }) {
               </div>
               <div className="ks-s2-cards">
                 <div className="ks-s2-card">
-                  <img src="/assets/hero-petal-2.jpg" alt="" />
-                  <span>KONDO Morador</span>
+                  <img src="/assets/hero-petal-4.jpg" alt="" />
+                  <span>Equipa</span>
                 </div>
                 <div className="ks-s2-card">
                   <img src="/assets/eco-access.jpg" alt="" />
-                  <span>KONDO Access</span>
+                  <span>Access</span>
                 </div>
                 <div className="ks-s2-card">
-                  <img src="/assets/perfis-sindico.jpg" alt="" />
-                  <span>KONDO Síndico</span>
+                  <img src="/assets/perfis-morador.jpg" alt="" />
+                  <span>Morador</span>
                 </div>
               </div>
               <div className="ks-s2-kpi-strip">
@@ -267,7 +267,7 @@ function SceneTriptych({ p }) {
         >
           <div className="ks-s2-page">
             <div className="ks-s2-hero">
-              <img src="/assets/hero-petal-4.jpg" alt="" />
+              <img src="/assets/hero-petal-1.jpg" alt="" />
               <div className="ks-s2-nav">
                 <BrandWordmark color="#FFFFFF" height={17} />
                 <span className="ks-s2-mini-btn">Entrar</span>
@@ -288,16 +288,16 @@ function SceneTriptych({ p }) {
               </div>
               <div className="ks-s2-cards">
                 <div className="ks-s2-card">
-                  <img src="/assets/hero-petal-1.jpg" alt="" />
+                  <img src="/assets/hero-petal-3.jpg" alt="" />
                   <span>Admin</span>
                 </div>
                 <div className="ks-s2-card">
-                  <img src="/assets/hero-petal-3.jpg" alt="" />
+                  <img src="/assets/perfis-sindico.jpg" alt="" />
                   <span>Síndico</span>
                 </div>
                 <div className="ks-s2-card">
                   <img src="/assets/hero-petal-5.jpg" alt="" />
-                  <span>Services</span>
+                  <span>Morador</span>
                 </div>
               </div>
             </div>
@@ -493,9 +493,9 @@ function ScenePhones({ p }) {
    ========================================================================== */
 function SceneLaptopCloseup({ p }) {
   const e = easeInOutCubic(p);
-  const scale = 1.06 + e * 0.16;
-  const rotZ = -7 + e * 3.5;
-  const rotY = -12 + e * 8;
+  const scale = 1.05 + e * 0.14;
+  const rotZ = -7 + e * 3;
+  const rotY = -12 + e * 7;
   const rotX = 14 - e * 4;
   const tx = 4 - e * 7;
   const ty = 2 - e * 6;
@@ -511,107 +511,44 @@ function SceneLaptopCloseup({ p }) {
         <div className="ks-s4-lid">
           <div className="ks-s4-cam" />
           <div className="ks-s4-screen">
-            <div className="ks-admin-mock">
-              <aside className="ks-am-side">
+            <div className="ks-s4-web">
+              <div className="ks-wh-topbar" style={{ background: '#0e223a', color: '#cfe4ee', borderColor: 'rgba(255,255,255,0.08)' }}>
+                <span>Para Administradoras</span>
+                <span>Para Síndicos</span>
+                <span>Portaria Digital</span>
+                <span>Suporte Angola</span>
+              </div>
+              <div className="ks-wh-nav">
                 <BrandWordmark color="#FFFFFF" height={20} />
-                <div className="ks-am-item active" style={{ marginTop: '14px' }}>
-                  Visão Geral
+                <div className="ks-wh-links">
+                  <span>Produtos</span>
+                  <span>Condomínios</span>
+                  <span>KONDO Pay</span>
+                  <span>KONDO Access</span>
+                  <span className="ks-wh-pill">Planos &amp; Preços</span>
                 </div>
-                <div className="ks-am-item">Condomínios (3)</div>
-                <div className="ks-am-item">Equipa &amp; Acessos</div>
-                <div className="ks-am-item">Moradores</div>
-                <div className="ks-am-item">KONDO Pay (Kz)</div>
-                <div className="ks-am-item">KONDO Access</div>
-                <div className="ks-am-item">Auditoria</div>
-              </aside>
-              <main className="ks-am-main">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '10px', fontWeight: 700, color: '#167c80' }}>
-                      KONDO Admin • Residencial Atlântico Sul
-                    </div>
-                    <div style={{ fontSize: '18px', fontWeight: 800, color: '#142b4a' }}>
-                      Visão Geral Executiva
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      padding: '5px 11px',
-                      borderRadius: '999px',
-                      background: '#e5f5f2',
-                      color: '#0e8a5f',
-                    }}
-                  >
-                    ● Cloudflare D1 Live
-                  </span>
-                </div>
-
-                <div className="ks-am-kpis">
-                  <div className="ks-am-kpi">
-                    <small>Receita KONDO Pay</small>
-                    <strong>805 000 Kz</strong>
-                    <em>76% cobrado</em>
-                  </div>
-                  <div className="ks-am-kpi">
-                    <small>Ocupação &amp; Fracções</small>
-                    <strong>94%</strong>
-                    <em>113 / 120 unidades</em>
-                  </div>
-                  <div className="ks-am-kpi">
-                    <small>Portaria Agora</small>
-                    <strong>12 no local</strong>
-                    <em>Biometria ativa</em>
-                  </div>
-                  <div className="ks-am-kpi">
-                    <small>Auditoria</small>
-                    <strong>100%</strong>
-                    <em>Rastreável</em>
+              </div>
+              <div className="ks-s4-web-body">
+                <img src="/assets/administradora-gestao.jpg" alt="" className="ks-s4-web-bg" />
+                <div className="ks-s4-web-scrim" />
+                <div className="ks-s4-web-copy">
+                  <span className="ks-s4-badge">● Gestão em Tempo Real</span>
+                  <h2>
+                    Administração, Finanças e Portaria:
+                    <br />
+                    tudo conectado
+                  </h2>
+                  <p>
+                    Uma experiência desenhada para condomínios modernos em Angola — cobranças
+                    em Kwanzas via Multicaixa Express, Passes QR biométricos e auditoria completa.
+                  </p>
+                  <div className="ks-s4-pills">
+                    <span className="ks-s4-pill">Agendar demonstração</span>
+                    <span className="ks-s4-pill ghost">Conhecer os planos</span>
+                    <span className="ks-s4-pill ghost">Ver KONDO Morador</span>
                   </div>
                 </div>
-
-                <div className="ks-am-grid">
-                  <div className="ks-am-card">
-                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#142b4a' }}>
-                      Cobranças Multicaixa Express (Kz)
-                    </div>
-                    <div className="ks-am-bars">
-                      <i style={{ height: '42%' }} />
-                      <i style={{ height: '58%' }} />
-                      <i style={{ height: '50%' }} />
-                      <i style={{ height: '74%' }} />
-                      <i style={{ height: '66%' }} />
-                      <i style={{ height: '94%' }} />
-                    </div>
-                  </div>
-                  <div className="ks-am-card" style={{ gap: '10px' }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#142b4a' }}>
-                      Últimos Movimentos
-                    </div>
-                    {[
-                      ['Bloco A • Apt 204', 'Pago', '#0e8a5f'],
-                      ['Torre Sul • Apt 305', 'QR Ativo', '#167c80'],
-                      ['Gerador 250 kVA', 'Em curso', '#b45309'],
-                      ['Bloco B • Apt 108', 'Validada', '#0e8a5f'],
-                    ].map(([label, st, col]) => (
-                      <div
-                        key={label}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: '10.5px',
-                          paddingBottom: '7px',
-                          borderBottom: '1px solid #edf2f6',
-                        }}
-                      >
-                        <span style={{ fontWeight: 700, color: '#27405d' }}>{label}</span>
-                        <span style={{ fontWeight: 800, color: col }}>{st}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </main>
+              </div>
             </div>
           </div>
         </div>
@@ -653,7 +590,8 @@ function SceneMosaic({ p }) {
     </div>,
     <div key="t2" className="ks-s5-tile ks-s5-tile-dark">
       <div className="ks-tile-inner">
-        <img src="/assets/perfis-administradora.jpg" alt="" className="ks-tile-photo" />
+        <img src="/assets/hero-petal-3.jpg" alt="" className="ks-tile-photo" />
+        <div className="ks-tile-scrim" />
         <div className="ks-tile-content">
           <span className="ks-tile-eyebrow">Multi-Condomínio</span>
           <h3 className="ks-tile-title">Gestão centralizada para administradoras</h3>
@@ -673,7 +611,8 @@ function SceneMosaic({ p }) {
     <div key="t4" className="ks-s5-tile ks-s5-tile-dark">
       <div className="ks-tile-inner">
         <img src="/assets/eco-access.jpg" alt="" className="ks-tile-photo" />
-        <div className="ks-tile-content">
+        <div className="ks-tile-scrim-bottom" />
+        <div className="ks-tile-content" style={{ marginTop: 'auto' }}>
           <span className="ks-tile-eyebrow">KONDO Access</span>
           <h3 className="ks-tile-title">Portaria com Passe QR &amp; Biometria Facial</h3>
         </div>
@@ -698,7 +637,8 @@ function SceneMosaic({ p }) {
     </div>,
     <div key="r2" className="ks-s5-tile ks-s5-tile-dark">
       <div className="ks-tile-inner">
-        <img src="/assets/hero-petal-3.jpg" alt="" className="ks-tile-photo" style={{ opacity: 0.56 }} />
+        <img src="/assets/hero-petal-5.jpg" alt="" className="ks-tile-photo" />
+        <div className="ks-tile-scrim-bottom" />
         <div className="ks-tile-content" style={{ marginTop: 'auto' }}>
           <span className="ks-tile-eyebrow">Feito para Angola</span>
           <h3 className="ks-tile-title">Desenvolvido para comunidades modernas</h3>
@@ -727,11 +667,12 @@ function SceneMosaic({ p }) {
         </div>
       </div>
     </div>,
-    <div key="r4" className="ks-s5-tile">
-      <div className="ks-tile-inner" style={{ background: '#f4f7fa', color: '#142b4a' }}>
-        <img src="/assets/perfis-morador.jpg" alt="" className="ks-tile-photo" style={{ opacity: 0.2 }} />
-        <div className="ks-tile-content">
-          <span className="ks-tile-eyebrow" style={{ color: '#167c80' }}>KONDO Morador</span>
+    <div key="r4" className="ks-s5-tile ks-s5-tile-dark">
+      <div className="ks-tile-inner">
+        <img src="/assets/hero-petal-1.jpg" alt="" className="ks-tile-photo" />
+        <div className="ks-tile-scrim-bottom" />
+        <div className="ks-tile-content" style={{ marginTop: 'auto' }}>
+          <span className="ks-tile-eyebrow">KONDO Morador</span>
           <h3 className="ks-tile-title">Reservas, avisos e pagamentos no telemóvel</h3>
         </div>
       </div>
@@ -742,7 +683,8 @@ function SceneMosaic({ p }) {
     <div key="b1" className="ks-s5-tile ks-s5-tile-dark">
       <div className="ks-tile-inner">
         <img src="/assets/administradora-gestao.jpg" alt="" className="ks-tile-photo" />
-        <div className="ks-tile-content">
+        <div className="ks-tile-scrim-bottom" />
+        <div className="ks-tile-content" style={{ marginTop: 'auto' }}>
           <span className="ks-tile-eyebrow">KONDO Síndico</span>
           <h3 className="ks-tile-title">Manutenção, reservas e comunicados</h3>
         </div>
@@ -766,8 +708,9 @@ function SceneMosaic({ p }) {
     </div>,
     <div key="b4" className="ks-s5-tile ks-s5-tile-dark">
       <div className="ks-tile-inner">
-        <img src="/assets/hero-petal-5.jpg" alt="" className="ks-tile-photo" />
-        <div className="ks-tile-content">
+        <img src="/assets/perfis-sindico.jpg" alt="" className="ks-tile-photo" />
+        <div className="ks-tile-scrim-bottom" />
+        <div className="ks-tile-content" style={{ marginTop: 'auto' }}>
           <span className="ks-tile-eyebrow">Experiência Mobile</span>
           <h3 className="ks-tile-title">Rápido em Android e iOS</h3>
         </div>
@@ -951,7 +894,7 @@ export function KondoShowcasePage({ onNavigateSite }) {
           <BrandWordmark color="#FFFFFF" height={20} />
           <span className="ks-live-pill">
             <i className="ks-live-dot" />
-            Showcase 17s
+            Showcase 30s
           </span>
         </div>
 
@@ -1073,7 +1016,7 @@ export function KondoShowcasePage({ onNavigateSite }) {
             <button
               type="button"
               className="ks-speed-btn"
-              onClick={() => setSpeed((s) => (s === 1 ? 1.25 : s === 1.25 ? 1.5 : 1))}
+              onClick={() => setSpeed((s) => (s === 0.75 ? 1 : s === 1 ? 1.25 : 0.75))}
               title="Alterar velocidade de reprodução"
             >
               {speed}x

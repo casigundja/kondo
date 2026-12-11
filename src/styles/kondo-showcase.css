@@ -259,39 +259,39 @@
   position: absolute;
   right: 0;
   top: 0;
-  width: 58%;
+  width: 62%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: center 18%;
 }
 
 .ks-wh-slash {
   position: absolute;
-  left: -8%;
+  left: -10%;
   top: -12%;
-  width: 66%;
+  width: 56%;
   height: 132%;
-  background: linear-gradient(135deg, #142b4a 0%, #167c80 65%, #1d9a95 100%);
+  background: linear-gradient(135deg, #142b4a 0%, #167c80 72%, #1d9a95 100%);
   transform: skewX(-16deg);
-  box-shadow: 24px 0 60px rgba(8, 22, 38, 0.45);
+  box-shadow: 24px 0 60px rgba(8, 22, 38, 0.42);
 }
 
 .ks-wh-accent {
   position: absolute;
-  left: 48%;
+  left: 42%;
   bottom: -14%;
-  width: 14%;
+  width: 9%;
   height: 120%;
   background: linear-gradient(180deg, #42b8a5 0%, #167c80 100%);
   transform: skewX(-16deg);
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .ks-wh-copy {
   position: relative;
   z-index: 2;
-  padding: 0 0 0 46px;
-  max-width: 56%;
+  padding: 0 0 0 42px;
+  max-width: 48%;
   color: #ffffff;
 }
 
@@ -383,14 +383,15 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.72;
+  object-position: center 20%;
+  opacity: 0.98;
 }
 
 .ks-s2-hero::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(16, 36, 62, 0.35) 0%, rgba(20, 43, 74, 0.92) 96%);
+  background: linear-gradient(180deg, rgba(14, 34, 58, 0.25) 0%, rgba(14, 34, 58, 0.08) 44%, rgba(14, 34, 58, 0.88) 98%);
 }
 
 .ks-s2-hero > div {
@@ -498,7 +499,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.85;
+  object-position: center 20%;
+  opacity: 1;
 }
 
 .ks-s2-card span {
@@ -666,7 +668,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.85;
+  object-position: center 20%;
+  opacity: 1;
 }
 
 .ks-mp-strip span {
@@ -928,7 +931,118 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.4;
+  object-position: center 18%;
+  opacity: 0.92;
+}
+
+.ks-tile-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(12, 27, 48, 0.84) 0%, rgba(12, 27, 48, 0.44) 56%, rgba(12, 27, 48, 0.06) 100%);
+  pointer-events: none;
+}
+
+.ks-tile-scrim-bottom {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 27, 48, 0.08) 0%, rgba(12, 27, 48, 0.16) 46%, rgba(12, 27, 48, 0.86) 100%);
+  pointer-events: none;
+}
+
+/* Cena 4 — Página Web com Equipa em Fundo (idêntico ao anexo 00:10-00:12) */
+.ks-s4-web {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #142b4a;
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.ks-s4-web-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.ks-s4-web-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.ks-s4-web-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(12, 27, 48, 0.9) 0%, rgba(20, 43, 74, 0.68) 46%, rgba(20, 43, 74, 0.14) 100%);
+}
+
+.ks-s4-web-copy {
+  position: relative;
+  z-index: 2;
+  padding: 0 56px;
+  max-width: 58%;
+}
+
+.ks-s4-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(66, 184, 165, 0.22);
+  border: 1px solid rgba(126, 228, 212, 0.45);
+  color: #b7fff3;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.ks-s4-web-copy h2 {
+  margin: 0;
+  font-size: clamp(24px, 3.3vw, 42px);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+
+.ks-s4-web-copy p {
+  margin: 14px 0 22px;
+  font-size: clamp(11px, 1.05vw, 13.5px);
+  line-height: 1.5;
+  color: rgba(232, 245, 248, 0.92);
+  max-width: 440px;
+}
+
+.ks-s4-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ks-s4-pill {
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #ffffff;
+  color: #142b4a;
+}
+
+.ks-s4-pill.ghost {
+  background: rgba(20, 43, 74, 0.48);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  color: #ffffff;
 }
 
 .ks-tile-content {
