@@ -35,8 +35,51 @@
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  overflow-x: hidden;
   z-index: var(--kondo-z-sticky);
   border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 0.24s var(--kondo-ease-out);
+}
+
+.ka-brand-symbol {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+}
+
+@media (min-width: 921px) {
+  .ka-sidebar.collapsed {
+    width: 78px;
+  }
+  .ka-sidebar.collapsed .ka-brand {
+    padding: 18px 12px 16px;
+    justify-content: center;
+  }
+  .ka-sidebar.collapsed .ka-switcher,
+  .ka-sidebar.collapsed .ka-nav-title,
+  .ka-sidebar.collapsed .ka-nav-btn span,
+  .ka-sidebar.collapsed .ka-nav-pill,
+  .ka-sidebar.collapsed .ka-collapse-btn span,
+  .ka-sidebar.collapsed .ka-back-site span {
+    display: none;
+  }
+  .ka-sidebar.collapsed .ka-nav {
+    padding: 14px 10px;
+    gap: 10px;
+  }
+  .ka-sidebar.collapsed .ka-nav-btn {
+    justify-content: center;
+    padding: 11px 0;
+  }
+  .ka-sidebar.collapsed .ka-sidebar-foot {
+    padding: 12px 10px 16px;
+  }
+  .ka-sidebar.collapsed .ka-collapse-btn,
+  .ka-sidebar.collapsed .ka-back-site {
+    justify-content: center;
+    padding: 10px 0;
+  }
 }
 
 .ka-brand {
@@ -254,7 +297,128 @@
   border-top: 1px solid rgba(255, 255, 255, 0.09);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+
+/* Recolher Menu Pill (estilo limpo e arredondado) */
+.ka-collapse-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--kondo-dur-fast), box-shadow var(--kondo-dur-fast), background var(--kondo-dur-fast), border-color var(--kondo-dur-fast);
+}
+
+.ka-collapse-btn svg {
+  color: var(--kondo-teal);
+  flex-shrink: 0;
+}
+
+.ka-collapse-btn:hover {
+  background: #ffffff;
+  border-color: var(--kondo-mint);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
+}
+
+.ka-collapse-btn:active {
+  transform: scale(0.98);
+}
+
+/* KONDO PRO Operational Card (adaptado à paleta oficial Navy -> Teal -> Mint) */
+.ka-promo-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px 12px 12px;
+  text-align: center;
+  overflow: hidden;
+  border: 1px solid rgba(66, 184, 165, 0.42);
+  background:
+    radial-gradient(ellipse 95% 65% at 50% 108%, rgba(255, 255, 255, 0.34) 0%, rgba(66, 184, 165, 0.28) 38%, rgba(22, 124, 128, 0.08) 72%, transparent 100%),
+    linear-gradient(180deg, #0e2440 0%, #143652 52%, #1d5d6b 100%);
+  box-shadow: 0 10px 26px rgba(7, 17, 32, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.ka-promo-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ka-promo-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--kondo-mint);
+  margin-bottom: 10px;
+}
+
+.ka-promo-brand svg {
+  color: var(--kondo-mint);
+  filter: drop-shadow(0 0 6px rgba(66, 184, 165, 0.7));
+}
+
+.ka-promo-cta {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 0;
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: var(--kondo-font-sans);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(7, 17, 32, 0.22);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.ka-promo-cta-icon {
+  color: var(--kondo-teal);
+  flex-shrink: 0;
+}
+
+.ka-promo-cta:hover {
+  transform: translateY(-1px);
+  background: #edf9f6;
+  box-shadow: 0 8px 18px rgba(7, 17, 32, 0.28);
+}
+
+.ka-promo-cta:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 920px) {
+  .ka-collapse-btn {
+    display: none;
+  }
 }
 
 .ka-back-site {

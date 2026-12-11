@@ -11,11 +11,14 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   QrCode,
   ScrollText,
   Search,
   ShieldCheck,
+  Sparkles,
   UserCog,
   Users,
   Wrench,
@@ -115,6 +118,25 @@ export function AdminShell({
   } = useKondoStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('kondo_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((cur) => {
+      const next = !cur;
+      try {
+        window.localStorage.setItem('kondo_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const canSee = (tabId) => effectiveAllowedTabs.includes(tabId);
   const isResident = activeRole === 'RESIDENT_OWNER';
@@ -152,18 +174,58 @@ export function AdminShell({
     ? `${roleConfig.product} • ${activeOrg.name}${activeCondo ? ` • ${activeCondo.name}` : ''}`
     : `${roleConfig.product}${activeCondo ? ` • ${activeCondo.name}` : ''}`;
 
+  const promoCard = isResident
+    ? {
+        eyebrow: 'ÁREA DO MORADOR',
+        brand: 'KONDO MORADOR',
+        cta: 'Ver Reservas',
+        target: 'resident_community',
+        Icon: Calendar,
+      }
+    : isConcierge
+    ? {
+        eyebrow: 'CONTROLO DA GUARITA',
+        brand: 'KONDO ACCESS',
+        cta: 'Abrir Portaria',
+        target: 'access',
+        Icon: KeyRound,
+      }
+    : {
+        eyebrow: 'GESTÃO OPERACIONAL',
+        brand: 'KONDO PRO',
+        cta: 'Ver Solicitações',
+        target: 'operations',
+        Icon: Wrench,
+      };
+  const PromoIcon = promoCard.Icon;
+
   return (
-    <div className="ka-app">
+    <div className={`ka-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <div
         className={`ka-drawer-mask${drawerOpen ? ' open' : ''}`}
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
 
-      <aside className={`ka-sidebar${drawerOpen ? ' open' : ''}`} aria-label="Navegação principal KONDO">
+      <aside
+        className={`ka-sidebar${drawerOpen ? ' open' : ''}${sidebarCollapsed ? ' collapsed' : ''}`}
+        aria-label="Navegação principal KONDO"
+      >
         <div className="ka-brand">
-          <BrandWordmark color="#FFFFFF" height={26} />
-          <span className="ka-brand-badge">{roleConfig.shortLabel}</span>
+          {sidebarCollapsed ? (
+            <img
+              src="/brand/kondo-symbol.svg"
+              alt="KONDO"
+              className="ka-brand-symbol"
+              width="30"
+              height="30"
+            />
+          ) : (
+            <>
+              <BrandWordmark color="#FFFFFF" height={26} />
+              <span className="ka-brand-badge">{roleConfig.shortLabel}</span>
+            </>
+          )}
         </div>
 
         {/* Context Area: Only render switchers the active profile actually has permission to use */}
@@ -401,11 +463,51 @@ export function AdminShell({
         </nav>
 
         <div className="ka-sidebar-foot">
-          <button type="button" className="ka-back-site" onClick={onNavigateSite}>
+          <button
+            type="button"
+            className="ka-collapse-btn"
+            onClick={toggleSidebarCollapsed}
+            title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            aria-label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            aria-pressed={sidebarCollapsed}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            <span>Recolher menu</span>
+          </button>
+
+          {!sidebarCollapsed && canSee(promoCard.target) && (
+            <div className="ka-promo-card">
+              <div className="ka-promo-eyebrow">{promoCard.eyebrow}</div>
+              <div className="ka-promo-brand">
+                <span>{promoCard.brand}</span>
+                <Sparkles size={13} aria-hidden="true" />
+              </div>
+              <button
+                type="button"
+                className="ka-promo-cta"
+                onClick={() => handleNav(promoCard.target)}
+              >
+                <span>{promoCard.cta}</span>
+                <PromoIcon size={14} className="ka-promo-cta-icon" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="ka-back-site"
+            onClick={onNavigateSite}
+            title="Ver Site Institucional"
+          >
             <ArrowLeft size={14} />
             <span>Ver Site Institucional</span>
           </button>
-          <button type="button" className="ka-back-site ka-logout-side" onClick={onLogout}>
+          <button
+            type="button"
+            className="ka-back-site ka-logout-side"
+            onClick={onLogout}
+            title="Terminar Sessão (Sair)"
+          >
             <LogOut size={14} />
             <span>Terminar Sessão (Sair)</span>
           </button>
