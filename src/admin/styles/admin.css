@@ -1093,6 +1093,14 @@
   padding: 4px;
   background: var(--kondo-bg-subtle);
   border-radius: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.ka-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .ka-tab {
@@ -1105,6 +1113,8 @@
   font-weight: 700;
   color: var(--kondo-text-secondary);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all var(--kondo-dur-fast);
 }
 
@@ -1119,6 +1129,8 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ka-input,
@@ -1451,6 +1463,69 @@
   }
   .ka-pg-nav {
     padding: 0 9px;
+  }
+  .ka-page-head h1 {
+    font-size: 20px;
+  }
+  .ka-actions-row {
+    width: 100%;
+  }
+  .ka-card-head {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .ka-card-body {
+    padding: 14px 16px;
+  }
+  .ka-resident-hero {
+    padding: 18px 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ka-resident-hero-actions {
+    width: 100%;
+  }
+  .ka-resident-hero-actions .ka-btn {
+    flex: 1 1 auto;
+  }
+  .ka-qr-card {
+    flex-direction: column;
+    text-align: center;
+  }
+  .ka-modal-backdrop {
+    padding: 12px;
+  }
+  .ka-modal {
+    border-radius: 16px;
+  }
+  .ka-modal-head {
+    padding: 16px 16px 12px;
+  }
+  .ka-modal-head h2 {
+    font-size: 16px;
+  }
+  .ka-modal-form {
+    padding: 16px;
+  }
+  .ka-modal-foot {
+    flex-wrap: wrap;
+  }
+  .ka-chart-stage {
+    height: 168px;
+    gap: 4px;
+  }
+  .ka-chart-bar {
+    width: 13px;
+  }
+  .ka-chart-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+  .ka-toasts {
+    left: 12px;
+    right: 12px;
+    bottom: 88px;
+    max-width: none;
   }
 }
 

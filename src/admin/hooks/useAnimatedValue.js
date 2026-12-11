@@ -15,7 +15,7 @@ export function parseAnimatableKpi(value) {
   // Skip Multicaixa entity codes with leading zeros (e.g. "00428") or pure text ("Online")
   if (/^0\d+/.test(trimmed)) return null;
 
-  const match = trimmed.match(/^([^\d-]*)(\d[\d\s.\u00A0]*)(.*)$/);
+  const match = trimmed.match(/^([^\d-]*)(\d(?:[\d\s.\u00A0]*\d)?)(.*)$/);
   if (!match) return null;
 
   const [, prefix, rawNum, suffix] = match;
@@ -35,7 +35,7 @@ function formatGroupedInt(n, useSpaces) {
 
 /**
  * Smoothly animates KPI numbers with easeOutCubic when the panel mounts
- * or when live PostgreSQL figures change (e.g. after paying an invoice or switching condo).
+ * or when live Cloudflare D1 figures change (e.g. after paying an invoice or switching condo).
  */
 export function useAnimatedKpiValue(value, durationMs = 520) {
   const parsed = parseAnimatableKpi(value);

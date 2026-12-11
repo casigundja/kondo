@@ -87,12 +87,18 @@ export function createKondoAiMiddleware({
   env = {},
   rateLimitMax = 30,
   rateLimitWindowMs = 60_000,
+  rateLimitStore = new Map(),
   fetchImpl = globalThis.fetch,
 } = {}) {
-  const hitsByIp = new Map();
+  const hitsByIp = rateLimitStore;
 
   function checkRateLimit(ip) {
     const now = Date.now();
+    if (hitsByIp.size > 1000) {
+      for (const [k, list] of hitsByIp.entries()) {
+        if (!list.some((ts) => now - ts < rateLimitWindowMs)) hitsByIp.delete(k);
+      }
+    }
     const list = (hitsByIp.get(ip) || []).filter((ts) => now - ts < rateLimitWindowMs);
     if (list.length >= rateLimitMax) {
       hitsByIp.set(ip, list);

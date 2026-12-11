@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Trash2, X } from 'lucide-react';
 
 /**
  * Modal padronizado de confirmação de exclusão/arquivamento com exibição clara das regras
- * de integridade, confirmação digitada opcional (ex.: código do condomínio) e erro do servidor.
+ * de integridade, confirmação digitada opcional (ex.: código do condomínio), fecho por Escape e erro do servidor.
  */
 export function ConfirmDeleteModal({
   open,
@@ -18,7 +18,21 @@ export function ConfirmDeleteModal({
   onCancel,
   onConfirm,
 }) {
-  const [typedCode, setTypedCode] = useState('');
+  const scopeKey = `${open ? '1' : '0'}:${requiredCode}:${subject || ''}`;
+  const [codeState, setCodeState] = useState({ key: '', value: '' });
+  const typedCode = codeState.key === scopeKey ? codeState.value : '';
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !submitting) {
+        setCodeState({ key: '', value: '' });
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, submitting, onCancel]);
 
   if (!open) return null;
 
@@ -27,7 +41,7 @@ export function ConfirmDeleteModal({
     !needsCode || typedCode.trim().toUpperCase() === String(requiredCode).trim().toUpperCase();
 
   const handleClose = () => {
-    setTypedCode('');
+    setCodeState({ key: '', value: '' });
     onCancel();
   };
 
@@ -127,7 +141,7 @@ export function ConfirmDeleteModal({
                 className="ka-input"
                 placeholder={`Digite ${requiredCode} para confirmar`}
                 value={typedCode}
-                onChange={(e) => setTypedCode(e.target.value)}
+                onChange={(e) => setCodeState({ key: scopeKey, value: e.target.value })}
                 autoFocus
               />
             </div>

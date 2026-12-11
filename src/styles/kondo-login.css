@@ -661,6 +661,9 @@
   .kl-page {
     padding: 64px 14px 96px;
   }
+  .kl-logo-top {
+    margin-bottom: 30px;
+  }
   .kl-card {
     padding: 30px 22px 26px;
   }

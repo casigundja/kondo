@@ -17,7 +17,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
+import { Pagination } from '../components/Pagination';
 import { formatKz } from '../data/mockTenants';
+import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 
 export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
@@ -66,6 +68,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
         t.assignee.toLowerCase().includes(activeResident.name.toLowerCase())
     );
   }, [tickets, activeResident]);
+
+  const invoicesPg = usePagination(myInvoices, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
+  const passesPg = usePagination(myPasses, { defaultPageSize: 6, pageSizeOptions: [5, 6, 12, 25] });
+  const reservationsPg = usePagination(myReservations, { defaultPageSize: 6, pageSizeOptions: [5, 6, 12, 25] });
 
   if (!activeResident) {
     return (
@@ -363,7 +369,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {myInvoices.map((inv) => (
+                  {invoicesPg.paginatedItems.map((inv) => (
                     <tr key={inv.id}>
                       <td>
                         <div className="ka-cell-main">{inv.description}</div>
@@ -442,6 +448,18 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={invoicesPg.page}
+              totalPages={invoicesPg.totalPages}
+              totalItems={invoicesPg.totalItems}
+              startIndex={invoicesPg.startIndex}
+              endIndex={invoicesPg.endIndex}
+              pageSize={invoicesPg.pageSize}
+              pageSizeOptions={invoicesPg.pageSizeOptions}
+              itemLabel="faturas"
+              onPageChange={invoicesPg.setPage}
+              onPageSizeChange={invoicesPg.setPageSize}
+            />
           </section>
         </>
       )}
@@ -482,7 +500,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {myPasses.map((item) => (
+                    {passesPg.paginatedItems.map((item) => (
                       <tr
                         key={item.id}
                         onClick={() => setSelectedPassId(item.id)}
@@ -526,6 +544,18 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={passesPg.page}
+                totalPages={passesPg.totalPages}
+                totalItems={passesPg.totalItems}
+                startIndex={passesPg.startIndex}
+                endIndex={passesPg.endIndex}
+                pageSize={passesPg.pageSize}
+                pageSizeOptions={passesPg.pageSizeOptions}
+                itemLabel="passes"
+                onPageChange={passesPg.setPage}
+                onPageSizeChange={passesPg.setPageSize}
+              />
             </section>
 
             <section className="ka-card">
@@ -666,7 +696,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {myReservations.map((r) => (
+                    {reservationsPg.paginatedItems.map((r) => (
                       <tr key={r.id}>
                         <td className="ka-cell-main">{r.area}</td>
                         <td className="ka-tabular">
@@ -700,6 +730,18 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={reservationsPg.page}
+                totalPages={reservationsPg.totalPages}
+                totalItems={reservationsPg.totalItems}
+                startIndex={reservationsPg.startIndex}
+                endIndex={reservationsPg.endIndex}
+                pageSize={reservationsPg.pageSize}
+                pageSizeOptions={reservationsPg.pageSizeOptions}
+                itemLabel="reservas"
+                onPageChange={reservationsPg.setPage}
+                onPageSizeChange={reservationsPg.setPageSize}
+              />
             </section>
           )}
 

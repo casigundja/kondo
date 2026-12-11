@@ -302,8 +302,8 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
     return {
       text:
         route === 'login'
-          ? `Para entrar na KONDO, basta digitar o seu e-mail ou telemóvel (+244) no formulário ao lado — a plataforma identifica automaticamente o seu perfil e permissões. Se ainda não tiver acesso, clique em “Criar conta” ou use uma das contas de demonstração (senha: kondo123).`
-          : `Os planos da KONDO são dimensionados em Kwanzas (Kz) de acordo com o número de fracções e módulos ativos, sem custos escondidos. Se deixar o seu e-mail ou número (+244) aqui mesmo, já direciono para um especialista em Luanda — ou pode entrar agora na plataforma para testar.`,
+          ? `Para entrar na KONDO, basta digitar o seu e-mail ou telemóvel (+244) e a sua palavra-passe no formulário ao lado — a plataforma identifica automaticamente o seu perfil e permissões. Se ainda não tiver acesso ou esqueceu a senha, contacte o Síndico ou a Administradora do seu condomínio.`
+          : `Os planos da KONDO são dimensionados em Kwanzas (Kz) de acordo com o número de fracções e módulos ativos, sem custos escondidos. Se deixar o seu e-mail ou número (+244) aqui mesmo, já direciono para um especialista em Luanda — ou pode entrar agora na plataforma.`,
       action: route === 'site' ? { type: 'open_admin', label: 'Entrar na KONDO' } : null,
       provider: 'local',
     };

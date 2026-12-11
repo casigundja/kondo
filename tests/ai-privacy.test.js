@@ -75,4 +75,11 @@ describe('Privacidade & Isolamento de Dados no KONDO AI', () => {
     assert.equal(snap.condoName, 'Residencial Atlântico Sul');
     assert.ok(snap.paidKz > 0);
   });
+
+  it('NÃO menciona "Criar conta" nem senha de demonstração na resposta do chat em /login', () => {
+    const reply = buildLiveConversationalFallback('Como faço login ou recupero minha senha?', [], 'login', null);
+    assert.doesNotMatch(reply.text, /criar conta/i);
+    assert.doesNotMatch(reply.text, /kondo123/i);
+    assert.match(reply.text, /e-mail|telemóvel|Síndico|Administradora/i);
+  });
 });

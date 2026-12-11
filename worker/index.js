@@ -2,6 +2,31 @@ import { createD1Client } from '../server/d1Client.js';
 import { createKondoAiMiddleware } from '../server/kondoAiHandler.js';
 import { createKondoApiMiddleware } from '../server/kondoApiHandler.js';
 
+// Stores persistentes ao nível do isolate Cloudflare Worker para rate-limiting real
+const AI_RATE_LIMIT_STORE = new Map();
+const LOGIN_RATE_LIMIT_STORE = new Map();
+
+/**
+ * Aplica cabeçalhos HTTP de segurança padrão em todas as respostas (API e SPA/Assets).
+ */
+export function withSecurityHeaders(response, requestUrl = '') {
+  const headers = new Headers(response.headers);
+  if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff');
+  if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'DENY');
+  if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!headers.has('Permissions-Policy')) {
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  }
+  if (String(requestUrl).startsWith('https://') && !headers.has('Strict-Transport-Security')) {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 /**
  * Adapta um Request padrão Web Fetch (Cloudflare Workers) para o contrato
  * Node HTTP (req, res) usado pelos middlewares KONDO, preservando múltiplos
@@ -59,7 +84,7 @@ async function invokeNodeMiddleware(middleware, request, strippedPath) {
   };
 
   await middleware(req, res);
-  return new Response(bodyText, { status: statusCode, headers: outHeaders });
+  return withSecurityHeaders(new Response(bodyText, { status: statusCode, headers: outHeaders }), request.url);
 }
 
 export default {
@@ -69,7 +94,7 @@ export default {
 
     // 1. Endpoint KONDO AI (/api/kondo-ai)
     if (pathname === '/api/kondo-ai' || pathname === '/api/kondo-ai/') {
-      const aiMiddleware = createKondoAiMiddleware({ env });
+      const aiMiddleware = createKondoAiMiddleware({ env, rateLimitStore: AI_RATE_LIMIT_STORE });
       return invokeNodeMiddleware(aiMiddleware, request, `/${search}`);
     }
 
@@ -77,11 +102,16 @@ export default {
     if (pathname.startsWith('/api/kondo')) {
       const stripped = `${pathname.slice('/api/kondo'.length) || '/'}${search}`;
       const dbClient = createD1Client(env?.DB);
-      const apiMiddleware = createKondoApiMiddleware({ env, poolOverride: dbClient });
+      const apiMiddleware = createKondoApiMiddleware({
+        env,
+        poolOverride: dbClient,
+        loginRateLimitStore: LOGIN_RATE_LIMIT_STORE,
+      });
       return invokeNodeMiddleware(apiMiddleware, request, stripped);
     }
 
     // 3. Static Assets + SPA fallback (/, /login, /admin)
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    return withSecurityHeaders(assetResponse, request.url);
   },
 };

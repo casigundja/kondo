@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
@@ -50,6 +50,15 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
   const [editForm, setEditForm] = useState({});
   const [editErr, setEditErr] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (!editingUser) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !savingEdit) setEditingUser(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingUser, savingEdit]);
 
   // Delete User Confirmation Modal state
   const [deleteTarget, setDeleteTarget] = useState(null);

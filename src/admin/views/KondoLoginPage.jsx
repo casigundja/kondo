@@ -55,8 +55,13 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
   const handleForgotSubmit = (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!forgotEmail.trim()) {
+    const clean = forgotEmail.trim();
+    if (!clean) {
       setErrorMsg('Informe o e-mail utilizado no seu cadastro KONDO.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}(\.[a-z]{2,})?$/i.test(clean)) {
+      setErrorMsg('Informe um endereço de e-mail válido.');
       return;
     }
     setForgotSent(true);

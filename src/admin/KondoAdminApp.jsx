@@ -85,7 +85,9 @@ export function KondoAdminApp({ onNavigateSite, onLogout }) {
         {activeTab === 'access' && (
           <AccessView searchQuery={searchQuery} onOpenModal={openModal} />
         )}
-        {activeTab === 'operations' && <OperationsView onOpenModal={openModal} />}
+        {activeTab === 'operations' && (
+          <OperationsView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
         {activeTab === 'services' && <ServicesView searchQuery={searchQuery} />}
         {activeTab === 'audit' && <AuditLogView searchQuery={searchQuery} />}
       </>

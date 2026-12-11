@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   Building2,
@@ -45,6 +45,15 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
   const [editForm, setEditForm] = useState({});
   const [editErr, setEditErr] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !savingEdit) setEditing(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editing, savingEdit]);
 
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [archiveErr, setArchiveErr] = useState('');

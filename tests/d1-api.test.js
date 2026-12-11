@@ -4,17 +4,17 @@ import { after, describe, it } from 'node:test';
 import { closeDb, getDb } from '../server/db.js';
 import { createKondoApiMiddleware, signSessionToken, verifySessionToken } from '../server/kondoApiHandler.js';
 
-function createTestMiddleware() {
-  return createKondoApiMiddleware({ poolOverride: getDb() });
+function createTestMiddleware(opts = {}) {
+  return createKondoApiMiddleware({ poolOverride: getDb(), ...opts });
 }
 
-function mockReq({ method = 'GET', url = '/health', body = null, headers = {} } = {}) {
+function mockReq({ method = 'GET', url = '/health', body = null, headers = {}, ip = '127.0.0.1' } = {}) {
   const payload = body !== null ? [Buffer.from(JSON.stringify(body), 'utf8')] : [];
   const stream = Readable.from(payload);
   stream.method = method;
   stream.url = url;
   stream.headers = headers;
-  stream.socket = { remoteAddress: '127.0.0.1' };
+  stream.socket = { remoteAddress: ip };
   return stream;
 }
 
@@ -63,6 +63,109 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     assert.ok(res.json.tables_count >= 10);
   });
 
+  it('bloqueia endpoints públicos de enumeração e auto-registo (/public/login-meta, /auth/identify, /auth/register)', async () => {
+    const mw = createTestMiddleware();
+
+    const metaRes = mockRes();
+    await mw(mockReq({ method: 'GET', url: '/public/login-meta' }), metaRes);
+    assert.equal(metaRes.statusCode, 403);
+
+    const idRes = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/identify', body: { identifier: 'admin@kondo.co.ao' } }),
+      idRes
+    );
+    assert.equal(idRes.statusCode, 403);
+
+    const regRes = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/register',
+        body: {
+          name: 'Invasor Público',
+          email: 'invasor@example.com',
+          unit: 'Bloco Z • Apt 999',
+          password: 'password123',
+          condominiumId: '22222222-2222-4222-8222-222222222201',
+        },
+      }),
+      regRes
+    );
+    assert.equal(regRes.statusCode, 403);
+  });
+
+  it('aplica rate-limiting contra força bruta no /auth/login (429 + Retry-After) e evita enumeração de e-mail', async () => {
+    const mw = createTestMiddleware({ loginRateLimitMax: 3, loginRateLimitWindowMs: 60_000 });
+
+    const missingUser = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        ip: '198.51.100.10',
+        body: { identifier: 'nao.existe@kondo.co.ao', password: 'wrong' },
+      }),
+      missingUser
+    );
+    assert.equal(missingUser.statusCode, 401);
+
+    const wrongPass1 = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        ip: '198.51.100.10',
+        body: { identifier: 'admin@kondo.co.ao', password: 'wrong1' },
+      }),
+      wrongPass1
+    );
+    assert.equal(wrongPass1.statusCode, 401);
+    assert.equal(
+      missingUser.json.error,
+      wrongPass1.json.error,
+      'Erro de login deve ser idêntico para e-mail inexistente e senha incorreta'
+    );
+
+    const wrongPass2 = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        ip: '198.51.100.10',
+        body: { identifier: 'admin@kondo.co.ao', password: 'wrong2' },
+      }),
+      wrongPass2
+    );
+    assert.equal(wrongPass2.statusCode, 401);
+
+    const wrongPass3 = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        ip: '198.51.100.10',
+        body: { identifier: 'admin@kondo.co.ao', password: 'wrong3' },
+      }),
+      wrongPass3
+    );
+    assert.equal(wrongPass3.statusCode, 401);
+
+    // 4ª tentativa consecutiva deve receber 429 Too Many Requests
+    const blocked = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        ip: '198.51.100.10',
+        body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' },
+      }),
+      blocked
+    );
+    assert.equal(blocked.statusCode, 429);
+    assert.ok(Number(blocked.headers['retry-after']) >= 1);
+  });
+
   it('bloqueia /bootstrap sem cookie autenticado (401)', async () => {
     const mw = createTestMiddleware();
     const res = mockRes();
@@ -70,17 +173,10 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     assert.equal(res.statusCode, 401);
   });
 
-  it('identifica e autentica Morador no D1/SQLite com isolamento estrito à própria fracção', async () => {
+  it('autentica Morador no D1/SQLite com isolamento estrito à própria fracção', async () => {
     const mw = createTestMiddleware();
 
-    // 1. Identificar morador
-    const idRes = mockRes();
-    await mw(mockReq({ method: 'POST', url: '/auth/identify', body: { identifier: 'nadia.tchissola@gmail.com' } }), idRes);
-    assert.equal(idRes.statusCode, 200);
-    assert.equal(idRes.json.user.role, 'RESIDENT_OWNER');
-    assert.equal(idRes.json.user.unit, 'Bloco A • Apt 204');
-
-    // 2. Rejeitar senha errada
+    // 1. Rejeitar senha errada
     const badLogin = mockRes();
     await mw(
       mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@gmail.com', password: 'errada' } }),
@@ -88,7 +184,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     );
     assert.equal(badLogin.statusCode, 401);
 
-    // 3. Autenticar com senha correta
+    // 2. Autenticar com senha correta
     const okLogin = mockRes();
     await mw(
       mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@gmail.com', password: 'kondo123' } }),
@@ -99,7 +195,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     const cookie = String(okLogin.headers['set-cookie'] || '').split(';')[0];
     assert.ok(cookie.startsWith('kondo_sid='));
 
-    // 4. Bootstrap do Morador devolve APENAS a sua fracção e faturas
+    // 3. Bootstrap do Morador devolve APENAS a sua fracção e faturas
     const boot = mockRes();
     await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie } }), boot);
     assert.equal(boot.statusCode, 200);
@@ -107,7 +203,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     assert.equal(boot.json.residents[0].email, 'nadia.tchissola@gmail.com');
     assert.ok(boot.json.invoices.every((inv) => inv.unit === 'Bloco A • Apt 204'));
 
-    // 5. Morador tentando criar condomínio recebe 403 Forbidden no servidor
+    // 4. Morador tentando criar condomínio recebe 403 Forbidden no servidor
     const forbiddenCondo = mockRes();
     await mw(
       mockReq({ method: 'POST', url: '/condominiums', headers: { cookie }, body: { name: 'Condo Invasor' } }),
@@ -129,11 +225,68 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     const boot = mockRes();
     await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie } }), boot);
     assert.equal(boot.statusCode, 200);
-    assert.equal(boot.json.invoices.length, 0, 'Portaria não pode receber nenhuma fatura do PostgreSQL');
+    assert.equal(boot.json.invoices.length, 0, 'Portaria não pode receber nenhuma fatura do D1');
     assert.ok(boot.json.accessLogs.length >= 1);
   });
 
-  it('permite ao Admin cadastrar novo Síndico no D1/SQLite, fazer login com ele e depois bloquear o acesso', async () => {
+  it('bloqueia acesso cruzado entre condomínios (anti-IDOR) para Síndico e Portaria', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+
+    // Login como Síndico do Atlântico Sul (2222...201)
+    const synLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'sindico@atlanticosul.co.ao', password: 'kondo123' } }),
+      synLogin
+    );
+    assert.equal(synLogin.statusCode, 200);
+    const synCookie = String(synLogin.headers['set-cookie'] || '').split(';')[0];
+
+    // Localizar registos pertencentes ao Miramar Prime (2222...202)
+    const miramarTicket = (
+      await pool.query("SELECT id, status FROM tickets WHERE condominium_id = '22222222-2222-4222-8222-222222222202' LIMIT 1")
+    ).rows[0];
+    const miramarRsv = (
+      await pool.query("SELECT id, status FROM reservations WHERE condominium_id = '22222222-2222-4222-8222-222222222202' LIMIT 1")
+    ).rows[0];
+    const miramarAcc = (
+      await pool.query("SELECT id, status FROM access_logs WHERE condominium_id = '22222222-2222-4222-8222-222222222202' LIMIT 1")
+    ).rows[0];
+
+    if (miramarTicket) {
+      const r = mockRes();
+      await mw(mockReq({ method: 'PATCH', url: `/tickets/${miramarTicket.id}/cycle`, headers: { cookie: synCookie } }), r);
+      assert.equal(r.statusCode, 404, 'Síndico do Atlântico Sul NÃO pode alterar manutenção do Miramar Prime');
+    }
+    if (miramarRsv) {
+      const r = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: `/reservations/${miramarRsv.id}/status`,
+          headers: { cookie: synCookie },
+          body: { status: 'Recusada' },
+        }),
+        r
+      );
+      assert.equal(r.statusCode, 404, 'Síndico do Atlântico Sul NÃO pode alterar reserva do Miramar Prime');
+    }
+    if (miramarAcc) {
+      const r = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: `/access-logs/${miramarAcc.id}/status`,
+          headers: { cookie: synCookie },
+          body: { status: 'Saída registada' },
+        }),
+        r
+      );
+      assert.equal(r.statusCode, 404, 'Síndico do Atlântico Sul NÃO pode operar portaria do Miramar Prime');
+    }
+  });
+
+  it('revoga imediatamente sessões/cookies de utilizador bloqueado em TODAS as rotas protegidas', async () => {
     const mw = createTestMiddleware();
     const adminLogin = mockRes();
     await mw(
@@ -145,6 +298,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
 
     const uniqueEmail = `sindico.teste.${Date.now()}@kondo.co.ao`;
     let createdId = null;
+    let createdTicketId = null;
 
     try {
       // 1. Admin cria Síndico para o Condomínio Vida Pacífica Sul
@@ -170,7 +324,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       createdId = createRes.json.user.id;
       assert.equal(createRes.json.user.role, 'CONDO_MANAGER');
 
-      // 2. Novo Síndico faz login real no PostgreSQL
+      // 2. Novo Síndico faz login real no D1/SQLite
       const syndicLogin = mockRes();
       await mw(
         mockReq({ method: 'POST', url: '/auth/login', body: { identifier: uniqueEmail, password: 'teste1234' } }),
@@ -179,13 +333,27 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       assert.equal(syndicLogin.statusCode, 200);
       const syndicCookie = String(syndicLogin.headers['set-cookie'] || '').split(';')[0];
 
-      // 3. Síndico só recebe o condomínio vinculado e NÃO pode criar equipa (403)
+      // 3. Síndico ativo consegue abrir ticket e vê apenas o seu condomínio
       const syndicBoot = mockRes();
       await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie: syndicCookie } }), syndicBoot);
       assert.equal(syndicBoot.statusCode, 200);
       assert.equal(syndicBoot.json.condominiums.length, 1);
       assert.equal(syndicBoot.json.condominiums[0].id, '22222222-2222-4222-8222-222222222203');
 
+      const okTicket = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/tickets',
+          headers: { cookie: syndicCookie },
+          body: { title: 'Teste pré-bloqueio', category: 'Hidráulica' },
+        }),
+        okTicket
+      );
+      assert.equal(okTicket.statusCode, 201);
+      createdTicketId = okTicket.json.ticket.id;
+
+      // Síndico NÃO pode criar equipa (403)
       const forbiddenTeam = mockRes();
       await mw(
         mockReq({
@@ -198,7 +366,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       );
       assert.equal(forbiddenTeam.statusCode, 403);
 
-      // 4. Admin bloqueia o Síndico -> login subsequente falha com 401
+      // 4. Admin bloqueia o Síndico -> TANTO novo login QUANTO o cookie já emitido falham imediatamente com 401!
       const toggleRes = mockRes();
       await mw(
         mockReq({ method: 'PATCH', url: `/team/${createdId}/status`, headers: { cookie: adminCookie } }),
@@ -207,6 +375,19 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       assert.equal(toggleRes.statusCode, 200);
       assert.equal(toggleRes.json.user.isActive, false);
 
+      const staleCookieMutation = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/tickets',
+          headers: { cookie: syndicCookie },
+          body: { title: 'Tentativa após bloqueio', category: 'Hidráulica' },
+        }),
+        staleCookieMutation
+      );
+      assert.equal(staleCookieMutation.statusCode, 401, 'Cookie de utilizador bloqueado deve ser rejeitado imediatamente');
+      assert.match(String(staleCookieMutation.headers['set-cookie'] || ''), /Max-Age=0/);
+
       const blockedLogin = mockRes();
       await mw(
         mockReq({ method: 'POST', url: '/auth/login', body: { identifier: uniqueEmail, password: 'teste1234' } }),
@@ -214,8 +395,11 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       );
       assert.equal(blockedLogin.statusCode, 401);
     } finally {
+      const pool = getDb();
+      if (createdTicketId) {
+        await pool.query('DELETE FROM tickets WHERE id = $1', [createdTicketId]).catch(() => {});
+      }
       if (createdId) {
-        const pool = getDb();
         await pool.query('DELETE FROM audit_logs WHERE entity_id = $1 OR actor_user_id = $2', [createdId, createdId]).catch(() => {});
         await pool.query('DELETE FROM user_profiles WHERE id = $1', [createdId]).catch(() => {});
       }
@@ -309,7 +493,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       assert.equal(delStaff.statusCode, 200);
       staffId = null;
 
-      // 3. Criar Morador -> Editar Morador (sincronizando login) -> Bloquear exclusão com fatura aberta -> Liquidar -> Excluir com sucesso
+      // 3. Criar Morador (devolve resident + user sincronizado) -> bloquear duplicado (409) -> editar -> bloquear exclusão com fatura aberta -> liquidar -> excluir
       const createRes = mockRes();
       await mw(
         mockReq({
@@ -331,6 +515,25 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       );
       assert.equal(createRes.statusCode, 201);
       residentId = createRes.json.resident.id;
+      assert.equal(createRes.json.user?.email, resEmail, 'POST /residents deve devolver a conta user sincronizada');
+
+      // Duplicado deve retornar 409 Conflict
+      const dupRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/residents',
+          headers: { cookie: adminCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            name: 'Outro Morador',
+            unit: 'Bloco Z • Apt 998',
+            email: resEmail,
+          },
+        }),
+        dupRes
+      );
+      assert.equal(dupRes.statusCode, 409);
 
       const editRes = mockRes();
       await mw(
@@ -428,7 +631,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     }
   });
 
-  it('aplica regras de Editar, Arquivar, Excluir Condomínio e Registo de Auditoria no D1/SQLite', async () => {
+  it('aplica regras de Editar, Arquivar (bloqueando operações), Excluir Condomínio e Auditoria no D1/SQLite', async () => {
     const mw = createTestMiddleware();
     const pool = getDb();
 
@@ -471,7 +674,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       );
       assert.equal(blockedCondoDel.statusCode, 409);
 
-      // 2. Admin cria condomínio vazio -> edita -> arquiva -> reativa -> falha delete sem código -> exclui com código exato
+      // 2. Admin cria condomínio vazio -> edita -> arquiva -> bloqueia operações enquanto arquivado -> reativa -> exclui
       const createRes = mockRes();
       await mw(
         mockReq({
@@ -525,6 +728,31 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       );
       assert.equal(archRes.statusCode, 200);
       assert.equal(archRes.json.condominium.isArchived, true);
+
+      // Operações em condomínio arquivado DEVEM retornar 409 Conflict
+      const blockedTicket = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/tickets',
+          headers: { cookie: adminCookie },
+          body: { condominiumId: tempCondoId, title: 'Manutenção em arquivado' },
+        }),
+        blockedTicket
+      );
+      assert.equal(blockedTicket.statusCode, 409);
+
+      const blockedBatch = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/invoices/batch',
+          headers: { cookie: adminCookie },
+          body: { condominiumId: tempCondoId },
+        }),
+        blockedBatch
+      );
+      assert.equal(blockedBatch.statusCode, 409);
 
       const restoreRes = mockRes();
       await mw(

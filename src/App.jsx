@@ -1,13 +1,53 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { KondoAdminApp } from './admin/KondoAdminApp';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { KondoStoreProvider, useKondoStore } from './admin/store/useKondoStore';
-import { KondoLoginPage } from './admin/views/KondoLoginPage';
 import { GlobalClipPaths } from './components/BrandAssets';
 import { DesktopView } from './components/DesktopView';
 import { KondoAiChatWidget } from './components/KondoAiChatWidget';
 import { ResponsiveView } from './components/ResponsiveView';
 import { useLandingController, useLayoutMode, useScrollEngine } from './hooks/useScrollEngine';
 import './styles/landing.css';
+
+const KondoAdminApp = lazy(() =>
+  import('./admin/KondoAdminApp').then((m) => ({ default: m.KondoAdminApp }))
+);
+const KondoLoginPage = lazy(() =>
+  import('./admin/views/KondoLoginPage').then((m) => ({ default: m.KondoLoginPage }))
+);
+
+function RouteLoadingScreen() {
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '12px',
+        background: '#F4F7FA',
+        color: '#142B4A',
+        fontFamily: '"Manrope", system-ui, sans-serif',
+        fontSize: '14px',
+        fontWeight: 700,
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      <div
+        style={{
+          width: '28px',
+          height: '28px',
+          borderRadius: '50%',
+          border: '3px solid #DCE5EE',
+          borderTopColor: '#167C80',
+          animation: 'spin 0.8s linear infinite',
+        }}
+      />
+      <span>A carregar plataforma KONDO...</span>
+      <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
+    </div>
+  );
+}
 
 function detectRoute() {
   if (typeof window === 'undefined') return 'site';
@@ -35,7 +75,7 @@ function LandingPage({ onOpenLogin }) {
 }
 
 function AppRouter() {
-  const { sessionUser, logout } = useKondoStore();
+  const { dbMode, sessionUser, logout } = useKondoStore();
   const [route, setRoute] = useState(detectRoute);
 
   useEffect(() => {
@@ -87,17 +127,24 @@ function AppRouter() {
     navigate('login', '/login');
   }, [logout, navigate]);
 
-  const effectiveRoute = route === 'admin' && !sessionUser ? 'login' : route;
+  const awaitingSessionCheck = route === 'admin' && !sessionUser && dbMode === 'checking';
+  const effectiveRoute = route === 'admin' && !sessionUser && !awaitingSessionCheck ? 'login' : route;
 
   return (
     <>
-      {effectiveRoute === 'login' && (
-        <KondoLoginPage onNavigateSite={openSite} onAuthenticated={openAdmin} />
+      {awaitingSessionCheck ? (
+        <RouteLoadingScreen />
+      ) : (
+        <Suspense fallback={<RouteLoadingScreen />}>
+          {effectiveRoute === 'login' && (
+            <KondoLoginPage onNavigateSite={openSite} onAuthenticated={openAdmin} />
+          )}
+          {effectiveRoute === 'admin' && (
+            <KondoAdminApp onNavigateSite={openSite} onLogout={handleLogout} />
+          )}
+          {effectiveRoute === 'site' && <LandingPage onOpenLogin={openLogin} />}
+        </Suspense>
       )}
-      {effectiveRoute === 'admin' && (
-        <KondoAdminApp onNavigateSite={openSite} onLogout={handleLogout} />
-      )}
-      {effectiveRoute === 'site' && <LandingPage onOpenLogin={openLogin} />}
       <KondoAiChatWidget
         route={effectiveRoute}
         onOpenAdmin={sessionUser ? openAdmin : openLogin}

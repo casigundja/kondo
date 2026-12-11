@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Car, CheckCircle2, Clock, Pencil, Plus, ScanFace, Trash2, UserCheck, X } from 'lucide-react';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
@@ -24,6 +24,15 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
   const [editForm, setEditForm] = useState({});
   const [editErr, setEditErr] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !savingEdit) setEditing(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editing, savingEdit]);
 
   // Delete Resident Confirmation Modal state
   const [deleteTarget, setDeleteTarget] = useState(null);

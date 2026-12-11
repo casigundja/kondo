@@ -26,11 +26,8 @@ async function request(path, { method = 'GET', body } = {}) {
 
 export const kondoApi = {
   health: () => request('/health'),
-  publicLoginMeta: () => request('/public/login-meta'),
-  identify: (identifier) => request('/auth/identify', { method: 'POST', body: { identifier } }),
   login: (identifier, password, rememberMe = true) =>
     request('/auth/login', { method: 'POST', body: { identifier, password, rememberMe } }),
-  register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   bootstrap: () => request('/bootstrap'),
 

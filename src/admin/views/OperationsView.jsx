@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Calendar, Check, Megaphone, Plus, RefreshCw, Wrench, X } from 'lucide-react';
+import { Pagination } from '../components/Pagination';
 import { formatKz } from '../data/mockTenants';
+import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 
-export function OperationsView({ onOpenModal }) {
+export function OperationsView({ searchQuery, onOpenModal }) {
   const {
     activeCondo,
     roleConfig,
@@ -14,6 +16,44 @@ export function OperationsView({ onOpenModal }) {
     cycleTicketStatus,
   } = useKondoStore();
   const [subTab, setSubTab] = useState('tickets');
+
+  const q = (searchQuery || '').trim().toLowerCase();
+
+  const filteredTickets = useMemo(() => {
+    if (!q) return tickets;
+    return tickets.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        t.location.toLowerCase().includes(q) ||
+        t.assignee.toLowerCase().includes(q) ||
+        t.status.toLowerCase().includes(q)
+    );
+  }, [tickets, q]);
+
+  const filteredReservations = useMemo(() => {
+    if (!q) return reservations;
+    return reservations.filter(
+      (r) =>
+        r.area.toLowerCase().includes(q) ||
+        r.residentName.toLowerCase().includes(q) ||
+        r.unit.toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q)
+    );
+  }, [reservations, q]);
+
+  const filteredAnnouncements = useMemo(() => {
+    if (!q) return announcements;
+    return announcements.filter(
+      (a) =>
+        a.title.toLowerCase().includes(q) ||
+        a.body.toLowerCase().includes(q) ||
+        a.channel.toLowerCase().includes(q)
+    );
+  }, [announcements, q]);
+
+  const ticketsPg = usePagination(filteredTickets, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
+  const reservationsPg = usePagination(filteredReservations, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
 
   return (
     <>
@@ -44,13 +84,13 @@ export function OperationsView({ onOpenModal }) {
 
       <div className="ka-tabs" role="tablist" style={{ alignSelf: 'flex-start' }}>
         <button type="button" className={`ka-tab${subTab === 'tickets' ? ' active' : ''}`} onClick={() => setSubTab('tickets')}>
-          Manutenções &amp; Ocorrências ({tickets.length})
+          Manutenções &amp; Ocorrências ({filteredTickets.length})
         </button>
         <button type="button" className={`ka-tab${subTab === 'reservations' ? ' active' : ''}`} onClick={() => setSubTab('reservations')}>
-          Reservas de Espaços ({reservations.length})
+          Reservas de Espaços ({filteredReservations.length})
         </button>
         <button type="button" className={`ka-tab${subTab === 'announcements' ? ' active' : ''}`} onClick={() => setSubTab('announcements')}>
-          Comunicados ({announcements.length})
+          Comunicados ({filteredAnnouncements.length})
         </button>
       </div>
 
@@ -61,6 +101,7 @@ export function OperationsView({ onOpenModal }) {
               <div className="ka-card-title">Ordens de Manutenção &amp; Ocorrências</div>
               <div className="ka-card-sub">Clique em “Avançar Estado” para mover entre Aberta → Em andamento → Concluída</div>
             </div>
+            <span className="ka-badge ka-badge-navy">{filteredTickets.length} ordens</span>
           </div>
           <div className="ka-table-wrap">
             <table className="ka-table">
@@ -75,7 +116,7 @@ export function OperationsView({ onOpenModal }) {
                 </tr>
               </thead>
               <tbody>
-                {tickets.map((t) => (
+                {ticketsPg.paginatedItems.map((t) => (
                   <tr key={t.id}>
                     <td>
                       <div className="ka-cell-main">{t.title}</div>
@@ -124,9 +165,28 @@ export function OperationsView({ onOpenModal }) {
                     </td>
                   </tr>
                 ))}
+                {filteredTickets.length === 0 && (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
+                      Nenhuma ordem de manutenção encontrada para a pesquisa atual.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={ticketsPg.page}
+            totalPages={ticketsPg.totalPages}
+            totalItems={ticketsPg.totalItems}
+            startIndex={ticketsPg.startIndex}
+            endIndex={ticketsPg.endIndex}
+            pageSize={ticketsPg.pageSize}
+            pageSizeOptions={ticketsPg.pageSizeOptions}
+            itemLabel="ocorrências"
+            onPageChange={ticketsPg.setPage}
+            onPageSizeChange={ticketsPg.setPageSize}
+          />
         </section>
       )}
 
@@ -137,6 +197,7 @@ export function OperationsView({ onOpenModal }) {
               <div className="ka-card-title">Reservas de Áreas Comuns</div>
               <div className="ka-card-sub">Sincronizado com o calendário do aplicativo KONDO Morador</div>
             </div>
+            <span className="ka-badge ka-badge-navy">{filteredReservations.length} reservas</span>
           </div>
           <div className="ka-table-wrap">
             <table className="ka-table">
@@ -151,7 +212,7 @@ export function OperationsView({ onOpenModal }) {
                 </tr>
               </thead>
               <tbody>
-                {reservations.map((r) => (
+                {reservationsPg.paginatedItems.map((r) => (
                   <tr key={r.id}>
                     <td className="ka-cell-main">{r.area}</td>
                     <td>
@@ -181,7 +242,7 @@ export function OperationsView({ onOpenModal }) {
                     </td>
                     {roleConfig.canApproveReservations && (
                       <td>
-                        <div style={{ display: 'flex', gap: '6px' }}>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           {r.status !== 'Confirmada' && (
                             <button
                               type="button"
@@ -205,15 +266,34 @@ export function OperationsView({ onOpenModal }) {
                     )}
                   </tr>
                 ))}
+                {filteredReservations.length === 0 && (
+                  <tr>
+                    <td colSpan={roleConfig.canApproveReservations ? 6 : 4} style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
+                      Nenhuma reserva encontrada para a pesquisa atual.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={reservationsPg.page}
+            totalPages={reservationsPg.totalPages}
+            totalItems={reservationsPg.totalItems}
+            startIndex={reservationsPg.startIndex}
+            endIndex={reservationsPg.endIndex}
+            pageSize={reservationsPg.pageSize}
+            pageSizeOptions={reservationsPg.pageSizeOptions}
+            itemLabel="reservas"
+            onPageChange={reservationsPg.setPage}
+            onPageSizeChange={reservationsPg.setPageSize}
+          />
         </section>
       )}
 
       {subTab === 'announcements' && (
         <div className="ka-grid-2">
-          {announcements.map((a) => (
+          {filteredAnnouncements.map((a) => (
             <article key={a.id} className="ka-card">
               <div className="ka-card-head">
                 <div>
@@ -239,6 +319,13 @@ export function OperationsView({ onOpenModal }) {
               </div>
             </article>
           ))}
+          {filteredAnnouncements.length === 0 && (
+            <section className="ka-card">
+              <div className="ka-card-body" style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
+                Nenhum comunicado encontrado para a pesquisa atual.
+              </div>
+            </section>
+          )}
         </div>
       )}
     </>

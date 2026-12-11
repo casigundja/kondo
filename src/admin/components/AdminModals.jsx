@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useKondoStore } from '../store/useKondoStore';
 
@@ -23,6 +23,23 @@ export function AdminModals({ modalType, onClose }) {
 
   const [form, setForm] = useState({});
   const [formErr, setFormErr] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleClose = useCallback(() => {
+    if (submitting) return;
+    setForm({});
+    setFormErr('');
+    onClose();
+  }, [submitting, onClose]);
+
+  useEffect(() => {
+    if (!modalType) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalType, handleClose]);
 
   if (!modalType) return null;
 
@@ -46,122 +63,148 @@ export function AdminModals({ modalType, onClose }) {
     if (formErr) setFormErr('');
   };
 
-  const handleClose = () => {
-    setForm({});
-    setFormErr('');
-    onClose();
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setFormErr('');
-    if (modalType === 'condo') {
-      if (!form.name) return;
-      if (form.syndicEmail && String(form.syndicPassword || '').trim().length < 6) {
-        setFormErr('Para criar login do Síndico, informe uma senha com mínimo de 6 caracteres.');
-        return;
+    let res = { ok: true };
+
+    setSubmitting(true);
+    try {
+      if (modalType === 'condo') {
+        if (!form.name?.trim()) {
+          setFormErr('Informe o nome do condomínio.');
+          return;
+        }
+        if (form.syndicEmail && String(form.syndicPassword || '').trim().length < 6) {
+          setFormErr('Para criar login do Síndico, informe uma senha com mínimo de 6 caracteres.');
+          return;
+        }
+        res = await addCondominium({
+          name: form.name,
+          code: form.code || 'KND-04',
+          location: form.location || 'Luanda Sul — Angola',
+          nif: form.nif || activeOrg.nif,
+          totalUnits: form.totalUnits || 80,
+          occupiedUnits: form.occupiedUnits || 65,
+          monthlyFeeKz: form.monthlyFeeKz || 75000,
+          syndicName: form.syndicName || 'Síndico a definir',
+          syndicPhone: form.syndicPhone || '+244 923 000 000',
+          syndicEmail: form.syndicEmail || '',
+          syndicPassword: form.syndicPassword || '',
+        });
+      } else if (modalType === 'team_user') {
+        const targetRole = form.role || 'CONDO_MANAGER';
+        res = await addTeamUser({
+          role: targetRole,
+          name: form.name || '',
+          email: form.email || '',
+          phone: form.phone || '+244 923 000 000',
+          password: form.password || '',
+          title: form.title || '',
+          condominiumId:
+            targetRole === 'TENANT_ADMIN'
+              ? null
+              : form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id,
+          setAsPrimarySyndic: form.setAsPrimarySyndic !== false,
+        });
+      } else if (modalType === 'resident') {
+        if (!form.name?.trim() || !form.unit?.trim()) {
+          setFormErr('Nome completo e unidade/fracção são obrigatórios.');
+          return;
+        }
+        if (form.password && String(form.password).trim().length < 6) {
+          setFormErr('A palavra-passe inicial deve ter pelo menos 6 caracteres.');
+          return;
+        }
+        res = await addResident({
+          name: form.name,
+          unit: form.unit,
+          role: form.role || 'Proprietário',
+          bi: form.bi || '006128490LA047',
+          phone: form.phone || '+244 923 000 000',
+          email: (form.email || '').trim(),
+          password: (form.password || '').trim(),
+          vehicle: form.vehicle || 'Sem viatura',
+          biometricStatus: form.biometricStatus || 'Pendente',
+        });
+      } else if (modalType === 'invoice') {
+        const selectedRes = residents.find((r) => r.id === form.residentId) || residents[0];
+        res = await addInvoice({
+          unit: form.unit || selectedRes?.unit || 'Bloco A • Apt 101',
+          residentName: form.residentName || selectedRes?.name || 'Condómino',
+          description: form.description || 'Quota Ordinária Mensal',
+          amountKz: form.amountKz || activeCondo?.monthlyFeeKz || 85000,
+          dueDate: form.dueDate || '2026-12-28',
+        });
+      } else if (modalType === 'access') {
+        if (!form.visitorName?.trim()) {
+          setFormErr('Informe o nome do visitante ou prestador.');
+          return;
+        }
+        res = await addAccessPass({
+          visitorName: form.visitorName,
+          documentBi: form.documentBi || '',
+          type: form.type || 'Visitante',
+          unit: isResident && activeResident ? activeResident.unit : form.unit || residents[0]?.unit || 'Bloco A • Apt 204',
+          authorizedBy:
+            isResident && activeResident
+              ? activeResident.name
+              : form.authorizedBy || activeCondo?.syndicName || 'Portaria',
+          gate: form.gate || 'Portaria Principal (QR)',
+        });
+      } else if (modalType === 'reservation') {
+        res = await addReservation({
+          area: form.area || 'Salão de Festas Principal',
+          unit: isResident && activeResident ? activeResident.unit : form.unit || residents[0]?.unit || 'Bloco A • Apt 204',
+          residentName:
+            isResident && activeResident
+              ? activeResident.name
+              : form.residentName || residents[0]?.name || 'Morador',
+          date: form.date || '2026-12-27',
+          slot: form.slot || '14:00 – 21:00',
+          feeKz: form.feeKz ?? 25000,
+          status: isResident ? 'Pendente' : 'Confirmada',
+        });
+      } else if (modalType === 'ticket') {
+        if (!form.title?.trim()) {
+          setFormErr('Informe o título da manutenção ou ocorrência.');
+          return;
+        }
+        res = await addTicket({
+          title: form.title,
+          category: form.category || 'Manutenção Predial',
+          location:
+            isResident && activeResident
+              ? form.location || activeResident.unit
+              : form.location || 'Áreas Comuns',
+          priority: form.priority || 'Média',
+          assignee: isResident ? 'Equipa Técnica Interna' : form.assignee || 'Equipa Técnica Interna',
+        });
+      } else if (modalType === 'announcement') {
+        if (!form.title?.trim() || !form.body?.trim()) {
+          setFormErr('Assunto e mensagem do comunicado são obrigatórios.');
+          return;
+        }
+        res = await addAnnouncement({
+          title: form.title,
+          channel: form.channel || 'KONDO Morador + WhatsApp',
+          audience: form.audience || 'Todos os moradores',
+          body: form.body,
+        });
       }
-      await addCondominium({
-        name: form.name,
-        code: form.code || 'KND-04',
-        location: form.location || 'Luanda Sul — Angola',
-        nif: form.nif || activeOrg.nif,
-        totalUnits: form.totalUnits || 80,
-        occupiedUnits: form.occupiedUnits || 65,
-        monthlyFeeKz: form.monthlyFeeKz || 75000,
-        syndicName: form.syndicName || 'Síndico a definir',
-        syndicPhone: form.syndicPhone || '+244 923 000 000',
-        syndicEmail: form.syndicEmail || '',
-        syndicPassword: form.syndicPassword || '',
-      });
-    } else if (modalType === 'team_user') {
-      const targetRole = form.role || 'CONDO_MANAGER';
-      const res = await addTeamUser({
-        role: targetRole,
-        name: form.name || '',
-        email: form.email || '',
-        phone: form.phone || '+244 923 000 000',
-        password: form.password || '',
-        title: form.title || '',
-        condominiumId:
-          targetRole === 'TENANT_ADMIN'
-            ? null
-            : form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id,
-        setAsPrimarySyndic: form.setAsPrimarySyndic !== false,
-      });
+
       if (res && !res.ok) {
-        setFormErr(res.error || 'Não foi possível criar o perfil.');
+        setFormErr(res.error || 'Não foi possível concluir o registo.');
         return;
       }
-    } else if (modalType === 'resident') {
-      if (!form.name || !form.unit) return;
-      addResident({
-        name: form.name,
-        unit: form.unit,
-        role: form.role || 'Proprietário',
-        bi: form.bi || '006128490LA047',
-        phone: form.phone || '+244 923 000 000',
-        email: form.email || 'residente@kondo.co.ao',
-        vehicle: form.vehicle || 'Sem viatura',
-        biometricStatus: form.biometricStatus || 'Pendente',
-      });
-    } else if (modalType === 'invoice') {
-      const selectedRes = residents.find((r) => r.id === form.residentId) || residents[0];
-      addInvoice({
-        unit: form.unit || selectedRes?.unit || 'Bloco A • Apt 101',
-        residentName: form.residentName || selectedRes?.name || 'Condómino',
-        description: form.description || 'Quota Ordinária Mensal',
-        amountKz: form.amountKz || activeCondo?.monthlyFeeKz || 85000,
-        dueDate: form.dueDate || '2026-12-28',
-      });
-    } else if (modalType === 'access') {
-      if (!form.visitorName) return;
-      addAccessPass({
-        visitorName: form.visitorName,
-        documentBi: form.documentBi || '',
-        type: form.type || 'Visitante',
-        unit: isResident && activeResident ? activeResident.unit : form.unit || residents[0]?.unit || 'Bloco A • Apt 204',
-        authorizedBy:
-          isResident && activeResident
-            ? activeResident.name
-            : form.authorizedBy || activeCondo?.syndicName || 'Portaria',
-        gate: form.gate || 'Portaria Principal (QR)',
-      });
-    } else if (modalType === 'reservation') {
-      addReservation({
-        area: form.area || 'Salão de Festas Principal',
-        unit: isResident && activeResident ? activeResident.unit : form.unit || residents[0]?.unit || 'Bloco A • Apt 204',
-        residentName:
-          isResident && activeResident
-            ? activeResident.name
-            : form.residentName || residents[0]?.name || 'Morador',
-        date: form.date || '2026-12-27',
-        slot: form.slot || '14:00 – 21:00',
-        feeKz: form.feeKz ?? 25000,
-        status: isResident ? 'Pendente' : 'Confirmada',
-      });
-    } else if (modalType === 'ticket') {
-      if (!form.title) return;
-      addTicket({
-        title: form.title,
-        category: form.category || 'Manutenção Predial',
-        location:
-          isResident && activeResident
-            ? form.location || activeResident.unit
-            : form.location || 'Áreas Comuns',
-        priority: form.priority || 'Média',
-        assignee: isResident ? 'Equipa Técnica Interna' : form.assignee || 'Equipa Técnica Interna',
-      });
-    } else if (modalType === 'announcement') {
-      if (!form.title || !form.body) return;
-      addAnnouncement({
-        title: form.title,
-        channel: form.channel || 'KONDO Morador + WhatsApp',
-        audience: form.audience || 'Todos os moradores',
-        body: form.body,
-      });
+
+      setForm({});
+      setFormErr('');
+      onClose();
+    } finally {
+      setSubmitting(false);
     }
-    handleClose();
   };
 
   const titles = {
@@ -472,15 +515,27 @@ export function AdminModals({ modalType, onClose }) {
                   />
                 </div>
               </div>
-              <div className="ka-field">
-                <label>E-mail</label>
-                <input
-                  className="ka-input"
-                  type="email"
-                  placeholder="morador@email.co.ao"
-                  value={form.email || ''}
-                  onChange={(e) => set('email', e.target.value)}
-                />
+              <div className="ka-form-grid">
+                <div className="ka-field">
+                  <label>E-mail de Login</label>
+                  <input
+                    className="ka-input"
+                    type="email"
+                    placeholder="morador@email.co.ao"
+                    value={form.email || ''}
+                    onChange={(e) => set('email', e.target.value)}
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Senha Inicial (opcional)</label>
+                  <input
+                    className="ka-input"
+                    type="text"
+                    placeholder="Padrão: kondo123"
+                    value={form.password || ''}
+                    onChange={(e) => set('password', e.target.value)}
+                  />
+                </div>
               </div>
             </>
           )}
@@ -761,11 +816,11 @@ export function AdminModals({ modalType, onClose }) {
           )}
 
           <div className="ka-modal-foot">
-            <button type="button" className="ka-btn ka-btn-outline" onClick={handleClose}>
+            <button type="button" className="ka-btn ka-btn-outline" onClick={handleClose} disabled={submitting}>
               Cancelar
             </button>
-            <button type="submit" className="ka-btn ka-btn-teal">
-              Confirmar e Guardar
+            <button type="submit" className="ka-btn ka-btn-teal" disabled={submitting}>
+              {submitting ? 'A guardar...' : 'Confirmar e Guardar'}
             </button>
           </div>
         </form>

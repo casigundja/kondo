@@ -92,7 +92,7 @@ const KondoContext = createContext(null);
 export function KondoStoreProvider({ children }) {
   const [state, setState] = useState(loadInitialState);
   const [toasts, setToasts] = useState([]);
-  const [dbMode, setDbMode] = useState('checking'); // 'checking' | 'postgres' | 'local'
+  const [dbMode, setDbMode] = useState('checking'); // 'checking' | 'd1' | 'local'
 
   const notify = useCallback((message, tone = 'success') => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -143,7 +143,7 @@ export function KondoStoreProvider({ children }) {
         const health = await kondoApi.health();
         if (!alive) return;
         if (health.ok && health.data?.connected) {
-          setDbMode('postgres');
+          setDbMode('d1');
           const restored = await hydrateFromServer();
           if (!restored && alive) {
             // Backend is live, no valid HttpOnly session cookie -> clear stale local session
@@ -317,13 +317,16 @@ export function KondoStoreProvider({ children }) {
   // CRUD Mutations (Cloudflare D1-first when connected, local fallback if static preview)
   const addCondominium = useCallback(
     async (payload) => {
-      if (!canPerformAction(state.activeRole, 'create_condo')) return;
+      if (!canPerformAction(state.activeRole, 'create_condo')) {
+        return { ok: false, error: 'Apenas o KONDO Admin pode criar condomínios.' };
+      }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createCondominium(payload);
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao criar condomínio no banco.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao criar condomínio no banco.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const created = res.data.condominium;
         const syndicUser = res.data.syndicUser || null;
@@ -338,7 +341,7 @@ export function KondoStoreProvider({ children }) {
             ? `Condomínio "${created.name}" criado e login do Síndico (${syndicUser.email}) ativado no Cloudflare D1.`
             : `Condomínio "${created.name}" guardado no Cloudflare D1.`
         );
-        return;
+        return { ok: true, condominium: created };
       }
 
       const id = `condo_${Date.now()}`;
@@ -370,6 +373,7 @@ export function KondoStoreProvider({ children }) {
         activeCondoId: id,
       }));
       notify(`Condomínio "${newCondo.name}" criado na carteira ${activeOrg.name}.`);
+      return { ok: true, condominium: newCondo };
     },
     [dbMode, state.activeRole, activeOrg, notify]
   );
@@ -378,7 +382,7 @@ export function KondoStoreProvider({ children }) {
     async (condoId, moduleKey) => {
       if (!canPerformAction(state.activeRole, 'toggle_module')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.toggleModule(condoId, moduleKey);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar módulo.', 'info');
@@ -408,7 +412,7 @@ export function KondoStoreProvider({ children }) {
 
   const refreshAuditLogs = useCallback(async () => {
     if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
-    if (dbMode === 'postgres') {
+    if (dbMode === 'd1') {
       const res = await kondoApi.getAuditLogs();
       if (!res.ok) {
         notify(res.data?.error || 'Erro ao atualizar registo de auditoria.', 'info');
@@ -428,7 +432,7 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'edit_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode editar condomínios.' };
       }
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateCondominium(condoId, payload);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao atualizar condomínio.';
@@ -475,7 +479,7 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'archive_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode arquivar ou reativar condomínios.' };
       }
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.toggleArchiveCondominium(condoId);
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível arquivar o condomínio.';
@@ -525,7 +529,7 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'delete_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode excluir condomínios.' };
       }
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.deleteCondominium(condoId, confirmCode);
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível excluir o condomínio.';
@@ -565,7 +569,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: false, error: 'Apenas o KONDO Admin pode cadastrar utilizadores da equipa.' };
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createTeamUser(payload);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao cadastrar utilizador.';
@@ -620,7 +624,7 @@ export function KondoStoreProvider({ children }) {
     async (userId) => {
       if (!canPerformAction(state.activeRole, 'manage_team')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.toggleTeamUserStatus(userId);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao alterar estado da conta.', 'info');
@@ -655,7 +659,7 @@ export function KondoStoreProvider({ children }) {
     async (userId, newPassword) => {
       if (!canPerformAction(state.activeRole, 'manage_team')) return { ok: false };
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.resetTeamUserPassword(userId, newPassword);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao redefinir palavra-passe.';
@@ -678,7 +682,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: false, error: 'Apenas o KONDO Admin pode editar utilizadores.' };
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateTeamUser(userId, payload);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao atualizar utilizador.';
@@ -754,7 +758,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: false, error: msg };
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.deleteTeamUser(userId);
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível excluir o utilizador.';
@@ -800,21 +804,26 @@ export function KondoStoreProvider({ children }) {
 
   const addResident = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'manage_residents')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'manage_residents')) {
+        return { ok: false, error: 'Sem permissão para registar moradores.' };
+      }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createResident({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao registar morador.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao registar morador.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const created = res.data.resident;
+        const createdUser = res.data.user || null;
         setState((cur) => ({
           ...cur,
           residents: reconcileResidentsFinancialStatus([created, ...cur.residents], cur.invoices),
+          teamUsers: createdUser ? [createdUser, ...cur.teamUsers] : cur.teamUsers,
         }));
         notify(`Morador ${created.name} guardado no Cloudflare D1 (acesso pronto no /login).`);
-        return;
+        return { ok: true, resident: created, user: createdUser };
       }
 
       const newRes = {
@@ -824,10 +833,10 @@ export function KondoStoreProvider({ children }) {
         unit: payload.unit.trim(),
         name: payload.name.trim(),
         role: payload.role || 'Proprietário',
-        bi: payload.bi.trim() || '005812940LA045',
-        phone: payload.phone.trim() || '+244 923 000 000',
-        email: payload.email.trim().toLowerCase() || 'morador@kondo.co.ao',
-        vehicle: payload.vehicle.trim() || 'Sem viatura',
+        bi: (payload.bi || '').trim() || '005812940LA045',
+        phone: (payload.phone || '').trim() || '+244 923 000 000',
+        email: (payload.email || '').trim().toLowerCase() || `morador.${Date.now()}@kondo.co.ao`,
+        vehicle: (payload.vehicle || '').trim() || 'Sem viatura',
         biometricStatus: payload.biometricStatus || 'Pendente',
         financialStatus: 'Em dia',
       };
@@ -836,6 +845,7 @@ export function KondoStoreProvider({ children }) {
         residents: reconcileResidentsFinancialStatus([newRes, ...cur.residents], cur.invoices),
       }));
       notify(`Morador ${newRes.name} registado na unidade ${newRes.unit}.`);
+      return { ok: true, resident: newRes };
     },
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
@@ -844,7 +854,7 @@ export function KondoStoreProvider({ children }) {
     async (resId) => {
       if (!canPerformAction(state.activeRole, 'manage_residents')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.toggleBiometric(resId);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar biometria.', 'info');
@@ -880,7 +890,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: false, error: 'Sem permissão para editar moradores.' };
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateResident(resId, payload);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao atualizar morador.';
@@ -936,7 +946,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: false, error: 'Sem permissão para excluir moradores.' };
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.deleteResident(resId);
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível excluir o morador.';
@@ -995,13 +1005,16 @@ export function KondoStoreProvider({ children }) {
 
   const addInvoice = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'create_invoice')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_invoice')) {
+        return { ok: false, error: 'Sem permissão para emitir cobranças.' };
+      }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createInvoice({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao emitir cobrança.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao emitir cobrança.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const created = res.data.invoice;
         setState((cur) => {
@@ -1013,7 +1026,7 @@ export function KondoStoreProvider({ children }) {
           };
         });
         notify(`Referência Multicaixa ${created.reference} gravada no Cloudflare D1.`);
-        return;
+        return { ok: true, invoice: created };
       }
 
       const newInv = {
@@ -1040,6 +1053,7 @@ export function KondoStoreProvider({ children }) {
         };
       });
       notify(`Referência Multicaixa ${newInv.reference} emitida via KONDO Pay.`);
+      return { ok: true, invoice: newInv };
     },
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
@@ -1053,7 +1067,7 @@ export function KondoStoreProvider({ children }) {
       return;
     }
 
-    if (dbMode === 'postgres') {
+    if (dbMode === 'd1') {
       const res = await kondoApi.emitMonthlyBatch(activeCondo.id);
       if (!res.ok) {
         notify(res.data?.error || 'Erro ao emitir lote.', 'info');
@@ -1113,7 +1127,7 @@ export function KondoStoreProvider({ children }) {
         return;
       }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateInvoiceStatus(invoiceId, status);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar pagamento.', 'info');
@@ -1165,20 +1179,23 @@ export function KondoStoreProvider({ children }) {
 
   const addAccessPass = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'create_access_pass')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_access_pass')) {
+        return { ok: false, error: 'Sem permissão para emitir Passes QR.' };
+      }
       const isResident = state.activeRole === 'RESIDENT_OWNER';
-      if (isResident && !activeResident) return;
+      if (isResident && !activeResident) return { ok: false, error: 'Unidade do morador não encontrada.' };
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createAccessPass({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao gerar Passe QR.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao gerar Passe QR.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const entry = res.data.accessLog;
         setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
         notify(`Passe QR ${entry.qrCode} gravado no Cloudflare D1 para ${entry.visitorName}.`);
-        return;
+        return { ok: true, accessLog: entry };
       }
 
       const now = new Date();
@@ -1199,6 +1216,7 @@ export function KondoStoreProvider({ children }) {
       };
       setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
       notify(`Passe QR ${entry.qrCode} gerado para ${entry.visitorName}.`);
+      return { ok: true, accessLog: entry };
     },
     [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
@@ -1207,7 +1225,7 @@ export function KondoStoreProvider({ children }) {
     async (accessId, nextStatus) => {
       if (!canPerformAction(state.activeRole, 'operate_gate')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateAccessStatus(accessId, nextStatus);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar portaria.', 'info');
@@ -1233,15 +1251,18 @@ export function KondoStoreProvider({ children }) {
 
   const addReservation = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'create_reservation')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_reservation')) {
+        return { ok: false, error: 'Sem permissão para criar reservas.' };
+      }
       const isResident = state.activeRole === 'RESIDENT_OWNER';
-      if (isResident && !activeResident) return;
+      if (isResident && !activeResident) return { ok: false, error: 'Unidade do morador não encontrada.' };
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createReservation({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao criar reserva.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao criar reserva.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const rsv = res.data.reservation;
         setState((cur) => ({ ...cur, reservations: [rsv, ...cur.reservations] }));
@@ -1250,7 +1271,7 @@ export function KondoStoreProvider({ children }) {
             ? `Pedido de reserva de "${rsv.area}" enviado para aprovação do Síndico.`
             : `Reserva de "${rsv.area}" confirmada no Cloudflare D1.`
         );
-        return;
+        return { ok: true, reservation: rsv };
       }
 
       const rsv = {
@@ -1271,6 +1292,7 @@ export function KondoStoreProvider({ children }) {
           ? `Pedido de reserva de "${rsv.area}" enviado para aprovação do Síndico.`
           : `Reserva de "${rsv.area}" confirmada para ${rsv.unit}.`
       );
+      return { ok: true, reservation: rsv };
     },
     [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
@@ -1279,7 +1301,7 @@ export function KondoStoreProvider({ children }) {
     async (rsvId, status) => {
       if (!canPerformAction(state.activeRole, 'approve_reservation')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.updateReservationStatus(rsvId, status);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar reserva.', 'info');
@@ -1305,19 +1327,22 @@ export function KondoStoreProvider({ children }) {
 
   const addTicket = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'create_ticket')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_ticket')) {
+        return { ok: false, error: 'Sem permissão para abrir ocorrências.' };
+      }
       const isResident = state.activeRole === 'RESIDENT_OWNER';
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createTicket({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao abrir ocorrência.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao abrir ocorrência.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const tkt = res.data.ticket;
         setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
         notify(`Ocorrência "${tkt.title}" gravada no Cloudflare D1.`);
-        return;
+        return { ok: true, ticket: tkt };
       }
 
       const tkt = {
@@ -1334,6 +1359,7 @@ export function KondoStoreProvider({ children }) {
       };
       setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
       notify(`Ordem de serviço "${tkt.title}" aberta no KONDO Síndico.`);
+      return { ok: true, ticket: tkt };
     },
     [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
@@ -1342,7 +1368,7 @@ export function KondoStoreProvider({ children }) {
     async (ticketId) => {
       if (!canPerformAction(state.activeRole, 'cycle_ticket')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.cycleTicket(ticketId);
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao avançar ocorrência.', 'info');
@@ -1373,18 +1399,21 @@ export function KondoStoreProvider({ children }) {
 
   const addAnnouncement = useCallback(
     async (payload) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'create_announcement')) return;
+      if (!activeCondo || !canPerformAction(state.activeRole, 'create_announcement')) {
+        return { ok: false, error: 'Sem permissão para publicar comunicados.' };
+      }
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.createAnnouncement({ ...payload, condominiumId: activeCondo.id });
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao enviar comunicado.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao enviar comunicado.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const ann = res.data.announcement;
         setState((cur) => ({ ...cur, announcements: [ann, ...cur.announcements] }));
         notify(`Comunicado publicado no Cloudflare D1 para ${ann.audience}.`);
-        return;
+        return { ok: true, announcement: ann };
       }
 
       const ann = {
@@ -1400,6 +1429,7 @@ export function KondoStoreProvider({ children }) {
       };
       setState((cur) => ({ ...cur, announcements: [ann, ...cur.announcements] }));
       notify(`Comunicado enviado para ${ann.audience}.`);
+      return { ok: true, announcement: ann };
     },
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
@@ -1408,7 +1438,7 @@ export function KondoStoreProvider({ children }) {
     async (provider) => {
       if (!activeCondo || !canPerformAction(state.activeRole, 'request_service')) return;
 
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.orderService({
           name: provider.name,
           category: provider.category,
@@ -1455,7 +1485,7 @@ export function KondoStoreProvider({ children }) {
 
   const loginWithCredentials = useCallback(
     async (identifier, password, rememberMe = true) => {
-      if (dbMode === 'postgres') {
+      if (dbMode === 'd1') {
         const res = await kondoApi.login(identifier, password, rememberMe);
         if (!res.ok) {
           return { ok: false, error: res.data?.error || 'Credenciais inválidas.' };
@@ -1530,14 +1560,11 @@ export function KondoStoreProvider({ children }) {
 
   const registerResidentAccount = useCallback(
     async (payload) => {
-      if (dbMode === 'postgres') {
-        const res = await kondoApi.register(payload);
-        if (!res.ok) {
-          return { ok: false, error: res.data?.error || 'Não foi possível criar a conta.' };
-        }
-        await hydrateFromServer();
-        notify(`Conta criada no Cloudflare D1! Bem-vindo ao KONDO Morador.`, 'success');
-        return { ok: true, user: res.data.user };
+      if (dbMode === 'd1') {
+        return {
+          ok: false,
+          error: 'O cadastro de contas é realizado exclusivamente pela administração do condomínio.',
+        };
       }
 
       const targetCondo =
@@ -1610,11 +1637,11 @@ export function KondoStoreProvider({ children }) {
       notify(`Conta criada! Bem-vindo ao KONDO Morador (${newRes.unit}).`, 'success');
       return { ok: true, user: sessionObj };
     },
-    [dbMode, hydrateFromServer, state.condominiums, state.residents, state.organizations, notify]
+    [dbMode, state.condominiums, state.residents, state.organizations, notify]
   );
 
   const logout = useCallback(async () => {
-    if (dbMode === 'postgres') {
+    if (dbMode === 'd1') {
       await kondoApi.logout().catch(() => {});
     }
     setState((cur) => ({ ...cur, sessionUser: null }));
@@ -1623,7 +1650,7 @@ export function KondoStoreProvider({ children }) {
 
   const resetDemoData = useCallback(() => {
     if (!canPerformAction(state.activeRole, 'create_condo')) return;
-    if (dbMode === 'postgres') {
+    if (dbMode === 'd1') {
       hydrateFromServer();
       notify('Dados recarregados do Cloudflare D1.', 'info');
       return;
