@@ -60,7 +60,7 @@ describe('Cloudflare Worker Edge (worker/index.js) & Cabeçalhos de Segurança',
     const res = await worker.fetch(new Request('https://kondo.casimirogundja.workers.dev/login'), fakeEnv);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
-    assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
+    assert.equal(res.headers.get('X-Frame-Options'), 'SAMEORIGIN');
     assert.equal(res.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
     assert.match(res.headers.get('Permissions-Policy') || '', /camera=\(\)/);
     assert.match(res.headers.get('Strict-Transport-Security') || '', /max-age=31536000/);
@@ -77,7 +77,7 @@ describe('Cloudflare Worker Edge (worker/index.js) & Cabeçalhos de Segurança',
       { DB: fakeD1 }
     );
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
+    assert.equal(res.headers.get('X-Frame-Options'), 'SAMEORIGIN');
     const json = await res.json();
     assert.equal(json.connected, true);
     assert.equal(json.engine, 'cloudflare-d1');
@@ -86,7 +86,7 @@ describe('Cloudflare Worker Edge (worker/index.js) & Cabeçalhos de Segurança',
 
   it('withSecurityHeaders omite HSTS em HTTP local mas mantém demais cabeçalhos', () => {
     const wrapped = withSecurityHeaders(new Response('ok'), 'http://localhost:5173/');
-    assert.equal(wrapped.headers.get('X-Frame-Options'), 'DENY');
+    assert.equal(wrapped.headers.get('X-Frame-Options'), 'SAMEORIGIN');
     assert.equal(wrapped.headers.get('Strict-Transport-Security'), null);
   });
 });

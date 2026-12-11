@@ -13,6 +13,9 @@ const KondoAdminApp = lazy(() =>
 const KondoLoginPage = lazy(() =>
   import('./admin/views/KondoLoginPage').then((m) => ({ default: m.KondoLoginPage }))
 );
+const KondoShowcasePage = lazy(() =>
+  import('./components/KondoShowcasePage').then((m) => ({ default: m.KondoShowcasePage }))
+);
 
 function RouteLoadingScreen() {
   return (
@@ -53,9 +56,15 @@ function detectRoute() {
   if (typeof window === 'undefined') return 'site';
   const path = window.location.pathname || '';
   const hash = window.location.hash || '';
+  if (path.startsWith('/demo') || hash.startsWith('#/demo')) return 'demo';
   if (path.startsWith('/login') || hash.startsWith('#/login')) return 'login';
   if (path.startsWith('/admin') || hash.startsWith('#/admin')) return 'admin';
   return 'site';
+}
+
+function isEmbedMode() {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('embed') === '1';
 }
 
 function LandingPage({ onOpenLogin }) {
@@ -129,6 +138,7 @@ function AppRouter() {
 
   const awaitingSessionCheck = route === 'admin' && !sessionUser && dbMode === 'checking';
   const effectiveRoute = route === 'admin' && !sessionUser && !awaitingSessionCheck ? 'login' : route;
+  const embedded = isEmbedMode();
 
   return (
     <>
@@ -136,6 +146,9 @@ function AppRouter() {
         <RouteLoadingScreen />
       ) : (
         <Suspense fallback={<RouteLoadingScreen />}>
+          {effectiveRoute === 'demo' && (
+            <KondoShowcasePage onNavigateSite={openSite} onOpenLogin={openLogin} />
+          )}
           {effectiveRoute === 'login' && (
             <KondoLoginPage onNavigateSite={openSite} onAuthenticated={openAdmin} />
           )}
@@ -145,11 +158,13 @@ function AppRouter() {
           {effectiveRoute === 'site' && <LandingPage onOpenLogin={openLogin} />}
         </Suspense>
       )}
-      <KondoAiChatWidget
-        route={effectiveRoute}
-        onOpenAdmin={sessionUser ? openAdmin : openLogin}
-        onOpenSite={openSite}
-      />
+      {!embedded && effectiveRoute !== 'demo' && (
+        <KondoAiChatWidget
+          route={effectiveRoute}
+          onOpenAdmin={sessionUser ? openAdmin : openLogin}
+          onOpenSite={openSite}
+        />
+      )}
     </>
   );
 }

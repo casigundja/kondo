@@ -1364,6 +1364,7 @@ export function DesktopView({ v }) {
                 <a href="#marketplace">Marketplace</a>
                 <a href="#desafios">Um só KONDO</a>
                 <a href="#numeros">Resultados</a>
+                <a href="/demo">Ver apresentação</a>
               </nav>
             </div>
 
