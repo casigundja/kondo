@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Briefcase,
   Building2,
   Calendar,
@@ -114,7 +115,11 @@ export function AdminShell({
     sessionUser,
     invoices,
     accessLogs,
+    reservations,
     tickets,
+    announcements,
+    parcels,
+    assemblies,
     toasts,
     dismissToast,
     switchOrganization,
@@ -122,6 +127,47 @@ export function AdminShell({
   } = useKondoStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef(null);
+  const seenStorageKey = `kondo_notif_seen_${sessionUser?.id || activeRole}`;
+  const [seenState, setSeenState] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(seenStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return { key: seenStorageKey, ids: Array.isArray(parsed) ? parsed : [] };
+    } catch {
+      return { key: seenStorageKey, ids: [] };
+    }
+  });
+  const seenIds = useMemo(() => {
+    if (seenState.key === seenStorageKey) return seenState.ids;
+    try {
+      const raw = window.localStorage.getItem(seenStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [seenState, seenStorageKey]);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    const onDown = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [notifOpen]);
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem('kondo_sidebar_collapsed') === '1';
@@ -162,6 +208,175 @@ export function AdminShell({
           a.status !== 'Saída registada'
       ).length
     : 0;
+
+  const waitingParcelsList = useMemo(
+    () =>
+      isResident && activeResident
+        ? (parcels || []).filter(
+            (p) => (p.unit === activeResident.unit || p.resident_id === activeResident.id) && p.status !== 'Entregue'
+          )
+        : (parcels || []).filter((p) => p.status !== 'Entregue'),
+    [isResident, activeResident, parcels]
+  );
+
+  const unvotedOpenAssemblies = useMemo(
+    () =>
+      !isConcierge
+        ? (assemblies || []).filter((a) => a.status === 'Aberta' && !a.myVote)
+        : [],
+    [isConcierge, assemblies]
+  );
+
+  const communityBadgeCount = isResident
+    ? waitingParcelsList.length + unvotedOpenAssemblies.length
+    : waitingParcelsList.length;
+
+  const notifications = useMemo(() => {
+    const items = [];
+    if (isResident) {
+      waitingParcelsList.slice(0, 3).forEach((p) => {
+        items.push({
+          id: `pcl_${p.id}`,
+          title: 'Encomenda na Portaria',
+          detail: `${p.description} • PIN: ${p.pickupCode}`,
+          target: 'community_hub',
+          tone: 'teal',
+        });
+      });
+      unvotedOpenAssemblies.slice(0, 2).forEach((a) => {
+        items.push({
+          id: `asm_${a.id}`,
+          title: 'Assembleia aberta para voto',
+          detail: a.title,
+          target: 'community_hub',
+          tone: 'mint',
+        });
+      });
+      if (myUnpaidCount > 0) {
+        items.push({
+          id: `pay_${myUnpaidCount}`,
+          title: `${myUnpaidCount} quota(s) por regularizar`,
+          detail: 'Consulte o extrato Multicaixa Express.',
+          target: 'resident_pay',
+          tone: 'warn',
+        });
+      }
+      (announcements || []).slice(0, 3).forEach((a) => {
+        items.push({
+          id: `ann_${a.id}`,
+          title: a.title,
+          detail: `${a.date} • ${a.channel}`,
+          target: 'resident_community',
+          tone: 'navy',
+        });
+      });
+    } else if (isConcierge) {
+      waitingParcelsList.slice(0, 4).forEach((p) => {
+        items.push({
+          id: `pcl_${p.id}`,
+          title: `Encomenda pendente — ${p.unit}`,
+          detail: `${p.recipientName} • ${p.description}`,
+          target: 'community_hub',
+          tone: 'warn',
+        });
+      });
+      if (openTicketsCount > 0) {
+        items.push({
+          id: `tkt_${openTicketsCount}`,
+          title: `${openTicketsCount} ocorrência(s) em aberto`,
+          detail: 'Verifique a lista de portaria.',
+          target: 'operations',
+          tone: 'teal',
+        });
+      }
+    } else {
+      const pendingRsv = (reservations || []).filter((r) => r.status === 'Pendente').length;
+      if (overdueCount > 0) {
+        items.push({
+          id: `ovd_${overdueCount}`,
+          title: `${overdueCount} quota(s) em atraso`,
+          detail: 'Abra KONDO Pay para acompanhar cobranças.',
+          target: 'finance',
+          tone: 'err',
+        });
+      }
+      if (pendingRsv > 0) {
+        items.push({
+          id: `rsv_${pendingRsv}`,
+          title: `${pendingRsv} reserva(s) pendente(s)`,
+          detail: 'Aguardando aprovação em KONDO Síndico.',
+          target: 'operations',
+          tone: 'warn',
+        });
+      }
+      if (waitingParcelsList.length > 0) {
+        items.push({
+          id: `pcl_adm_${waitingParcelsList.length}`,
+          title: `${waitingParcelsList.length} encomenda(s) por levantar`,
+          detail: 'Gestão disponível em Encomendas & Docs.',
+          target: 'community_hub',
+          tone: 'teal',
+        });
+      }
+      if (unvotedOpenAssemblies.length > 0) {
+        items.push({
+          id: `asm_adm_${unvotedOpenAssemblies.length}`,
+          title: `${unvotedOpenAssemblies.length} assembleia(s) aberta(s)`,
+          detail: 'Acompanhe os votos em tempo real.',
+          target: 'community_hub',
+          tone: 'mint',
+        });
+      }
+      if (openTicketsCount > 0) {
+        items.push({
+          id: `tkt_adm_${openTicketsCount}`,
+          title: `${openTicketsCount} manutenção(ões) aberta(s)`,
+          detail: 'Incluindo pedidos de KONDO Services.',
+          target: 'operations',
+          tone: 'navy',
+        });
+      }
+    }
+    return items.slice(0, 8);
+  }, [
+    isResident,
+    isConcierge,
+    waitingParcelsList,
+    unvotedOpenAssemblies,
+    myUnpaidCount,
+    announcements,
+    openTicketsCount,
+    reservations,
+    overdueCount,
+  ]);
+
+  const unreadNotifCount = notifications.filter((n) => !seenIds.includes(n.id)).length;
+
+  const markAllNotificationsRead = () => {
+    const next = Array.from(new Set([...seenIds, ...notifications.map((n) => n.id)])).slice(-60);
+    setSeenState({ key: seenStorageKey, ids: next });
+    try {
+      window.localStorage.setItem(seenStorageKey, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleNotificationClick = (item) => {
+    if (!seenIds.includes(item.id)) {
+      const next = [...seenIds, item.id].slice(-60);
+      setSeenState({ key: seenStorageKey, ids: next });
+      try {
+        window.localStorage.setItem(seenStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setNotifOpen(false);
+    if (canSee(item.target)) {
+      setActiveTab(item.target);
+    }
+  };
 
   const meta = VIEW_META[activeTab] || VIEW_META[roleConfig.defaultTab] || VIEW_META.dashboard;
   const primaryAction = getPrimaryAction(activeRole, activeTab);
@@ -338,6 +553,7 @@ export function AdminShell({
                 >
                   <Package size={17} />
                   <span>Encomendas &amp; Docs</span>
+                  {communityBadgeCount > 0 && <span className="ka-nav-pill">{communityBadgeCount}</span>}
                 </button>
               )}
             </div>
@@ -530,6 +746,56 @@ export function AdminShell({
                 />
               </label>
             )}
+
+            <div ref={notifRef} className="ka-notif-wrap">
+              <button
+                type="button"
+                className="ka-notif-btn"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Abrir notificações"
+                aria-expanded={notifOpen}
+                title="Notificações"
+              >
+                <Bell size={17} />
+                {unreadNotifCount > 0 && (
+                  <span className="ka-notif-dot">
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="ka-notif-pop" role="dialog" aria-label="Central de Notificações">
+                  <div className="ka-notif-head">
+                    <strong>Notificações</strong>
+                    {unreadNotifCount > 0 && (
+                      <button type="button" className="ka-notif-clear" onClick={markAllNotificationsRead}>
+                        Marcar lidas
+                      </button>
+                    )}
+                  </div>
+                  <div className="ka-notif-list">
+                    {notifications.map((n) => {
+                      const isUnread = !seenIds.includes(n.id);
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={`ka-notif-item${isUnread ? ' unread' : ''}`}
+                          onClick={() => handleNotificationClick(n)}
+                        >
+                          <span className="ka-notif-title">{n.title}</span>
+                          <span className="ka-notif-sub">{n.detail}</span>
+                        </button>
+                      );
+                    })}
+                    {notifications.length === 0 && (
+                      <div className="ka-notif-empty">Tudo em dia! Sem notificações pendentes.</div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="ka-user-chip" title={sessionUser ? `${sessionUser.name} (${sessionUser.email})` : roleConfig.product}>
               <span className="ka-user-avatar">

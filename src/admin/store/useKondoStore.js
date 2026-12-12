@@ -174,6 +174,21 @@ export function KondoStoreProvider({ children }) {
     }
   }, [state]);
 
+  // Silent background sync every 30s (and on tab focus) so Admin, Síndico, Portaria & Morador stay aligned
+  useEffect(() => {
+    if (dbMode !== 'd1' || !state.sessionUser) return undefined;
+    const syncNow = () => {
+      if (document.hidden) return;
+      hydrateFromServer().catch(() => {});
+    };
+    const interval = setInterval(syncNow, 30000);
+    document.addEventListener('visibilitychange', syncNow);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', syncNow);
+    };
+  }, [dbMode, state.sessionUser, hydrateFromServer]);
+
   // Tenant & Condo context isolation
   const activeOrg = useMemo(
     () => state.organizations.find((o) => o.id === state.activeOrgId) || state.organizations[0],
