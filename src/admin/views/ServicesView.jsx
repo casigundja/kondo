@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Clock, MapPin, MessageCircle, Phone, Send, Star, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Send,
+  Star,
+  X,
+} from 'lucide-react';
 import { useKondoStore } from '../store/useKondoStore';
 
 function buildWhatsAppUrl(provider, condo, details, ticketId) {
@@ -21,10 +32,18 @@ function buildWhatsAppUrl(provider, condo, details, ticketId) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
-export function ServicesView({ searchQuery }) {
-  const { activeCondo, providers, requestProviderOrder } = useKondoStore();
+export function ServicesView({ searchQuery, onNavigate }) {
+  const {
+    activeRole,
+    activeCondo,
+    providers,
+    requestProviderOrder,
+    updateServiceProvider,
+  } = useKondoStore();
   const [catFilter, setCatFilter] = useState('Todos');
+  const canEdit = activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER';
 
+  // Solicitação de serviço
   const [selectedProvider, setSelectedProvider] = useState(null);
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
@@ -34,14 +53,31 @@ export function ServicesView({ searchQuery }) {
   const [submitting, setSubmitting] = useState(false);
   const [createdTicket, setCreatedTicket] = useState(null);
 
+  // Edição de fornecedor
+  const [editingProvider, setEditingProvider] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    category: '',
+    city: '',
+    responseSla: '',
+    phone: '',
+    priceHint: '',
+    rating: '4.8',
+    verified: true,
+  });
+  const [editError, setEditError] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+
   useEffect(() => {
-    if (!selectedProvider) return undefined;
+    if (!selectedProvider && !editingProvider) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !submitting) setSelectedProvider(null);
+      if (e.key !== 'Escape') return;
+      if (editingProvider && !editSaving) setEditingProvider(null);
+      else if (selectedProvider && !submitting) setSelectedProvider(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedProvider, submitting]);
+  }, [selectedProvider, submitting, editingProvider, editSaving]);
 
   const categories = useMemo(
     () => ['Todos', ...Array.from(new Set(providers.map((p) => p.category)))],
@@ -71,6 +107,21 @@ export function ServicesView({ searchQuery }) {
     setCreatedTicket(null);
   };
 
+  const openEditModal = (provider) => {
+    setEditingProvider(provider);
+    setEditForm({
+      name: provider.name || '',
+      category: provider.category || '',
+      city: provider.city || '',
+      responseSla: provider.responseSla || '',
+      phone: provider.phone || '',
+      priceHint: provider.priceHint || '',
+      rating: String(provider.rating ?? '4.8'),
+      verified: Boolean(provider.verified),
+    });
+    setEditError('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedProvider) return;
@@ -94,6 +145,27 @@ export function ServicesView({ searchQuery }) {
     setCreatedTicket(res.ticket);
   };
 
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingProvider) return;
+    if (!editForm.name.trim() || !editForm.category.trim() || !editForm.phone.trim()) {
+      setEditError('Nome, categoria e telefone são obrigatórios.');
+      return;
+    }
+    setEditError('');
+    setEditSaving(true);
+    const res = await updateServiceProvider(editingProvider.id, {
+      ...editForm,
+      rating: Number(editForm.rating) || 4.8,
+    });
+    setEditSaving(false);
+    if (!res?.ok) {
+      setEditError(res?.error || 'Não foi possível guardar as alterações.');
+      return;
+    }
+    setEditingProvider(null);
+  };
+
   const waUrl = selectedProvider && createdTicket
     ? buildWhatsAppUrl(
         selectedProvider,
@@ -113,6 +185,12 @@ export function ServicesView({ searchQuery }) {
             <strong>KONDO Síndico</strong> e envio rápido por WhatsApp.
           </p>
         </div>
+        {onNavigate && (
+          <button type="button" className="ka-btn ka-btn-outline" onClick={() => onNavigate('operations')}>
+            Acompanhar Pedidos
+            <ArrowUpRight size={15} />
+          </button>
+        )}
       </div>
 
       <div className="ka-filter-bar">
@@ -185,14 +263,28 @@ export function ServicesView({ searchQuery }) {
                 {p.priceHint}
               </div>
 
-              <button
-                type="button"
-                className="ka-btn ka-btn-teal"
-                style={{ marginTop: 'auto', width: '100%' }}
-                onClick={() => openOrderModal(p)}
-              >
-                <Send size={14} /> Solicitar Serviço para o Condomínio
-              </button>
+              <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-teal"
+                  style={{ flex: 1 }}
+                  onClick={() => openOrderModal(p)}
+                >
+                  <Send size={14} /> Solicitar Serviço
+                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="ka-btn ka-btn-outline"
+                    onClick={() => openEditModal(p)}
+                    aria-label={`Editar ${p.name}`}
+                    title="Editar fornecedor"
+                  >
+                    <Pencil size={14} />
+                    Editar
+                  </button>
+                )}
+              </div>
             </div>
           </article>
         ))}
@@ -313,19 +405,34 @@ export function ServicesView({ searchQuery }) {
                   <div>
                     <strong>Ordem gravada em Manutenções (Cloudflare D1).</strong>
                     <div style={{ fontSize: '12px', color: '#425971', marginTop: '3px' }}>
-                      Já pode acompanhar o estado em <strong>KONDO Síndico → Ordens de Manutenção</strong> e enviar agora a mensagem pronta ao fornecedor.
+                      Acompanhe e avance o estado (<strong>Aberta → Em andamento → Concluída</strong>) em{' '}
+                      <strong>KONDO Síndico → Ordens de Manutenção</strong>.
                     </div>
                   </div>
                 </div>
 
                 <div className="ka-modal-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="ka-btn ka-btn-outline"
-                    onClick={() => setSelectedProvider(null)}
-                  >
-                    Fechar
-                  </button>
+                  {onNavigate ? (
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-outline"
+                      onClick={() => {
+                        setSelectedProvider(null);
+                        onNavigate('operations');
+                      }}
+                    >
+                      Ver em Manutenções
+                      <ArrowUpRight size={14} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-outline"
+                      onClick={() => setSelectedProvider(null)}
+                    >
+                      Fechar
+                    </button>
+                  )}
                   {waUrl && (
                     <a
                       href={waUrl}
@@ -341,6 +448,145 @@ export function ServicesView({ searchQuery }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Edição de Fornecedor */}
+      {editingProvider && (
+        <div
+          className="ka-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Editar fornecedor ${editingProvider.name}`}
+          onClick={() => {
+            if (!editSaving) setEditingProvider(null);
+          }}
+        >
+          <div className="ka-modal" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="ka-modal-head">
+              <div>
+                <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#142B4A' }}>
+                  Editar Fornecedor
+                </h2>
+                <div style={{ fontSize: '12px', color: '#536379', marginTop: '2px' }}>
+                  As alterações ficam gravadas no Cloudflare D1 e registadas em Auditoria.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ka-modal-close"
+                onClick={() => setEditingProvider(null)}
+                disabled={editSaving}
+                aria-label="Fechar janela"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <form className="ka-modal-form" onSubmit={handleSaveEdit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="ka-field">
+                  <label>Nome do fornecedor *</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Categoria *</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.category}
+                    onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="ka-field">
+                  <label>Telefone (WhatsApp) *</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                    placeholder="+244 9XX XXX XXX"
+                    required
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Cidade / Zona</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.city}
+                    onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 90px', gap: '10px' }}>
+                <div className="ka-field">
+                  <label>SLA de resposta</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.responseSla}
+                    onChange={(e) => setEditForm((f) => ({ ...f, responseSla: e.target.value }))}
+                    placeholder="Ex.: 2 horas"
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Indicação de preço</label>
+                  <input
+                    className="ka-input"
+                    value={editForm.priceHint}
+                    onChange={(e) => setEditForm((f) => ({ ...f, priceHint: e.target.value }))}
+                    placeholder="Ex.: A partir de 35.000 Kz"
+                  />
+                </div>
+                <div className="ka-field">
+                  <label>Nota (1-5)</label>
+                  <input
+                    className="ka-input ka-tabular"
+                    type="number"
+                    step="0.1"
+                    min="1"
+                    max="5"
+                    value={editForm.rating}
+                    onChange={(e) => setEditForm((f) => ({ ...f, rating: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#142B4A', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={editForm.verified}
+                  onChange={(e) => setEditForm((f) => ({ ...f, verified: e.target.checked }))}
+                />
+                Parceiro verificado / homologado
+              </label>
+
+              {editError && (
+                <p style={{ fontSize: '12.5px', color: '#B42318', fontWeight: 700, margin: 0 }}>{editError}</p>
+              )}
+
+              <div className="ka-modal-actions">
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-outline"
+                  onClick={() => setEditingProvider(null)}
+                  disabled={editSaving}
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="ka-btn ka-btn-teal" disabled={editSaving}>
+                  {editSaving ? 'A guardar...' : 'Guardar Alterações'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

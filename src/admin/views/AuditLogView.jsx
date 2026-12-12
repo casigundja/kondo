@@ -43,6 +43,7 @@ const ACTION_META = {
   CYCLE_TICKET_STATUS: { label: 'Estado de manutenção alterado', category: 'ops', tone: 'teal' },
   CREATE_ANNOUNCEMENT: { label: 'Comunicado publicado', category: 'ops', tone: 'navy' },
   REQUEST_SERVICE: { label: 'Ordem KONDO Services', category: 'ops', tone: 'teal' },
+  UPDATE_SERVICE_PROVIDER: { label: 'Fornecedor editado', category: 'ops', tone: 'teal' },
   CREATE_PARCEL: { label: 'Encomenda registada', category: 'ops', tone: 'teal' },
   DELIVER_PARCEL: { label: 'Encomenda entregue', category: 'ops', tone: 'ok' },
   CREATE_ASSEMBLY: { label: 'Assembleia criada', category: 'condos', tone: 'navy' },

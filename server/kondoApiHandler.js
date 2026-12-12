@@ -2818,6 +2818,61 @@ export function createKondoApiMiddleware({
         return;
       }
 
+      // 22b. Update Service Provider (Admin / Síndico)
+      const srvUpdateMatch = pathname.match(/^\/services\/([^/]+)$/);
+      if (method === 'PATCH' && srvUpdateMatch) {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode editar fornecedores.' });
+          return;
+        }
+        const providerId = decodeURIComponent(srvUpdateMatch[1]);
+        const body = await readJsonBody(req);
+        if (!body.name?.trim() || !body.category?.trim() || !body.phone?.trim()) {
+          writeJson(res, 400, { error: 'Nome, categoria e telefone são obrigatórios.' });
+          return;
+        }
+        const ratingNum = Number(body.rating);
+        const safeRating = Number.isFinite(ratingNum) ? Math.min(5, Math.max(1, ratingNum)) : 4.8;
+        const updated = await withRlsTransaction(session, async (client) => {
+          const exists = await client.query('SELECT * FROM service_providers WHERE id = $1', [providerId]);
+          if (exists.rows.length === 0) {
+            const err = new Error('Fornecedor não encontrado.');
+            err.statusCode = 404;
+            throw err;
+          }
+          const upd = await client.query(
+            `UPDATE service_providers
+                SET name = $1,
+                    category = $2,
+                    city = $3,
+                    response_sla = $4,
+                    price_hint = $5,
+                    phone = $6,
+                    rating = $7,
+                    verified = $8
+              WHERE id = $9
+              RETURNING *`,
+            [
+              body.name.trim(),
+              body.category.trim(),
+              String(body.city || 'Luanda').trim(),
+              String(body.responseSla || '24 horas').trim(),
+              String(body.priceHint || 'Sob orçamento').trim(),
+              body.phone.trim(),
+              safeRating,
+              body.verified === false ? 0 : 1,
+              providerId,
+            ]
+          );
+          await writeAuditLog(client, session, 'UPDATE_SERVICE_PROVIDER', 'service_providers', providerId, {
+            name: upd.rows[0].name,
+          });
+          return mapProvider(upd.rows[0]);
+        }, pool);
+        writeJson(res, 200, { provider: updated });
+        return;
+      }
+
       // 23. Encomendas na Portaria (Create & Deliver)
       if (method === 'POST' && pathname === '/parcels') {
         if (!['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {

@@ -92,7 +92,9 @@ export function KondoAdminApp({ onLogout }) {
         {activeTab === 'community_hub' && (
           <CommunityHubView searchQuery={searchQuery} />
         )}
-        {activeTab === 'services' && <ServicesView searchQuery={searchQuery} />}
+        {activeTab === 'services' && (
+          <ServicesView searchQuery={searchQuery} onNavigate={setSelectedTab} />
+        )}
         {activeTab === 'audit' && <AuditLogView searchQuery={searchQuery} />}
       </>
     );

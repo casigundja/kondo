@@ -98,6 +98,8 @@ export const kondoApi = {
 
   createAnnouncement: (payload) => request('/announcements', { method: 'POST', body: payload }),
   orderService: (payload) => request('/services/order', { method: 'POST', body: payload }),
+  updateServiceProvider: (providerId, payload) =>
+    request(`/services/${encodeURIComponent(providerId)}`, { method: 'PATCH', body: payload }),
 
   createParcel: (payload) => request('/parcels', { method: 'POST', body: payload }),
   deliverParcel: (parcelId, pickupCode = '') =>

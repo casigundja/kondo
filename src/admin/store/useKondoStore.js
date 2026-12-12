@@ -1529,6 +1529,50 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
+  const updateServiceProvider = useCallback(
+    async (providerId, payload) => {
+      if (!canPerformAction(state.activeRole, 'request_service')) {
+        return { ok: false, error: 'Sem permissão para editar fornecedores.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.updateServiceProvider(providerId, payload);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar fornecedor.', 'error');
+          return { ok: false, error: res.data?.error || 'Erro ao atualizar fornecedor.' };
+        }
+        const updated = res.data.provider;
+        setState((cur) => ({
+          ...cur,
+          providers: (cur.providers || SERVICE_PROVIDERS).map((p) =>
+            p.id === providerId ? updated : p
+          ),
+        }));
+        notify(`Fornecedor ${updated.name} atualizado no Cloudflare D1.`, 'success');
+        return { ok: true, provider: updated };
+      }
+      const next = {
+        id: providerId,
+        name: payload.name.trim(),
+        category: payload.category.trim(),
+        city: payload.city.trim(),
+        responseSla: payload.responseSla.trim(),
+        priceHint: payload.priceHint.trim(),
+        phone: payload.phone.trim(),
+        rating: Number(payload.rating) || 4.8,
+        verified: Boolean(payload.verified),
+      };
+      setState((cur) => ({
+        ...cur,
+        providers: (cur.providers || SERVICE_PROVIDERS).map((p) =>
+          p.id === providerId ? { ...p, ...next } : p
+        ),
+      }));
+      notify(`Fornecedor ${next.name} atualizado.`, 'success');
+      return { ok: true, provider: next };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
   // Auth Actions (Cloudflare D1 real when connected, local fallback if static preview)
   const identifyAccount = useCallback(
     (identifier) =>
@@ -1990,6 +2034,7 @@ export function KondoStoreProvider({ children }) {
       addDocument,
       deleteDocument,
       requestProviderOrder,
+      updateServiceProvider,
       resetDemoData,
     }),
     [
@@ -2062,6 +2107,7 @@ export function KondoStoreProvider({ children }) {
       addDocument,
       deleteDocument,
       requestProviderOrder,
+      updateServiceProvider,
       resetDemoData,
     ]
   );
