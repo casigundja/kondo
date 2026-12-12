@@ -1468,39 +1468,48 @@ export function KondoStoreProvider({ children }) {
   );
 
   const requestProviderOrder = useCallback(
-    async (provider) => {
-      if (!activeCondo || !canPerformAction(state.activeRole, 'request_service')) return;
+    async (provider, details = {}) => {
+      if (!activeCondo || !canPerformAction(state.activeRole, 'request_service')) {
+        return { ok: false, error: 'Sem permissão para solicitar serviços.' };
+      }
 
       if (dbMode === 'd1') {
         const res = await kondoApi.orderService({
           name: provider.name,
           category: provider.category,
           condominiumId: activeCondo.id,
+          description: details.description || '',
+          location: details.location || '',
+          priority: details.priority || 'Média',
+          preferredDate: details.preferredDate || '',
         });
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao solicitar serviço.', 'info');
-          return;
+          return { ok: false, error: res.data?.error || 'Erro ao solicitar serviço.' };
         }
         const tkt = res.data.ticket;
         setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
         notify(`Pedido para ${provider.name} gravado em Manutenções no Cloudflare D1.`);
-        return;
+        return { ok: true, ticket: tkt };
       }
 
+      const desc = String(details.description || '').trim();
+      const loc = String(details.location || '').trim() || activeCondo.name;
       const tkt = {
         id: `tkt_srv_${Date.now()}`,
         organization_id: activeOrg.id,
         condominium_id: activeCondo.id,
-        title: `Solicitação ${provider.category} — ${provider.name}`,
+        title: desc ? `${desc.slice(0, 120)} — ${provider.name}` : `Solicitação ${provider.category} — ${provider.name}`,
         category: provider.category,
-        location: activeCondo.name,
-        priority: 'Média',
+        location: details.preferredDate ? `${loc} (${details.preferredDate})` : loc,
+        priority: details.priority || 'Média',
         assignee: provider.name,
         createdAt: new Date().toISOString().slice(0, 10),
         status: 'Aberta',
       };
       setState((cur) => ({ ...cur, tickets: [tkt, ...cur.tickets] }));
       notify(`Pedido enviado para ${provider.name} (KONDO Services) e registado em Manutenções.`);
+      return { ok: true, ticket: tkt };
     },
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );

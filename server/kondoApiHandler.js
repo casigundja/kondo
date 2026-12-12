@@ -2783,23 +2783,34 @@ export function createKondoApiMiddleware({
         }
         const body = await readJsonBody(req);
         const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const allowedPriorities = ['Alta', 'Média', 'Baixa'];
+        const priority = allowedPriorities.includes(body.priority) ? body.priority : 'Média';
+        const desc = String(body.description || '').trim();
+        const providerName = String(body.name || 'Parceiro KONDO Services').trim();
+        const titleText = desc
+          ? `${desc.slice(0, 120)} — ${providerName}`
+          : `Solicitação ${body.category || 'Serviço'} — ${providerName}`;
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
+          const locationText = String(body.location || '').trim() || condo.name;
           const ins = await client.query(
             `INSERT INTO tickets (organization_id, condominium_id, title, category, location, priority, assignee, status)
-             VALUES ($1, $2, $3, $4, $5, 'Média', $6, 'Aberta')
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'Aberta')
              RETURNING *`,
             [
               session.organization_id,
               condo.id,
-              `Solicitação ${body.category || 'Serviço'} — ${body.name || 'Parceiro'}`,
+              titleText,
               String(body.category || 'Serviços'),
-              condo.name,
-              String(body.name || 'Parceiro KONDO Services'),
+              body.preferredDate ? `${locationText} (${String(body.preferredDate).slice(0, 10)})` : locationText,
+              priority,
+              providerName,
             ]
           );
           await writeAuditLog(client, session, 'REQUEST_SERVICE', 'tickets', ins.rows[0].id, {
-            name: body.name,
+            name: providerName,
+            status: priority,
+            ...(body.preferredDate ? { preferredDate: String(body.preferredDate).slice(0, 10) } : {}),
           });
           return mapTicket(ins.rows[0]);
         }, pool);
