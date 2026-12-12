@@ -806,4 +806,173 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
         .catch(() => {});
     }
   });
+
+  it('suporta Encomendas (PIN), Assembleias Digitais (anti-duplo voto) e Documentos (anti-XSS) no D1/SQLite', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+
+    const adminLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+      adminLogin
+    );
+    assert.equal(adminLogin.statusCode, 200);
+    const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+    let parcelId = null;
+    let assemblyId = null;
+    let docId = null;
+
+    try {
+      // 1. Criar Encomenda com PIN de 6 dígitos e validar entrega com PIN incorreto (400) vs correto (200)
+      const pRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/parcels',
+          headers: { cookie: adminCookie },
+          body: {
+            unit: 'Bloco A • Apt 204',
+            recipientName: 'Morador Teste',
+            carrier: 'DHL Express',
+            description: 'Envelope registado',
+          },
+        }),
+        pRes
+      );
+      assert.equal(pRes.statusCode, 201);
+      assert.match(pRes.json.parcel.pickupCode, /^\d{6}$/);
+      parcelId = pRes.json.parcel.id;
+
+      const badPin = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/parcels/${parcelId}/deliver`,
+          headers: { cookie: adminCookie },
+          body: { pickupCode: '000000' === pRes.json.parcel.pickupCode ? '999999' : '000000' },
+        }),
+        badPin
+      );
+      assert.equal(badPin.statusCode, 400);
+
+      const goodPin = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/parcels/${parcelId}/deliver`,
+          headers: { cookie: adminCookie },
+          body: { pickupCode: pRes.json.parcel.pickupCode },
+        }),
+        goodPin
+      );
+      assert.equal(goodPin.statusCode, 200);
+      assert.equal(goodPin.json.parcel.status, 'Entregue');
+
+      // 2. Criar Assembleia Digital, votar uma vez (200), bloquear duplo voto (409) e encerrar (200)
+      const asmRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/assemblies',
+          headers: { cookie: adminCookie },
+          body: {
+            title: 'Assembleia de Teste Automatizado',
+            description: 'Aprovação de melhoria na iluminação LED.',
+            options: ['A favor', 'Contra'],
+          },
+        }),
+        asmRes
+      );
+      assert.equal(asmRes.statusCode, 201);
+      assemblyId = asmRes.json.assembly.id;
+
+      const vote1 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/assemblies/${assemblyId}/vote`,
+          headers: { cookie: adminCookie },
+          body: { choice: 'A favor', unit: 'UNIT-TEST-1' },
+        }),
+        vote1
+      );
+      assert.equal(vote1.statusCode, 200);
+      assert.equal(vote1.json.assembly.totalVotes, 1);
+
+      const vote2 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/assemblies/${assemblyId}/vote`,
+          headers: { cookie: adminCookie },
+          body: { choice: 'Contra', unit: 'UNIT-TEST-1' },
+        }),
+        vote2
+      );
+      assert.equal(vote2.statusCode, 409, 'Mesma fracção não pode votar duas vezes');
+
+      const closeRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/assemblies/${assemblyId}/close`,
+          headers: { cookie: adminCookie },
+        }),
+        closeRes
+      );
+      assert.equal(closeRes.statusCode, 200);
+      assert.equal(closeRes.json.assembly.status, 'Encerrada');
+
+      // 3. Bloquear URL javascript: em Documentos (400), aceitar URL https:// (201) e remover (200)
+      const badDoc = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/documents',
+          headers: { cookie: adminCookie },
+          body: { title: 'Doc Malicioso', fileUrl: 'javascript:alert(1)' },
+        }),
+        badDoc
+      );
+      assert.equal(badDoc.statusCode, 400);
+
+      const okDoc = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/documents',
+          headers: { cookie: adminCookie },
+          body: {
+            title: 'Regulamento Interno Teste',
+            category: 'Regulamento',
+            referencePeriod: '2026',
+            fileUrl: 'https://kondo.casimirogundja.workers.dev/regulamento.pdf',
+          },
+        }),
+        okDoc
+      );
+      assert.equal(okDoc.statusCode, 201);
+      docId = okDoc.json.document.id;
+
+      const delDoc = mockRes();
+      await mw(
+        mockReq({
+          method: 'DELETE',
+          url: `/documents/${docId}`,
+          headers: { cookie: adminCookie },
+        }),
+        delDoc
+      );
+      assert.equal(delDoc.statusCode, 200);
+      docId = null;
+    } finally {
+      if (parcelId) await pool.query('DELETE FROM parcels WHERE id = $1', [parcelId]).catch(() => {});
+      if (assemblyId) {
+        await pool.query('DELETE FROM assembly_votes WHERE assembly_id = $1', [assemblyId]).catch(() => {});
+        await pool.query('DELETE FROM assemblies WHERE id = $1', [assemblyId]).catch(() => {});
+      }
+      if (docId) await pool.query('DELETE FROM condo_documents WHERE id = $1', [docId]).catch(() => {});
+    }
+  });
 });

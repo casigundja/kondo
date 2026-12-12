@@ -258,6 +258,150 @@ function mapAnnouncement(r) {
   };
 }
 
+function mapParcel(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    resident_id: r.resident_id,
+    unit: r.unit,
+    recipientName: r.recipient_name,
+    carrier: r.carrier,
+    description: r.description,
+    pickupCode: r.pickup_code,
+    status: r.status,
+    receivedBy: r.received_by,
+    deliveredAt: formatDateIso(r.delivered_at),
+    createdAt: r.created_at,
+  };
+}
+
+function parseOptionsJson(raw) {
+  try {
+    const parsed = JSON.parse(String(raw || '[]'));
+    if (Array.isArray(parsed) && parsed.length >= 2) {
+      return parsed.map((o) => String(o).trim()).filter(Boolean);
+    }
+  } catch {
+    // fallback
+  }
+  return ['A favor', 'Contra', 'Abstenção'];
+}
+
+function mapAssembly(r, votes = [], myResidentId = null) {
+  const options = parseOptionsJson(r.options_json);
+  const counts = {};
+  for (const opt of options) counts[opt] = 0;
+  let myVote = null;
+  for (const v of votes) {
+    if (v.assembly_id !== r.id) continue;
+    counts[v.choice] = (counts[v.choice] || 0) + 1;
+    if (myResidentId && v.resident_id === myResidentId) {
+      myVote = v.choice;
+    }
+  }
+  const totalVotes = votes.filter((v) => v.assembly_id === r.id).length;
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    title: r.title,
+    description: r.description,
+    meetingDate: formatDateIso(r.meeting_date),
+    options,
+    status: r.status,
+    counts,
+    totalVotes,
+    myVote,
+    createdAt: r.created_at,
+  };
+}
+
+function mapDocument(r) {
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    title: r.title,
+    category: r.category,
+    referencePeriod: r.reference_period,
+    fileUrl: r.file_url || '',
+    summary: r.summary || '',
+    createdAt: formatDateIso(r.created_at),
+  };
+}
+
+function sanitizeDocUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/')) return s;
+  if (/^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
+function generatePickupCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+async function ensureEcosystemTables(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS parcels (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      resident_id TEXT,
+      unit TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      carrier TEXT NOT NULL DEFAULT 'Estafeta / Correios',
+      description TEXT NOT NULL,
+      pickup_code TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Aguardando Levantamento',
+      received_by TEXT NOT NULL DEFAULT 'Portaria',
+      delivered_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS assemblies (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      meeting_date TEXT NOT NULL,
+      options_json TEXT NOT NULL DEFAULT '["A favor","Contra","Abstenção"]',
+      status TEXT NOT NULL DEFAULT 'Aberta',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS assembly_votes (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      assembly_id TEXT NOT NULL,
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      resident_id TEXT,
+      unit TEXT NOT NULL,
+      choice TEXT NOT NULL,
+      voted_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (assembly_id, unit)
+    )
+  `);
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS condo_documents (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Regulamento',
+      reference_period TEXT NOT NULL DEFAULT '2026',
+      file_url TEXT,
+      summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+}
+
 function mapProvider(r) {
   return {
     id: r.id,
@@ -766,6 +910,52 @@ export function createKondoApiMiddleware({
             ? residentsRes.rows.map((r) => ({ ...mapResident(r), financialStatus: '' }))
             : reconcileResidentsFinancialStatus(residentsRes.rows.map(mapResident), invoices);
 
+          await ensureEcosystemTables(client);
+
+          const parcelsRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM parcels WHERE organization_id = $1 ORDER BY created_at DESC',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM parcels WHERE organization_id = $1 AND resident_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM parcels WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const assembliesRes = isConcierge
+            ? { rows: [] }
+            : isAdmin
+            ? await client.query(
+                'SELECT * FROM assemblies WHERE organization_id = $1 ORDER BY meeting_date DESC, created_at DESC',
+                [session.organization_id]
+              )
+            : await client.query(
+                'SELECT * FROM assemblies WHERE organization_id = $1 AND condominium_id = $2 ORDER BY meeting_date DESC, created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const votesRes = isConcierge
+            ? { rows: [] }
+            : await client.query(
+                'SELECT * FROM assembly_votes WHERE organization_id = $1',
+                [session.organization_id]
+              );
+
+          const docsRes = isAdmin
+            ? await client.query(
+                'SELECT * FROM condo_documents WHERE organization_id = $1 ORDER BY created_at DESC',
+                [session.organization_id]
+              )
+            : await client.query(
+                'SELECT * FROM condo_documents WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                [session.organization_id, session.condominium_id]
+              );
+
           return {
             sessionUser,
             organizations: orgsRes.rows.map(mapOrg),
@@ -781,6 +971,11 @@ export function createKondoApiMiddleware({
             tickets: ticketsRes.rows.map(mapTicket),
             announcements: annRes.rows.map(mapAnnouncement),
             providers: provRes.rows.map(mapProvider),
+            parcels: parcelsRes.rows.map(mapParcel),
+            assemblies: assembliesRes.rows.map((a) =>
+              mapAssembly(a, votesRes.rows, isResident ? session.resident_id : null)
+            ),
+            documents: docsRes.rows.map(mapDocument),
           };
         }, pool);
 
@@ -2609,6 +2804,298 @@ export function createKondoApiMiddleware({
           return mapTicket(ins.rows[0]);
         }, pool);
         writeJson(res, 201, { ticket: created });
+        return;
+      }
+
+      // 23. Encomendas na Portaria (Create & Deliver)
+      if (method === 'POST' && pathname === '/parcels') {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Sem permissão para registar encomendas.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.unit?.trim() || !body.recipientName?.trim() || !body.description?.trim()) {
+          writeJson(res, 400, { error: 'Fracção, destinatário e descrição são obrigatórios.' });
+          return;
+        }
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const condo = await verifyCondoScope(client, session, condoId);
+          let residentId = body.residentId || null;
+          if (!residentId) {
+            const resMatch = await client.query(
+              'SELECT id FROM residents WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(unit) = LOWER($3) LIMIT 1',
+              [session.organization_id, condo.id, body.unit.trim()]
+            );
+            residentId = resMatch.rows[0]?.id || null;
+          }
+          const pickupCode = generatePickupCode();
+          const ins = await client.query(
+            `INSERT INTO parcels (organization_id, condominium_id, resident_id, unit, recipient_name, carrier, description, pickup_code, status, received_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Aguardando Levantamento', $9)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condo.id,
+              residentId,
+              body.unit.trim(),
+              body.recipientName.trim(),
+              String(body.carrier || 'Estafeta / Correios').trim(),
+              body.description.trim(),
+              pickupCode,
+              session.name || 'Portaria',
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_PARCEL', 'parcels', ins.rows[0].id, {
+            unit: ins.rows[0].unit,
+            name: ins.rows[0].recipient_name,
+          });
+          return mapParcel(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { parcel: created });
+        return;
+      }
+
+      const parcelDeliverMatch = pathname.match(/^\/parcels\/([^/]+)\/deliver$/);
+      if (method === 'POST' && parcelDeliverMatch) {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Sem permissão para confirmar entrega de encomendas.' });
+          return;
+        }
+        const parcelId = decodeURIComponent(parcelDeliverMatch[1]);
+        const body = await readJsonBody(req);
+        const updated = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const find = await client.query(
+            'SELECT * FROM parcels WHERE id = $1 AND organization_id = $2',
+            [parcelId, session.organization_id]
+          );
+          if (find.rows.length === 0) {
+            const err = new Error('Encomenda não encontrada.');
+            err.statusCode = 404;
+            throw err;
+          }
+          const row = find.rows[0];
+          await verifyCondoScope(client, session, row.condominium_id);
+          if (body.pickupCode && String(body.pickupCode).trim() !== String(row.pickup_code).trim()) {
+            const err = new Error('Código PIN incorreto. Confirme o código com o morador.');
+            err.statusCode = 400;
+            throw err;
+          }
+          const upd = await client.query(
+            `UPDATE parcels SET status = 'Entregue', delivered_at = datetime('now') WHERE id = $1 RETURNING *`,
+            [parcelId]
+          );
+          await writeAuditLog(client, session, 'DELIVER_PARCEL', 'parcels', parcelId, {
+            unit: row.unit,
+            name: row.recipient_name,
+          });
+          return mapParcel(upd.rows[0]);
+        }, pool);
+        writeJson(res, 200, { parcel: updated });
+        return;
+      }
+
+      // 24. Assembleias Digitais (Create, Vote, Close)
+      if (method === 'POST' && pathname === '/assemblies') {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode criar assembleias.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.title?.trim() || !body.description?.trim()) {
+          writeJson(res, 400, { error: 'Título e ordem de trabalhos são obrigatórios.' });
+          return;
+        }
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const options = Array.isArray(body.options) && body.options.length >= 2
+          ? body.options.map((o) => String(o).trim()).filter(Boolean)
+          : ['A favor', 'Contra', 'Abstenção'];
+        const created = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const condo = await verifyCondoScope(client, session, condoId);
+          const ins = await client.query(
+            `INSERT INTO assemblies (organization_id, condominium_id, title, description, meeting_date, options_json, status)
+             VALUES ($1, $2, $3, $4, $5, $6, 'Aberta')
+             RETURNING *`,
+            [
+              session.organization_id,
+              condo.id,
+              body.title.trim(),
+              body.description.trim(),
+              String(body.meetingDate || new Date().toISOString().slice(0, 10)).slice(0, 10),
+              JSON.stringify(options),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_ASSEMBLY', 'assemblies', ins.rows[0].id, {
+            name: ins.rows[0].title,
+          });
+          return mapAssembly(ins.rows[0], []);
+        }, pool);
+        writeJson(res, 201, { assembly: created });
+        return;
+      }
+
+      const assemblyVoteMatch = pathname.match(/^\/assemblies\/([^/]+)\/vote$/);
+      if (method === 'POST' && assemblyVoteMatch) {
+        if (session.role === 'STAFF_CONCIERGE') {
+          writeJson(res, 403, { error: 'A portaria não participa na votação de assembleias.' });
+          return;
+        }
+        const assemblyId = decodeURIComponent(assemblyVoteMatch[1]);
+        const body = await readJsonBody(req);
+        const choice = String(body.choice || '').trim();
+        if (!choice) {
+          writeJson(res, 400, { error: 'Selecione uma opção de voto.' });
+          return;
+        }
+        const result = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const found = await client.query(
+            'SELECT * FROM assemblies WHERE id = $1 AND organization_id = $2',
+            [assemblyId, session.organization_id]
+          );
+          if (found.rows.length === 0) {
+            const err = new Error('Assembleia não encontrada.');
+            err.statusCode = 404;
+            throw err;
+          }
+          const asm = found.rows[0];
+          await verifyCondoScope(client, session, asm.condominium_id);
+          if (asm.status !== 'Aberta') {
+            const err = new Error('Esta assembleia já está encerrada.');
+            err.statusCode = 409;
+            throw err;
+          }
+          const validOpts = parseOptionsJson(asm.options_json);
+          if (!validOpts.includes(choice)) {
+            const err = new Error('Opção de voto inválida.');
+            err.statusCode = 400;
+            throw err;
+          }
+          let voterUnit = String(body.unit || session.role || 'ADMIN').trim();
+          if (session.role === 'RESIDENT_OWNER' && session.resident_id) {
+            const rRes = await client.query('SELECT unit FROM residents WHERE id = $1', [session.resident_id]);
+            voterUnit = rRes.rows[0]?.unit || voterUnit;
+          }
+          await client.query(
+            `INSERT INTO assembly_votes (assembly_id, organization_id, condominium_id, resident_id, unit, choice)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [assemblyId, session.organization_id, asm.condominium_id, session.resident_id || null, voterUnit, choice]
+          );
+          await writeAuditLog(client, session, 'VOTE_ASSEMBLY', 'assemblies', assemblyId, {
+            unit: voterUnit,
+            status: choice,
+          });
+          const votes = await client.query('SELECT * FROM assembly_votes WHERE assembly_id = $1', [assemblyId]);
+          return mapAssembly(asm, votes.rows, session.role === 'RESIDENT_OWNER' ? session.resident_id : null);
+        }, pool);
+        writeJson(res, 200, { assembly: result });
+        return;
+      }
+
+      const assemblyCloseMatch = pathname.match(/^\/assemblies\/([^/]+)\/close$/);
+      if (method === 'POST' && assemblyCloseMatch) {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode encerrar assembleias.' });
+          return;
+        }
+        const assemblyId = decodeURIComponent(assemblyCloseMatch[1]);
+        const updated = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const found = await client.query(
+            'SELECT * FROM assemblies WHERE id = $1 AND organization_id = $2',
+            [assemblyId, session.organization_id]
+          );
+          if (found.rows.length === 0) {
+            const err = new Error('Assembleia não encontrada.');
+            err.statusCode = 404;
+            throw err;
+          }
+          await verifyCondoScope(client, session, found.rows[0].condominium_id);
+          const upd = await client.query(
+            `UPDATE assemblies SET status = 'Encerrada' WHERE id = $1 RETURNING *`,
+            [assemblyId]
+          );
+          await writeAuditLog(client, session, 'CLOSE_ASSEMBLY', 'assemblies', assemblyId, {
+            name: found.rows[0].title,
+          });
+          const votes = await client.query('SELECT * FROM assembly_votes WHERE assembly_id = $1', [assemblyId]);
+          return mapAssembly(upd.rows[0], votes.rows);
+        }, pool);
+        writeJson(res, 200, { assembly: updated });
+        return;
+      }
+
+      // 25. Documentos & Transparência (Create & Delete)
+      if (method === 'POST' && pathname === '/documents') {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode publicar documentos.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.title?.trim()) {
+          writeJson(res, 400, { error: 'O título do documento é obrigatório.' });
+          return;
+        }
+        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const safeUrl = sanitizeDocUrl(body.fileUrl);
+        if (body.fileUrl && !safeUrl) {
+          writeJson(res, 400, { error: 'Link inválido. Utilize um endereço https:// ou caminho relativo.' });
+          return;
+        }
+        const created = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const condo = await verifyCondoScope(client, session, condoId);
+          const ins = await client.query(
+            `INSERT INTO condo_documents (organization_id, condominium_id, title, category, reference_period, file_url, summary)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [
+              session.organization_id,
+              condo.id,
+              body.title.trim(),
+              String(body.category || 'Regulamento').trim(),
+              String(body.referencePeriod || '2026').trim(),
+              safeUrl,
+              String(body.summary || '').trim(),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_DOCUMENT', 'condo_documents', ins.rows[0].id, {
+            name: ins.rows[0].title,
+          });
+          return mapDocument(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { document: created });
+        return;
+      }
+
+      const docDelMatch = pathname.match(/^\/documents\/([^/]+)$/);
+      if (method === 'DELETE' && docDelMatch) {
+        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Sem permissão para remover documentos.' });
+          return;
+        }
+        const docId = decodeURIComponent(docDelMatch[1]);
+        await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const found = await client.query(
+            'SELECT * FROM condo_documents WHERE id = $1 AND organization_id = $2',
+            [docId, session.organization_id]
+          );
+          if (found.rows.length === 0) {
+            const err = new Error('Documento não encontrado.');
+            err.statusCode = 404;
+            throw err;
+          }
+          await verifyCondoScope(client, session, found.rows[0].condominium_id);
+          await client.query('DELETE FROM condo_documents WHERE id = $1', [docId]);
+          await writeAuditLog(client, session, 'DELETE_DOCUMENT', 'condo_documents', docId, {
+            name: found.rows[0].title,
+          });
+        }, pool);
+        writeJson(res, 200, { ok: true, id: docId });
         return;
       }
 

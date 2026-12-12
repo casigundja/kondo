@@ -73,7 +73,7 @@ describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
     assert.equal(adminTabs.includes('condominiums'), true);
 
     const residentTabs = getEffectiveAllowedTabs('RESIDENT_OWNER', { pay: true, access: false, services: false });
-    assert.deepEqual(residentTabs, ['resident_home', 'resident_pay', 'resident_community']);
+    assert.deepEqual(residentTabs, ['resident_home', 'resident_pay', 'resident_community', 'community_hub']);
   });
 
   it('aplica regras de edição e exclusão de moradores e utilizadores por perfil RBAC', () => {

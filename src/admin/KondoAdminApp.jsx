@@ -4,6 +4,7 @@ import { AdminShell } from './components/AdminShell';
 import { useKondoStore } from './store/useKondoStore';
 import { AccessView } from './views/AccessView';
 import { AuditLogView } from './views/AuditLogView';
+import { CommunityHubView } from './views/CommunityHubView';
 import { CondominiumsView } from './views/CondominiumsView';
 import { DashboardView } from './views/DashboardView';
 import { FinancePayView } from './views/FinancePayView';
@@ -53,6 +54,9 @@ export function KondoAdminApp({ onLogout }) {
     }
 
     if (activeRole === 'RESIDENT_OWNER') {
+      if (activeTab === 'community_hub') {
+        return <CommunityHubView searchQuery={searchQuery} />;
+      }
       return (
         <ResidentPortalView
           activeTab={activeTab}
@@ -84,6 +88,9 @@ export function KondoAdminApp({ onLogout }) {
         )}
         {activeTab === 'operations' && (
           <OperationsView searchQuery={searchQuery} onOpenModal={openModal} />
+        )}
+        {activeTab === 'community_hub' && (
+          <CommunityHubView searchQuery={searchQuery} />
         )}
         {activeTab === 'services' && <ServicesView searchQuery={searchQuery} />}
         {activeTab === 'audit' && <AuditLogView searchQuery={searchQuery} />}

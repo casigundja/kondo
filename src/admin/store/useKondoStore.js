@@ -122,6 +122,9 @@ export function KondoStoreProvider({ children }) {
       reservations: d.reservations || [],
       tickets: d.tickets || [],
       announcements: d.announcements || [],
+      parcels: Array.isArray(d.parcels) ? d.parcels : [],
+      assemblies: Array.isArray(d.assemblies) ? d.assemblies : [],
+      documents: Array.isArray(d.documents) ? d.documents : [],
       providers: d.providers?.length ? d.providers : cur.providers,
       sessionUser: d.sessionUser || null,
       activeRole: d.sessionUser?.role || cur.activeRole,
@@ -266,6 +269,36 @@ export function KondoStoreProvider({ children }) {
           )
         : [],
     [state.announcements, activeOrg.id, activeCondo]
+  );
+
+  const scopedParcels = useMemo(
+    () =>
+      activeCondo
+        ? (state.parcels || []).filter(
+            (p) => p.organization_id === activeOrg.id && p.condominium_id === activeCondo.id
+          )
+        : [],
+    [state.parcels, activeOrg.id, activeCondo]
+  );
+
+  const scopedAssemblies = useMemo(
+    () =>
+      activeCondo
+        ? (state.assemblies || []).filter(
+            (a) => a.organization_id === activeOrg.id && a.condominium_id === activeCondo.id
+          )
+        : [],
+    [state.assemblies, activeOrg.id, activeCondo]
+  );
+
+  const scopedDocuments = useMemo(
+    () =>
+      activeCondo
+        ? (state.documents || []).filter(
+            (d) => d.organization_id === activeOrg.id && d.condominium_id === activeCondo.id
+          )
+        : [],
+    [state.documents, activeOrg.id, activeCondo]
   );
 
   // Context switchers (Admin only)
@@ -1662,6 +1695,206 @@ export function KondoStoreProvider({ children }) {
     notify('Dados de demonstração restaurados.', 'info');
   }, [dbMode, hydrateFromServer, state.activeRole, notify]);
 
+  const addParcel = useCallback(
+    async (payload) => {
+      if (!activeCondo) return { ok: false, error: 'Nenhum condomínio ativo.' };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createParcel({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao registar encomenda.', 'error');
+          return { ok: false, error: res.data?.error };
+        }
+        setState((cur) => ({ ...cur, parcels: [res.data.parcel, ...(cur.parcels || [])] }));
+        notify(`Encomenda registada! Código PIN: ${res.data.parcel.pickupCode}`, 'success');
+        return { ok: true, parcel: res.data.parcel };
+      }
+      const localParcel = {
+        id: `pcl_${Date.now()}`,
+        organization_id: activeOrg.id,
+        condominium_id: activeCondo.id,
+        unit: payload.unit,
+        recipientName: payload.recipientName,
+        carrier: payload.carrier || 'Estafeta / Correios',
+        description: payload.description,
+        pickupCode: String(Math.floor(100000 + Math.random() * 900000)),
+        status: 'Aguardando Levantamento',
+        receivedBy: state.sessionUser?.name || 'Portaria',
+        createdAt: new Date().toISOString(),
+      };
+      setState((cur) => ({ ...cur, parcels: [localParcel, ...(cur.parcels || [])] }));
+      notify(`Encomenda registada! Código PIN: ${localParcel.pickupCode}`, 'success');
+      return { ok: true, parcel: localParcel };
+    },
+    [activeCondo, activeOrg.id, dbMode, notify, state.sessionUser]
+  );
+
+  const deliverParcel = useCallback(
+    async (parcelId, pickupCode = '') => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.deliverParcel(parcelId, pickupCode);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao confirmar entrega.', 'error');
+          return { ok: false, error: res.data?.error };
+        }
+        setState((cur) => ({
+          ...cur,
+          parcels: (cur.parcels || []).map((p) => (p.id === parcelId ? res.data.parcel : p)),
+        }));
+        notify('Encomenda entregue com sucesso.', 'success');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        parcels: (cur.parcels || []).map((p) =>
+          p.id === parcelId ? { ...p, status: 'Entregue', deliveredAt: new Date().toISOString().slice(0, 10) } : p
+        ),
+      }));
+      notify('Encomenda entregue com sucesso.', 'success');
+      return { ok: true };
+    },
+    [dbMode, notify]
+  );
+
+  const addAssembly = useCallback(
+    async (payload) => {
+      if (!activeCondo) return { ok: false, error: 'Nenhum condomínio ativo.' };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createAssembly({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao criar assembleia.', 'error');
+          return { ok: false, error: res.data?.error };
+        }
+        setState((cur) => ({ ...cur, assemblies: [res.data.assembly, ...(cur.assemblies || [])] }));
+        notify('Assembleia digital publicada para votação.', 'success');
+        return { ok: true, assembly: res.data.assembly };
+      }
+      const options = payload.options?.length >= 2 ? payload.options : ['A favor', 'Contra', 'Abstenção'];
+      const counts = {};
+      options.forEach((o) => { counts[o] = 0; });
+      const localAsm = {
+        id: `asm_${Date.now()}`,
+        organization_id: activeOrg.id,
+        condominium_id: activeCondo.id,
+        title: payload.title,
+        description: payload.description,
+        meetingDate: payload.meetingDate || new Date().toISOString().slice(0, 10),
+        options,
+        status: 'Aberta',
+        counts,
+        totalVotes: 0,
+        myVote: null,
+      };
+      setState((cur) => ({ ...cur, assemblies: [localAsm, ...(cur.assemblies || [])] }));
+      notify('Assembleia digital publicada para votação.', 'success');
+      return { ok: true, assembly: localAsm };
+    },
+    [activeCondo, activeOrg.id, dbMode, notify]
+  );
+
+  const voteAssembly = useCallback(
+    async (assemblyId, choice) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.voteAssembly(assemblyId, choice, activeResident?.unit || '');
+        if (!res.ok) {
+          notify(res.data?.error || 'Não foi possível registar o voto.', 'error');
+          return { ok: false, error: res.data?.error };
+        }
+        setState((cur) => ({
+          ...cur,
+          assemblies: (cur.assemblies || []).map((a) => (a.id === assemblyId ? res.data.assembly : a)),
+        }));
+        notify(`Voto registado: "${choice}".`, 'success');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        assemblies: (cur.assemblies || []).map((a) => {
+          if (a.id !== assemblyId || a.myVote) return a;
+          const nextCounts = { ...a.counts, [choice]: (a.counts[choice] || 0) + 1 };
+          return { ...a, counts: nextCounts, totalVotes: (a.totalVotes || 0) + 1, myVote: choice };
+        }),
+      }));
+      notify(`Voto registado: "${choice}".`, 'success');
+      return { ok: true };
+    },
+    [dbMode, activeResident, notify]
+  );
+
+  const closeAssembly = useCallback(
+    async (assemblyId) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.closeAssembly(assemblyId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao encerrar assembleia.', 'error');
+          return { ok: false };
+        }
+        setState((cur) => ({
+          ...cur,
+          assemblies: (cur.assemblies || []).map((a) => (a.id === assemblyId ? res.data.assembly : a)),
+        }));
+        notify('Votação encerrada com sucesso.', 'info');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        assemblies: (cur.assemblies || []).map((a) => (a.id === assemblyId ? { ...a, status: 'Encerrada' } : a)),
+      }));
+      notify('Votação encerrada com sucesso.', 'info');
+      return { ok: true };
+    },
+    [dbMode, notify]
+  );
+
+  const addDocument = useCallback(
+    async (payload) => {
+      if (!activeCondo) return { ok: false, error: 'Nenhum condomínio ativo.' };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createDocument({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao publicar documento.', 'error');
+          return { ok: false, error: res.data?.error };
+        }
+        setState((cur) => ({ ...cur, documents: [res.data.document, ...(cur.documents || [])] }));
+        notify('Documento publicado na área de Transparência.', 'success');
+        return { ok: true, document: res.data.document };
+      }
+      const localDoc = {
+        id: `doc_${Date.now()}`,
+        organization_id: activeOrg.id,
+        condominium_id: activeCondo.id,
+        title: payload.title,
+        category: payload.category || 'Regulamento',
+        referencePeriod: payload.referencePeriod || '2026',
+        fileUrl: payload.fileUrl || '',
+        summary: payload.summary || '',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setState((cur) => ({ ...cur, documents: [localDoc, ...(cur.documents || [])] }));
+      notify('Documento publicado na área de Transparência.', 'success');
+      return { ok: true, document: localDoc };
+    },
+    [activeCondo, activeOrg.id, dbMode, notify]
+  );
+
+  const deleteDocument = useCallback(
+    async (docId) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.deleteDocument(docId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao remover documento.', 'error');
+          return { ok: false };
+        }
+      }
+      setState((cur) => ({
+        ...cur,
+        documents: (cur.documents || []).filter((d) => d.id !== docId),
+      }));
+      notify('Documento removido.', 'info');
+      return { ok: true };
+    },
+    [dbMode, notify]
+  );
+
   const value = useMemo(
     () => ({
       dbMode,
@@ -1685,6 +1918,9 @@ export function KondoStoreProvider({ children }) {
       reservations: scopedReservations,
       tickets: scopedTickets,
       announcements: scopedAnnouncements,
+      parcels: scopedParcels,
+      assemblies: scopedAssemblies,
+      documents: scopedDocuments,
       providers: state.providers || SERVICE_PROVIDERS,
       toasts,
       dismissToast,
@@ -1722,6 +1958,13 @@ export function KondoStoreProvider({ children }) {
       addTicket,
       cycleTicketStatus,
       addAnnouncement,
+      addParcel,
+      deliverParcel,
+      addAssembly,
+      voteAssembly,
+      closeAssembly,
+      addDocument,
+      deleteDocument,
       requestProviderOrder,
       resetDemoData,
     }),
@@ -1748,6 +1991,9 @@ export function KondoStoreProvider({ children }) {
       scopedReservations,
       scopedTickets,
       scopedAnnouncements,
+      scopedParcels,
+      scopedAssemblies,
+      scopedDocuments,
       toasts,
       dismissToast,
       notify,
@@ -1784,6 +2030,13 @@ export function KondoStoreProvider({ children }) {
       addTicket,
       cycleTicketStatus,
       addAnnouncement,
+      addParcel,
+      deliverParcel,
+      addAssembly,
+      voteAssembly,
+      closeAssembly,
+      addDocument,
+      deleteDocument,
       requestProviderOrder,
       resetDemoData,
     ]

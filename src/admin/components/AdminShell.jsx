@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -36,6 +37,7 @@ const VIEW_META = {
   finance: { title: 'Finanças & Cobranças (Kz)', subtitle: 'KONDO Pay • Multicaixa Express & Balancete' },
   access: { title: 'Portaria & Controlo de Acessos', subtitle: 'KONDO Access • Biometria Facial & Passe QR' },
   operations: { title: 'Gestão Operacional do Condomínio', subtitle: 'KONDO Síndico • Reservas, Manutenção e Comunicados' },
+  community_hub: { title: 'Encomendas, Assembleias & Docs', subtitle: 'Entregas com PIN, votações auditáveis e transparência' },
   services: { title: 'Serviços & Fornecedores em Angola', subtitle: 'KONDO Services • Rede homologada' },
   resident_home: { title: 'Minha Fracção', subtitle: 'KONDO Morador • Acesso privado da unidade' },
   resident_pay: { title: 'Minhas Quotas (Kz)', subtitle: 'KONDO Pay • Extrato exclusivo da unidade' },
@@ -45,6 +47,7 @@ const VIEW_META = {
 
 function getPrimaryAction(roleId, activeTab) {
   if (roleId === 'RESIDENT_OWNER') {
+    if (activeTab === 'community_hub') return null;
     if (activeTab === 'resident_community') {
       return { label: 'Pedir Reserva', modal: 'reservation' };
     }
@@ -52,6 +55,7 @@ function getPrimaryAction(roleId, activeTab) {
   }
 
   if (roleId === 'STAFF_CONCIERGE') {
+    if (activeTab === 'community_hub') return null;
     if (activeTab === 'operations') {
       return { label: 'Registar Ocorrência', modal: 'ticket' };
     }
@@ -65,9 +69,10 @@ function getPrimaryAction(roleId, activeTab) {
       finance: { label: 'Emitir Referência Kz', modal: 'invoice' },
       access: { label: 'Gerar Passe QR', modal: 'access' },
       operations: { label: 'Nova Manutenção', modal: 'ticket' },
+      community_hub: null,
       services: { label: 'Nova Ordem', modal: 'ticket' },
     };
-    return syndicMap[activeTab] || syndicMap.dashboard;
+    return activeTab in syndicMap ? syndicMap[activeTab] : syndicMap.dashboard;
   }
 
   const adminMap = {
@@ -78,6 +83,7 @@ function getPrimaryAction(roleId, activeTab) {
     finance: { label: 'Emitir Referência Kz', modal: 'invoice' },
     access: { label: 'Gerar Passe QR', modal: 'access' },
     operations: { label: 'Nova Manutenção', modal: 'ticket' },
+    community_hub: null,
     services: { label: 'Nova Ordem', modal: 'ticket' },
     audit: null,
   };
@@ -324,6 +330,16 @@ export function AdminShell({
                 <Calendar size={17} />
                 <span>Reservas &amp; Avisos</span>
               </button>
+              {canSee('community_hub') && (
+                <button
+                  type="button"
+                  className={`ka-nav-btn${activeTab === 'community_hub' ? ' active' : ''}`}
+                  onClick={() => handleNav('community_hub')}
+                >
+                  <Package size={17} />
+                  <span>Encomendas &amp; Docs</span>
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -432,6 +448,16 @@ export function AdminShell({
                       <Wrench size={17} />
                       <span>{isConcierge ? 'Ocorrências & Reservas' : 'KONDO Síndico'}</span>
                       {openTicketsCount > 0 && <span className="ka-nav-pill">{openTicketsCount}</span>}
+                    </button>
+                  )}
+                  {canSee('community_hub') && (
+                    <button
+                      type="button"
+                      className={`ka-nav-btn${activeTab === 'community_hub' ? ' active' : ''}`}
+                      onClick={() => handleNav('community_hub')}
+                    >
+                      <Package size={17} />
+                      <span>Encomendas &amp; Docs</span>
                     </button>
                   )}
                   {canSee('services') && (

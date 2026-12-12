@@ -98,4 +98,24 @@ export const kondoApi = {
 
   createAnnouncement: (payload) => request('/announcements', { method: 'POST', body: payload }),
   orderService: (payload) => request('/services/order', { method: 'POST', body: payload }),
+
+  createParcel: (payload) => request('/parcels', { method: 'POST', body: payload }),
+  deliverParcel: (parcelId, pickupCode = '') =>
+    request(`/parcels/${encodeURIComponent(parcelId)}/deliver`, {
+      method: 'POST',
+      body: pickupCode ? { pickupCode } : {},
+    }),
+
+  createAssembly: (payload) => request('/assemblies', { method: 'POST', body: payload }),
+  voteAssembly: (assemblyId, choice, unit = '') =>
+    request(`/assemblies/${encodeURIComponent(assemblyId)}/vote`, {
+      method: 'POST',
+      body: { choice, ...(unit ? { unit } : {}) },
+    }),
+  closeAssembly: (assemblyId) =>
+    request(`/assemblies/${encodeURIComponent(assemblyId)}/close`, { method: 'POST' }),
+
+  createDocument: (payload) => request('/documents', { method: 'POST', body: payload }),
+  deleteDocument: (docId) =>
+    request(`/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' }),
 };

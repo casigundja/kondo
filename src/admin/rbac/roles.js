@@ -25,7 +25,7 @@ export const KONDO_ROLES = {
     canManageBiometrics: true,
     canOperateGate: true,
     defaultTab: 'dashboard',
-    allowedTabs: ['dashboard', 'condominiums', 'team', 'residents', 'finance', 'access', 'operations', 'services', 'audit'],
+    allowedTabs: ['dashboard', 'condominiums', 'team', 'residents', 'finance', 'access', 'operations', 'community_hub', 'services', 'audit'],
   },
   CONDO_MANAGER: {
     id: 'CONDO_MANAGER',
@@ -48,7 +48,7 @@ export const KONDO_ROLES = {
     canManageBiometrics: true,
     canOperateGate: true,
     defaultTab: 'dashboard',
-    allowedTabs: ['dashboard', 'residents', 'finance', 'access', 'operations', 'services'],
+    allowedTabs: ['dashboard', 'residents', 'finance', 'access', 'operations', 'community_hub', 'services'],
   },
   RESIDENT_OWNER: {
     id: 'RESIDENT_OWNER',
@@ -71,7 +71,7 @@ export const KONDO_ROLES = {
     canManageBiometrics: false,
     canOperateGate: false,
     defaultTab: 'resident_home',
-    allowedTabs: ['resident_home', 'resident_pay', 'resident_access', 'resident_community'],
+    allowedTabs: ['resident_home', 'resident_pay', 'resident_access', 'resident_community', 'community_hub'],
   },
   STAFF_CONCIERGE: {
     id: 'STAFF_CONCIERGE',
@@ -94,7 +94,7 @@ export const KONDO_ROLES = {
     canManageBiometrics: false,
     canOperateGate: true,
     defaultTab: 'access',
-    allowedTabs: ['access', 'residents', 'operations'],
+    allowedTabs: ['access', 'residents', 'operations', 'community_hub'],
   },
 };
 

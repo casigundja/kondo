@@ -202,6 +202,66 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS parcels (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  resident_id TEXT REFERENCES residents(id) ON DELETE SET NULL,
+  unit TEXT NOT NULL,
+  recipient_name TEXT NOT NULL,
+  carrier TEXT NOT NULL DEFAULT 'Estafeta / Correios',
+  description TEXT NOT NULL,
+  pickup_code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Aguardando Levantamento' CHECK (status IN ('Aguardando Levantamento', 'Entregue')),
+  received_by TEXT NOT NULL DEFAULT 'Portaria',
+  delivered_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS assemblies (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  meeting_date TEXT NOT NULL,
+  options_json TEXT NOT NULL DEFAULT '["A favor","Contra","Abstenção"]',
+  status TEXT NOT NULL DEFAULT 'Aberta' CHECK (status IN ('Aberta', 'Encerrada')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS assembly_votes (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  assembly_id TEXT NOT NULL REFERENCES assemblies(id) ON DELETE CASCADE,
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  resident_id TEXT REFERENCES residents(id) ON DELETE SET NULL,
+  unit TEXT NOT NULL,
+  choice TEXT NOT NULL,
+  voted_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (assembly_id, unit)
+);
+
+CREATE TABLE IF NOT EXISTS condo_documents (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Regulamento' CHECK (category IN ('Regulamento', 'Balancete', 'Ata', 'Contrato', 'Manual')),
+  reference_period TEXT NOT NULL DEFAULT '2026',
+  file_url TEXT,
+  summary TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_condominiums_org ON condominiums(organization_id);
 CREATE INDEX IF NOT EXISTS idx_residents_scope ON residents(organization_id, condominium_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_scope_status ON invoices(organization_id, condominium_id, status);
@@ -211,3 +271,7 @@ CREATE INDEX IF NOT EXISTS idx_reservations_scope ON reservations(organization_i
 CREATE INDEX IF NOT EXISTS idx_tickets_scope ON tickets(organization_id, condominium_id, status);
 CREATE INDEX IF NOT EXISTS idx_announcements_scope ON announcements(organization_id, condominium_id);
 CREATE INDEX IF NOT EXISTS idx_audit_scope ON audit_logs(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_parcels_scope ON parcels(organization_id, condominium_id, status);
+CREATE INDEX IF NOT EXISTS idx_assemblies_scope ON assemblies(organization_id, condominium_id, status);
+CREATE INDEX IF NOT EXISTS idx_assembly_votes_aid ON assembly_votes(assembly_id);
+CREATE INDEX IF NOT EXISTS idx_condo_docs_scope ON condo_documents(organization_id, condominium_id);
