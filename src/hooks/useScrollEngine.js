@@ -156,17 +156,16 @@ function createScrollEngine(initialLayout = 'desktop') {
   let lock = null;
   let marquees = [];
   let bootTimers = [];
-  let lastUserInput = 0;
   let activeTab = -1;
   let prevTab = null;
   let lastHeaderY = null;
   let heroP = null;
   let heroCoverP = null;
   let cachedSize = '';
+  let cachedZoomKey = '';
+  let cachedVhStr = '';
   let wasStatic = false;
   let mobileHcov = null;
-  let mobileHcovTs = 0;
-  let prevM05Top = null;
   let anchorClickTs = 0;
 
   const setTab = (idx) => {
@@ -266,10 +265,14 @@ function createScrollEngine(initialLayout = 'desktop') {
     const vw = root.clientWidth || window.innerWidth;
     const vh = sp ? sp.clientHeight : window.innerHeight;
     const zoomScale = layout === 'desktop' ? Math.min(1, vw / 1440) : 1;
-    const pg = root.querySelector('.x-pg');
-    if (pg) {
-      pg.style.setProperty('zoom', zoomScale < 1 ? String(zoomScale) : '');
-      pg.style.width = zoomScale < 1 ? `${vw / zoomScale}px` : '';
+    const zoomKey = `${layout}:${vw}`;
+    if (cachedZoomKey !== zoomKey) {
+      cachedZoomKey = zoomKey;
+      const pg = root.querySelector('.x-pg');
+      if (pg) {
+        pg.style.setProperty('zoom', zoomScale < 1 ? String(zoomScale) : '');
+        pg.style.width = zoomScale < 1 ? `${vw / zoomScale}px` : '';
+      }
     }
 
     const reduced = prefersReducedMotion();
@@ -278,7 +281,7 @@ function createScrollEngine(initialLayout = 'desktop') {
     let dt = (now - (lastTs || 0)) / 1000;
     if (!(dt > 0 && dt < 0.1)) dt = 1 / 60;
     lastTs = now;
-    const alpha = 1 - Math.exp(-dt / 0.3);
+    const alpha = 1 - Math.exp(-dt / 0.08);
     needsTick = false;
 
     const smooth = (el, key, target) => {
@@ -333,7 +336,11 @@ function createScrollEngine(initialLayout = 'desktop') {
 
     root.setAttribute('data-anim', '');
     root.removeAttribute('data-static');
-    root.style.setProperty('--vh', (vh / zoomScale).toFixed(2));
+    const nextVhStr = (vh / zoomScale).toFixed(2);
+    if (cachedVhStr !== nextVhStr) {
+      cachedVhStr = nextVhStr;
+      root.style.setProperty('--vh', nextVhStr);
+    }
 
     if (layout === 'responsive') {
       const m01 = root.querySelector('.m01');
@@ -497,31 +504,9 @@ function createScrollEngine(initialLayout = 'desktop') {
             mobileHcov = cov;
             if (cov) {
               root.setAttribute('data-hcov', '');
-              mobileHcovTs = performance.now();
             } else {
               root.removeAttribute('data-hcov');
             }
-          }
-          if (m05) {
-            const topRel = m05.getBoundingClientRect().top - spTop;
-            const fromAnchor = !!anchorClickTs && lastUserInput < anchorClickTs && performance.now() - anchorClickTs < 2500;
-            if (topRel <= 0 && prevM05Top > 0 && !lock && !fromAnchor && (!mobileHcov || performance.now() - mobileHcovTs < 900)) {
-              const targetY = Math.round(scroller.scrollTop + topRel);
-              lock = {
-                y: targetY,
-                se: scroller,
-                until: performance.now() + 700,
-                tm: setTimeout(() => releaseLock(), 700),
-              };
-              ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-                window.addEventListener(ev, onLockInput, { passive: false, capture: true })
-              );
-              if (scroller.scrollTop > targetY + 0.5) {
-                scroller.scrollTo({ top: targetY, behavior: 'instant' });
-              }
-              lastHeaderY = targetY;
-            }
-            prevM05Top = topRel;
           }
         }
         const off = rect.bottom - spTop <= 0 || p >= 0.999;
@@ -557,26 +542,12 @@ function createScrollEngine(initialLayout = 'desktop') {
       if (
         el.hasAttribute('data-lock') &&
         !el.hasAttribute('data-show') &&
-        !lock &&
         !fromAnchorLock &&
         rect.top - spTop <= 0 &&
-        rawP < 0.35 &&
-        performance.now() - lastUserInput < 450
+        rawP < 0.35
       ) {
-        const curY = scroller.scrollTop;
-        const lockY = Math.round(Math.min(curY, curY + (rect.top - spTop) + 0.05 * range));
-        const dur = parseFloat(el.getAttribute('data-lock') || '') || 2400;
+        // Revela a secção naturalmente sem bloquear nem puxar o scroll do utilizador
         el.setAttribute('data-show', '');
-        lock = {
-          y: lockY,
-          se: scroller,
-          until: performance.now() + dur,
-          tm: setTimeout(() => releaseLock(), dur),
-        };
-        ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-          window.addEventListener(ev, onLockInput, { passive: false, capture: true })
-        );
-        if (curY > lockY + 0.5) scroller.scrollTo({ top: lockY, behavior: 'instant' });
       }
 
       if (el.hasAttribute('data-in-at')) {
@@ -614,27 +585,8 @@ function createScrollEngine(initialLayout = 'desktop') {
       const rect = el.getBoundingClientRect();
       const isIn = rect.top - spTop <= 1 && (heroCoverP == null || heroP == null || heroP >= heroCoverP);
       if (isIn !== el.hasAttribute('data-in')) {
-        if (isIn) {
-          el.setAttribute('data-in', '');
-          const fromAnchorCov = !!anchorClickTs && performance.now() - anchorClickTs < 2500;
-          if (!lock && !fromAnchorCov && performance.now() - lastUserInput < 450) {
-            const targetY = Math.round(scroller.scrollTop + rect.top - spTop);
-            lock = {
-              y: targetY,
-              se: scroller,
-              until: performance.now() + 700,
-              tm: setTimeout(() => releaseLock(), 700),
-            };
-            ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-              window.addEventListener(ev, onLockInput, { passive: false, capture: true })
-            );
-            if (scroller.scrollTop > targetY + 0.5) {
-              scroller.scrollTo({ top: targetY, behavior: 'instant' });
-            }
-          }
-        } else {
-          el.removeAttribute('data-in');
-        }
+        if (isIn) el.setAttribute('data-in', '');
+        else el.removeAttribute('data-in');
       }
     });
 
@@ -683,17 +635,6 @@ function createScrollEngine(initialLayout = 'desktop') {
       });
     }
   }
-
-  const onScrollClamp = () => {
-    if (!lock) return;
-    if (performance.now() > lock.until) releaseLock();
-    else if (lock.se.scrollTop > lock.y + 0.5) lock.se.scrollTo({ top: lock.y, behavior: 'instant' });
-    else if (lock.se.scrollTop < lock.y - 40) releaseLock();
-  };
-
-  const onUserInput = () => {
-    lastUserInput = performance.now();
-  };
 
   const onDocClick = (e) => {
     const link = e.target && e.target.closest && e.target.closest('a[href^="#"]');
@@ -767,6 +708,8 @@ function createScrollEngine(initialLayout = 'desktop') {
       if (next !== layout) {
         layout = next;
         cachedSize = '';
+        cachedZoomKey = '';
+        cachedVhStr = '';
         heroCoverP = null;
         heroP = null;
         lastHeaderY = null;
@@ -774,7 +717,6 @@ function createScrollEngine(initialLayout = 'desktop') {
         activeTab = -1;
         lastTs = 0;
         mobileHcov = null;
-        prevM05Top = null;
         if (next === 'desktop') {
           const root = document.getElementById('lp');
           if (root) root.removeAttribute('data-hcov');
@@ -791,12 +733,7 @@ function createScrollEngine(initialLayout = 'desktop') {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      document.addEventListener('scroll', onScrollClamp, { passive: true, capture: true });
       document.addEventListener('scroll', schedule, { passive: true, capture: true });
-      window.addEventListener('scroll', schedule, { passive: true });
-      ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-        window.addEventListener(ev, onUserInput, { passive: true, capture: true })
-      );
       document.addEventListener('click', onDocClick, true);
       window.addEventListener('resize', schedule);
       window.addEventListener('resize', onResizeMarquee);
@@ -818,11 +755,6 @@ function createScrollEngine(initialLayout = 'desktop') {
     unmount: () => {
       mounted = false;
       document.removeEventListener('scroll', schedule, { capture: true });
-      document.removeEventListener('scroll', onScrollClamp, { capture: true });
-      window.removeEventListener('scroll', schedule);
-      ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-        window.removeEventListener(ev, onUserInput, { capture: true })
-      );
       releaseLock();
       document.removeEventListener('click', onDocClick, true);
       window.removeEventListener('resize', schedule);
