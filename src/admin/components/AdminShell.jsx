@@ -498,16 +498,6 @@ export function AdminShell({
               </div>
             </div>
           )}
-
-          <button
-            type="button"
-            className="ka-back-site ka-logout-side"
-            onClick={onLogout}
-            title="Terminar Sessão (Sair)"
-          >
-            <LogOut size={14} />
-            <span>Terminar Sessão (Sair)</span>
-          </button>
         </div>
       </aside>
 
