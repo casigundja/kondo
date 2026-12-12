@@ -153,7 +153,6 @@ function createScrollEngine(initialLayout = 'desktop') {
   let rafId = 0;
   let lastTs = 0;
   let needsTick = false;
-  let lock = null;
   let marquees = [];
   let bootTimers = [];
   let activeTab = -1;
@@ -192,39 +191,6 @@ function createScrollEngine(initialLayout = 'desktop') {
     }
     prevTab = idx;
   };
-
-  const onLockInput = (e) => {
-    if (!lock) return;
-    if (performance.now() > lock.until) {
-      releaseLock();
-    } else if (e.type === 'wheel' && e.deltaY < -4) {
-      releaseLock();
-    } else {
-      if (e.type === 'keydown') {
-        const t = e.target;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
-          return;
-        }
-        if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) {
-          releaseLock();
-          return;
-        }
-        if (!['ArrowDown', 'PageDown', 'End', ' ', 'Spacebar'].includes(e.key)) {
-          return;
-        }
-      }
-      if (e.cancelable) e.preventDefault();
-    }
-  };
-
-  function releaseLock() {
-    if (!lock) return;
-    clearTimeout(lock.tm);
-    lock = null;
-    ['wheel', 'touchmove', 'keydown'].forEach((ev) =>
-      window.removeEventListener(ev, onLockInput, { capture: true })
-    );
-  }
 
   const animateCount = (el) => {
     const target = parseFloat(el.getAttribute('data-count') || '');
@@ -281,7 +247,7 @@ function createScrollEngine(initialLayout = 'desktop') {
     let dt = (now - (lastTs || 0)) / 1000;
     if (!(dt > 0 && dt < 0.1)) dt = 1 / 60;
     lastTs = now;
-    const alpha = 1 - Math.exp(-dt / 0.08);
+    const alpha = 1 - Math.exp(-dt / 0.3);
     needsTick = false;
 
     const smooth = (el, key, target) => {
@@ -321,7 +287,6 @@ function createScrollEngine(initialLayout = 'desktop') {
         el.__ss = null;
         el.__sq = null;
       });
-      releaseLock();
       const dot = root.querySelector('.cd-dot');
       if (dot) dot.style.transform = '';
       const cov = root.querySelector('[data-cover]');
@@ -499,7 +464,9 @@ function createScrollEngine(initialLayout = 'desktop') {
           const eased = u * u * u * (u * (6 * u - 15) + 10);
           const sqY = vh - 44 - eased * (vh + (vw >= 700 ? 80 : 60));
           const m05Top = m05 ? m05.getBoundingClientRect().top - spTop + 80 : vh;
-          const cov = eased >= 0.999 || sqY <= m05Top - 4 || rect.bottom - spTop <= 0;
+          const cov = mobileHcov
+            ? !(eased < 0.93 && sqY > m05Top + 40 && rect.bottom - spTop > 0)
+            : eased >= 0.999 || sqY <= m05Top - 4 || rect.bottom - spTop <= 0;
           if (cov !== mobileHcov) {
             mobileHcov = cov;
             if (cov) {
@@ -531,8 +498,12 @@ function createScrollEngine(initialLayout = 'desktop') {
       };
 
       if (el.hasAttribute('data-cover')) {
-        const isIn = rect.top - spTop <= 1 && (heroCoverP == null || heroP == null || heroP >= heroCoverP);
-        if (isIn !== el.hasAttribute('data-in')) {
+        const wasIn = el.hasAttribute('data-in');
+        const relTop = rect.top - spTop;
+        const isIn = wasIn
+          ? relTop <= 44 && (heroCoverP == null || heroP == null || heroP >= heroCoverP - 0.04)
+          : relTop <= 1 && (heroCoverP == null || heroP == null || heroP >= heroCoverP);
+        if (isIn !== wasIn) {
           if (isIn) el.setAttribute('data-in', '');
           else resetIn();
         }
@@ -546,7 +517,7 @@ function createScrollEngine(initialLayout = 'desktop') {
         rect.top - spTop <= 0 &&
         rawP < 0.35
       ) {
-        // Revela a secção naturalmente sem bloquear nem puxar o scroll do utilizador
+        // Revela naturalmente sem travar nem puxar o scroll (zero tremedeira)
         el.setAttribute('data-show', '');
       }
 
@@ -583,8 +554,12 @@ function createScrollEngine(initialLayout = 'desktop') {
 
     qsAll('[data-cover]:not([data-pin])').forEach((el) => {
       const rect = el.getBoundingClientRect();
-      const isIn = rect.top - spTop <= 1 && (heroCoverP == null || heroP == null || heroP >= heroCoverP);
-      if (isIn !== el.hasAttribute('data-in')) {
+      const wasIn = el.hasAttribute('data-in');
+      const relTop = rect.top - spTop;
+      const isIn = wasIn
+        ? relTop <= 44 && (heroCoverP == null || heroP == null || heroP >= heroCoverP - 0.04)
+        : relTop <= 1 && (heroCoverP == null || heroP == null || heroP >= heroCoverP);
+      if (isIn !== wasIn) {
         if (isIn) el.setAttribute('data-in', '');
         else el.removeAttribute('data-in');
       }
@@ -755,7 +730,6 @@ function createScrollEngine(initialLayout = 'desktop') {
     unmount: () => {
       mounted = false;
       document.removeEventListener('scroll', schedule, { capture: true });
-      releaseLock();
       document.removeEventListener('click', onDocClick, true);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('resize', onResizeMarquee);
@@ -785,7 +759,7 @@ function createScrollEngine(initialLayout = 'desktop') {
       activeTab = -1;
       wasStatic = false;
       mobileHcov = null;
-      prevM05Top = null;
+      anchorClickTs = 0;
     },
   };
 }

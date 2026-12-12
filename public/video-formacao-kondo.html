@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="pt-AO">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KONDO — Vídeo Cinematográfico (12 Slides • Reel &amp; Publicação)</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root { --navy: #142b4a; --teal: #167c80; --mint: #42b8a5; }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        font-family: "Manrope", system-ui, sans-serif;
+        background: #0b1626;
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px 16px 32px;
+        gap: 16px;
+      }
+      .top { width: min(1040px, 100%); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+      .top img { height: 30px; }
+      .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 9999px;
+        cursor: pointer;
+      }
+      .btn.active { background: var(--teal); border-color: var(--teal); }
+      .btn.primary { background: var(--mint); color: var(--navy); border-color: var(--mint); }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+      canvas {
+        max-height: calc(100vh - 150px);
+        max-width: 92vw;
+        width: auto;
+        height: auto;
+        border-radius: 18px;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #0b1626;
+      }
+      .status { font-size: 13px; font-weight: 600; color: #b7ccdf; }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <img src="/brand/kondo-logo-dark.svg" alt="KONDO" />
+      <div class="controls">
+        <button type="button" class="btn active" id="modeReel">Reel / Stories (9:16)</button>
+        <button type="button" class="btn" id="modeFeed">Publicação Feed (4:5)</button>
+        <button type="button" class="btn" id="playBtn">Reiniciar</button>
+        <button type="button" class="btn primary" id="exportBtn">Baixar MP4</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="videoCanvas" width="1080" height="1920"></canvas>
+      <div class="status" id="statusText">A carregar os 12 slides...</div>
+    </main>
+
+    <script>
+      (function () {
+        const canvas = document.getElementById('videoCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusEl = document.getElementById('statusText');
+        const btnReel = document.getElementById('modeReel');
+        const btnFeed = document.getElementById('modeFeed');
+        const btnPlay = document.getElementById('playBtn');
+        const btnExport = document.getElementById('exportBtn');
+
+        const FORMATS = {
+          reel: { width: 1080, height: 1920, label: 'Reel 9:16 (1080×1920)', filename: 'kondo-formacao-reel-9x16.mp4' },
+          feed: { width: 1080, height: 1350, label: 'Publicação Feed 4:5 (1080×1350)', filename: 'kondo-formacao-publicacao-4x5.mp4' },
+        };
+
+        const INTRO_DUR = 2.6;
+        const SLIDES = [
+          { img: '/presentation/formacao-slides/slide-01.png', dur: 3.3, tag: '01 • BOAS-VINDAS', headline: 'Condomínio Conectado: uma nova gestão', cta: 'Administradora • Síndico • Portaria • Moradores' },
+          { img: '/presentation/formacao-slides/slide-02.png', dur: 3.0, tag: '02 • O DESAFIO', headline: 'Onde se perde mais tempo no condomínio?', cta: 'Elimine planilhas e caos no WhatsApp' },
+          { img: '/presentation/formacao-slides/slide-03.png', dur: 3.2, tag: '03 • O OBJECTIVO', headline: 'Confiança, Controlo e Autonomia', cta: 'Um ecossistema. Informação organizada.' },
+          { img: '/presentation/formacao-slides/slide-04.png', dur: 3.3, tag: '04 • ECOSSISTEMA KONDO', headline: '6 produtos integrados em Kwanzas (Kz)', cta: '100% preparado para Angola' },
+          { img: '/presentation/formacao-slides/slide-05.png', dur: 3.0, tag: '05 • ACESSO SEGURO', headline: 'Entrada rápida no computador ou telemóvel', cta: 'kondo.co.ao/login' },
+          { img: '/presentation/formacao-slides/slide-06.png', dur: 3.4, tag: '06 • KONDO ADMIN', headline: 'Carteira multi-condomínio em tempo real', cta: 'Notebook + Celular sincronizados' },
+          { img: '/presentation/formacao-slides/slide-07.png', dur: 3.4, tag: '07 • KONDO PAY (KZ)', headline: 'Cobranças em Kwanzas & Multicaixa Express', cta: 'Menos inadimplência, zero planilhas' },
+          { img: '/presentation/formacao-slides/slide-08.png', dur: 3.3, tag: '08 • KONDO ACCESS', headline: 'Portaria inteligente 24h com QR e BI', cta: 'Segurança de nível bancário' },
+          { img: '/presentation/formacao-slides/slide-09.png', dur: 3.3, tag: '09 • SÍNDICO & AUDITORIA', headline: 'Ocorrências, encomendas PIN e rastreabilidade', cta: 'Operação 100% digital e auditável' },
+          { img: '/presentation/formacao-slides/slide-10.png', dur: 3.1, tag: '10 • PRÁTICA GUIADA', headline: 'Formação prática para toda a equipa', cta: 'Adoção rápida sem fricção' },
+          { img: '/presentation/formacao-slides/slide-11.png', dur: 3.1, tag: '11 • IMPLANTAÇÃO EM 7 DIAS', headline: 'Conferir, Preparar e Escalar com segurança', cta: 'Suporte dedicado em Luanda' },
+          { img: '/presentation/formacao-slides/slide-12.png', dur: 4.0, tag: '12 • VENHA PARA A KONDO', headline: 'Menos esforço para gerir. Mais tempo para a comunidade.', cta: 'ola@kondo.co.ao • +244 923 000 000' },
+        ];
+
+        const TOTAL_DUR = INTRO_DUR + SLIDES.reduce((acc, s) => acc + s.dur, 0);
+        const IMG_CACHE = new Map();
+        let currentMode = new URLSearchParams(window.location.search).get('mode') === 'feed' ? 'feed' : 'reel';
+        let ready = false;
+        let previewRaf = 0;
+        let previewStart = 0;
+
+        function loadImage(src) {
+          if (IMG_CACHE.has(src)) return Promise.resolve(IMG_CACHE.get(src));
+          return new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => { IMG_CACHE.set(src, img); resolve(img); };
+            img.onerror = () => resolve(null);
+            img.src = src;
+          });
+        }
+
+        async function preloadAll() {
+          const urls = ['/brand/kondo-logo-dark.svg', ...SLIDES.map((s) => s.img)];
+          await Promise.all(urls.map(loadImage));
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          ready = true;
+        }
+
+        function easeOutCubic(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3); }
+
+        function roundRectPath(c, x, y, w, h, r) {
+          c.beginPath();
+          c.moveTo(x + r, y);
+          c.arcTo(x + w, y, x + w, y + h, r);
+          c.arcTo(x + w, y + h, x, y + h, r);
+          c.arcTo(x, y + h, x, y, r);
+          c.arcTo(x, y, x + w, y, r);
+          c.closePath();
+        }
+
+        function wrapText(text, maxWidth, font) {
+          ctx.font = font;
+          const words = text.split(' ');
+          const lines = [];
+          let line = '';
+          for (const w of words) {
+            const test = line ? line + ' ' + w : w;
+            if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+            else { line = test; }
+          }
+          if (line) lines.push(line);
+          return lines;
+        }
+
+        // Cinematic K O N D O intro
+        function drawIntro(t) {
+          const W = canvas.width;
+          const H = canvas.height;
+          ctx.fillStyle = '#0b1626';
+          ctx.fillRect(0, 0, W, H);
+
+          const fadeOut = t > INTRO_DUR - 0.5 ? easeOutCubic((t - (INTRO_DUR - 0.5)) / 0.5) : 0;
+          ctx.save();
+          ctx.globalAlpha = 1 - fadeOut;
+
+          const letters = ['K', 'O', 'N', 'D', 'O'];
+          const fontSize = H > 1500 ? 128 : 114;
+          ctx.font = `800 ${fontSize}px Manrope, sans-serif`;
+          ctx.textBaseline = 'middle';
+          const step = fontSize * 1.02;
+          const totalW = step * (letters.length - 1);
+          const startX = W / 2 - totalW / 2;
+          const centerY = H / 2 - 40;
+
+          letters.forEach((ch, idx) => {
+            const p = easeOutCubic((t - (0.12 + idx * 0.1)) / 0.55);
+            ctx.save();
+            ctx.globalAlpha = (1 - fadeOut) * p;
+            ctx.fillStyle = idx === 4 ? '#42b8a5' : '#ffffff';
+            const tw = ctx.measureText(ch).width;
+            ctx.fillText(ch, startX + idx * step - tw / 2, centerY + (1 - p) * 34);
+            ctx.restore();
+          });
+
+          // Mint expanding line
+          const lp = easeOutCubic((t - 0.72) / 0.55);
+          const lw = 210 * lp;
+          ctx.fillStyle = '#42b8a5';
+          ctx.fillRect(W / 2 - lw / 2, centerY + 76, lw, 5);
+
+          // Subtitle
+          const tp = easeOutCubic((t - 0.95) / 0.55);
+          ctx.globalAlpha = (1 - fadeOut) * tp;
+          ctx.font = '700 24px Manrope, sans-serif';
+          ctx.fillStyle = '#c8d9e8';
+          const sub = 'GESTÃO INTELIGENTE DE COMUNIDADES  ·  ANGOLA';
+          const sw = ctx.measureText(sub).width;
+          ctx.fillText(sub, (W - sw) / 2, centerY + 132 + (1 - tp) * 14);
+          ctx.restore();
+        }
+
+        function drawSlideFrame(slideIdx, localT, totalT) {
+          const s = SLIDES[slideIdx];
+          const W = canvas.width;
+          const H = canvas.height;
+          const isReel = H > 1500;
+
+          const bg = ctx.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#0b182c');
+          bg.addColorStop(0.5, '#142b4a');
+          bg.addColorStop(1, '#103c52');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
+
+          const gx = W * (0.75 + Math.sin(totalT * 0.55) * 0.1);
+          const gy = H * (0.22 + Math.cos(totalT * 0.45) * 0.06);
+          const rg = ctx.createRadialGradient(gx, gy, 30, gx, gy, W * 0.72);
+          rg.addColorStop(0, 'rgba(66, 184, 165, 0.28)');
+          rg.addColorStop(0.55, 'rgba(22, 124, 128, 0.12)');
+          rg.addColorStop(1, 'rgba(20, 43, 74, 0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, W, H);
+
+          // Top bar
+          const topY = isReel ? 126 : 56;
+          const logo = IMG_CACHE.get('/brand/kondo-logo-dark.svg');
+          if (logo) {
+            const lh = isReel ? 50 : 42;
+            const lw = (logo.width / logo.height) * lh;
+            ctx.drawImage(logo, 64, topY, lw, lh);
+          }
+
+          const numTxt = `${String(slideIdx + 1).padStart(2, '0')} / ${SLIDES.length}`;
+          ctx.font = '800 22px Manrope, sans-serif';
+          const nw = ctx.measureText(numTxt).width + 38;
+          roundRectPath(ctx, W - 64 - nw, topY + 3, nw, 42, 21);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(66, 184, 165, 0.4)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = '#42b8a5';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(numTxt, W - 64 - nw + 19, topY + 24);
+
+          const enter = easeOutCubic(Math.min(1, localT / 0.45));
+          const exit = localT > s.dur - 0.3 ? easeOutCubic((localT - (s.dur - 0.3)) / 0.3) : 0;
+          const alpha = Math.max(0, Math.min(1, enter * (1 - exit * 0.88)));
+          const offsetY = (1 - enter) * 38;
+          const slideScale = 0.96 + enter * 0.04 + (localT / s.dur) * 0.018;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          const headerY = isReel ? 265 : 144;
+          ctx.fillStyle = '#42b8a5';
+          ctx.font = '800 24px Manrope, sans-serif';
+          ctx.textBaseline = 'top';
+          ctx.fillText(s.tag, 64, headerY + offsetY * 0.5);
+
+          const hFont = isReel ? '800 52px Manrope, sans-serif' : '800 42px Manrope, sans-serif';
+          const hLines = wrapText(s.headline, W - 128, hFont);
+          ctx.font = hFont;
+          ctx.fillStyle = '#ffffff';
+          const lh = isReel ? 62 : 50;
+          hLines.forEach((ln, idx) => {
+            ctx.fillText(ln, 64, headerY + 42 + idx * lh + offsetY);
+          });
+
+          // HD Slide Card (16:9)
+          const slideImg = IMG_CACHE.get(s.img);
+          const cardW = 980;
+          const cardH = Math.round((cardW * 9) / 16);
+          const cardX = (W - cardW) / 2;
+          const cardY = isReel ? 595 + offsetY * 1.1 : 348 + offsetY * 1.1;
+
+          ctx.save();
+          const cx = cardX + cardW / 2;
+          const cy = cardY + cardH / 2;
+          ctx.translate(cx, cy);
+          ctx.scale(slideScale, slideScale);
+          ctx.translate(-cx, -cy);
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
+          ctx.shadowBlur = 48;
+          ctx.shadowOffsetY = 22;
+          ctx.fillStyle = '#ffffff';
+          roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
+          ctx.clip();
+          if (slideImg) ctx.drawImage(slideImg, cardX, cardY, cardW, cardH);
+          ctx.restore();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.lineWidth = 3;
+          roundRectPath(ctx, cardX, cardY, cardW, cardH, 20);
+          ctx.stroke();
+          ctx.restore();
+
+          // Dots
+          const dotsY = cardY + cardH + (isReel ? 56 : 42);
+          const dotGap = 20;
+          const totalDotsW = (SLIDES.length - 1) * dotGap;
+          const startDotX = (W - totalDotsW) / 2;
+          for (let i = 0; i < SLIDES.length; i++) {
+            ctx.beginPath();
+            ctx.arc(startDotX + i * dotGap, dotsY, i === slideIdx ? 6 : 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = i === slideIdx ? '#42b8a5' : 'rgba(255, 255, 255, 0.28)';
+            ctx.fill();
+          }
+
+          // Bottom CTA Pill
+          const ctaY = isReel ? H - 285 : H - 152;
+          ctx.font = '800 26px Manrope, sans-serif';
+          const cw = ctx.measureText(s.cta).width + 64;
+          const cxPill = (W - cw) / 2;
+          roundRectPath(ctx, cxPill, ctaY, cw, 64, 32);
+          ctx.fillStyle = '#42b8a5';
+          ctx.fill();
+          ctx.fillStyle = '#142b4a';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.cta, cxPill + 32, ctaY + 33);
+
+          ctx.font = '600 22px Manrope, sans-serif';
+          ctx.fillStyle = '#b7ccdf';
+          const footTxt = 'KONDO — Gestão Inteligente de Comunidades • kondo.co.ao';
+          const fw = ctx.measureText(footTxt).width;
+          ctx.fillText(footTxt, (W - fw) / 2, ctaY + (isReel ? 104 : 94));
+          ctx.restore();
+
+          // Global Progress Bar
+          const prog = Math.min(1, totalT / TOTAL_DUR);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.fillRect(0, H - 12, W, 12);
+          const pg = ctx.createLinearGradient(0, 0, W, 0);
+          pg.addColorStop(0, '#167c80');
+          pg.addColorStop(1, '#42b8a5');
+          ctx.fillStyle = pg;
+          ctx.fillRect(0, H - 12, W * prog, 12);
+        }
+
+        function renderAtTime(t) {
+          if (t < INTRO_DUR) { drawIntro(t); return; }
+          let acc = INTRO_DUR;
+          for (let i = 0; i < SLIDES.length; i++) {
+            const s = SLIDES[i];
+            if (t <= acc + s.dur || i === SLIDES.length - 1) {
+              drawSlideFrame(i, Math.max(0, t - acc), t);
+              return;
+            }
+            acc += s.dur;
+          }
+        }
+
+        function setMode(mode) {
+          currentMode = mode;
+          const f = FORMATS[mode];
+          canvas.width = f.width;
+          canvas.height = f.height;
+          btnReel.classList.toggle('active', mode === 'reel');
+          btnFeed.classList.toggle('active', mode === 'feed');
+          statusEl.textContent = `${f.label} • Intro + 12 Slides • Duração: ${TOTAL_DUR.toFixed(0)}s`;
+          startPreview();
+        }
+
+        function startPreview() {
+          cancelAnimationFrame(previewRaf);
+          if (!ready) return;
+          previewStart = performance.now();
+          const loop = (now) => {
+            const t = ((now - previewStart) / 1000) % TOTAL_DUR;
+            renderAtTime(t);
+            previewRaf = requestAnimationFrame(loop);
+          };
+          previewRaf = requestAnimationFrame(loop);
+        }
+
+        async function recordVideo(mode = currentMode) {
+          if (!ready) await preloadAll();
+          cancelAnimationFrame(previewRaf);
+          const f = FORMATS[mode];
+          canvas.width = f.width;
+          canvas.height = f.height;
+
+          const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E')
+            ? 'video/mp4;codecs=avc1.42E01E'
+            : MediaRecorder.isTypeSupported('video/mp4')
+              ? 'video/mp4'
+              : 'video/webm;codecs=vp9';
+
+          const stream = canvas.captureStream(30);
+          const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+          const chunks = [];
+          recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          const donePromise = new Promise((resolve) => {
+            recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
+          });
+
+          btnExport.disabled = true;
+          renderAtTime(0);
+          recorder.start(250);
+          const startTs = performance.now();
+
+          await new Promise((resolve) => {
+            const iv = setInterval(() => {
+              const elapsed = (performance.now() - startTs) / 1000;
+              renderAtTime(Math.min(TOTAL_DUR, elapsed));
+              statusEl.textContent = `A gravar ${f.label}... ${Math.min(100, Math.round((elapsed / TOTAL_DUR) * 100))}%`;
+              if (elapsed >= TOTAL_DUR) { clearInterval(iv); resolve(); }
+            }, 33);
+          });
+
+          recorder.stop();
+          const blob = await donePromise;
+          btnExport.disabled = false;
+          statusEl.textContent = `Pronto! ${f.filename} (${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
+
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = f.filename;
+          a.click();
+          startPreview();
+        }
+
+        btnReel.addEventListener('click', () => setMode('reel'));
+        btnFeed.addEventListener('click', () => setMode('feed'));
+        btnPlay.addEventListener('click', () => startPreview());
+        btnExport.addEventListener('click', () => recordVideo(currentMode));
+
+        preloadAll().then(() => setMode(currentMode));
+      })();
+    </script>
+  </body>
+</html>

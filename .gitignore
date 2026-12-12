@@ -17,6 +17,7 @@ dist-ssr
 database/kondo.sqlite*
 database/d1-users.sql
 .wrangler
+social-videos/
 
 # Editor directories and files
 .vscode/*

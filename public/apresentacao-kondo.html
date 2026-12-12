@@ -1,0 +1,1573 @@
+<!doctype html>
+<html lang="pt-AO">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KONDO — Apresentação Comercial (13 Páginas • Notebook &amp; Celular)</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --navy: #142b4a;
+        --navy-deep: #0d1d34;
+        --teal: #167c80;
+        --teal-soft: #e6f4f4;
+        --mint: #42b8a5;
+        --mint-soft: #e9f8f5;
+        --light: #f4f7fa;
+        --white: #ffffff;
+        --border: #dce5ee;
+        --text: #1c2838;
+        --muted: #536379;
+        --ok: #0e8a5f;
+        --warn: #b45309;
+        --err: #b42318;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+        font-family: "Manrope", system-ui, -apple-system, sans-serif;
+        background: #0b1626;
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .tnum {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Toolbar flutuante */
+      .deck-toolbar {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px;
+        border-radius: 9999px;
+        background: rgba(13, 29, 52, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+        color: #fff;
+      }
+
+      .tb-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 9999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.18s ease, border-color 0.18s ease;
+      }
+
+      .tb-btn:hover {
+        background: rgba(66, 184, 165, 0.22);
+        border-color: var(--mint);
+      }
+
+      .tb-btn.primary {
+        background: var(--mint);
+        color: var(--navy);
+        border-color: var(--mint);
+      }
+
+      .tb-btn.primary:hover {
+        background: #55c8b5;
+      }
+
+      .tb-counter {
+        font-size: 13px;
+        font-weight: 700;
+        color: #cbd8e6;
+        padding: 0 6px;
+        min-width: 64px;
+        text-align: center;
+      }
+
+      .deck-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.1);
+        z-index: 110;
+      }
+
+      .deck-progress-bar {
+        height: 100%;
+        width: 6.66%;
+        background: linear-gradient(90deg, var(--teal), var(--mint));
+        transition: width 0.28s ease;
+      }
+
+      /* Palco */
+      .deck-stage {
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px 24px 76px;
+        overflow: hidden;
+      }
+
+      .slide {
+        display: none;
+        width: min(1280px, 100%);
+        aspect-ratio: 16 / 9;
+        max-height: calc(100vh - 94px);
+        background: var(--light);
+        border-radius: 20px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
+        flex-direction: column;
+        padding: 32px 46px 24px;
+      }
+
+      .slide.active {
+        display: flex;
+      }
+
+      .slide.dark {
+        background: radial-gradient(circle at 86% 18%, rgba(22, 124, 128, 0.55) 0%, rgba(20, 43, 74, 0) 48%),
+          linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 62%, #133e54 100%);
+        color: var(--white);
+      }
+
+      .slide.white {
+        background: var(--white);
+      }
+
+      /* Header e Footer */
+      .s-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        flex-shrink: 0;
+      }
+
+      .s-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--teal);
+      }
+
+      .slide.dark .s-kicker {
+        color: var(--mint);
+      }
+
+      .s-kicker::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: var(--mint);
+      }
+
+      .s-logo {
+        height: 25px;
+        width: auto;
+        display: block;
+      }
+
+      .s-title {
+        font-size: clamp(21px, 2.2vw, 30px);
+        font-weight: 800;
+        line-height: 1.14;
+        letter-spacing: -0.025em;
+        color: var(--navy);
+        margin-bottom: 5px;
+      }
+
+      .slide.dark .s-title {
+        color: var(--white);
+      }
+
+      .s-sub {
+        font-size: clamp(12.5px, 1.05vw, 14px);
+        font-weight: 500;
+        line-height: 1.42;
+        color: var(--muted);
+        max-width: 860px;
+      }
+
+      .slide.dark .s-sub {
+        color: #c8d9e8;
+      }
+
+      .s-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin-top: 12px;
+        min-height: 0;
+      }
+
+      .s-foot {
+        margin-top: auto;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+
+      .slide.dark .s-foot {
+        border-top-color: rgba(255, 255, 255, 0.14);
+        color: rgba(255, 255, 255, 0.65);
+      }
+
+      /* ==================== MOCKUP REALISTA DE NOTEBOOK ==================== */
+      .laptop-wrap {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .laptop-lid {
+        width: 92%;
+        background: #0d1624;
+        border-radius: 14px 14px 4px 4px;
+        padding: 10px 10px 8px;
+        border: 2px solid #2b3c54;
+        box-shadow: 0 20px 44px rgba(10, 20, 36, 0.28);
+        position: relative;
+      }
+
+      .slide.dark .laptop-lid {
+        border-color: rgba(255, 255, 255, 0.24);
+        box-shadow: 0 24px 56px rgba(0, 0, 0, 0.52);
+      }
+
+      .laptop-cam {
+        width: 5px;
+        height: 5px;
+        border-radius: 9999px;
+        background: #3b4f6b;
+        margin: 0 auto 6px;
+      }
+
+      .laptop-screen {
+        width: 100%;
+        aspect-ratio: 16 / 9.4;
+        background: #ffffff;
+        border-radius: 5px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .laptop-screen img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+        object-position: top center;
+      }
+
+      .laptop-screen img.contain {
+        object-fit: contain;
+        background: #ffffff;
+      }
+
+      .laptop-screen img.left {
+        object-position: top left;
+      }
+
+      .laptop-base {
+        width: 100%;
+        height: 14px;
+        background: linear-gradient(180deg, #cfd9e5 0%, #9eb0c4 55%, #7d90a6 100%);
+        border-radius: 2px 2px 12px 12px;
+        position: relative;
+        box-shadow: 0 10px 22px rgba(10, 20, 36, 0.24);
+      }
+
+      .laptop-base::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 72px;
+        height: 4px;
+        background: #64788f;
+        border-radius: 0 0 6px 6px;
+      }
+
+      /* ==================== MOCKUP REALISTA DE CELULAR ==================== */
+      .phone-mockup {
+        background: #0c1522;
+        border-radius: 28px;
+        padding: 9px 8px 10px;
+        border: 2.5px solid #334863;
+        box-shadow: 0 22px 46px rgba(8, 17, 32, 0.42);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .slide.dark .phone-mockup {
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+
+      .phone-notch {
+        width: 52px;
+        height: 10px;
+        background: #0c1522;
+        border-radius: 9999px;
+        position: absolute;
+        top: 13px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 3;
+      }
+
+      .phone-screen {
+        width: 100%;
+        height: 100%;
+        border-radius: 20px;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      .phone-screen img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+        object-position: top center;
+      }
+
+      /* Palco combinado Notebook + Celular sobreposto */
+      .duo-stage {
+        position: relative;
+        width: 100%;
+        padding-right: 64px;
+        padding-bottom: 12px;
+      }
+
+      .duo-stage .phone-float {
+        position: absolute;
+        right: 2px;
+        bottom: 0;
+        width: 146px;
+        height: 294px;
+        z-index: 4;
+      }
+
+      .duo-stage.left-phone {
+        padding-right: 0;
+        padding-left: 64px;
+      }
+
+      .duo-stage.left-phone .phone-float {
+        right: auto;
+        left: 2px;
+      }
+
+      /* Grids e Cards */
+      .split-screen {
+        display: grid;
+        grid-template-columns: 0.78fr 1.42fr;
+        gap: 24px;
+        align-items: center;
+        height: 100%;
+        min-height: 0;
+      }
+
+      .split-screen.rev {
+        grid-template-columns: 1.42fr 0.78fr;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .slide.dark .card {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.14);
+      }
+
+      .card h3 {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--navy);
+      }
+
+      .slide.dark .card h3 {
+        color: var(--white);
+      }
+
+      .card p {
+        font-size: 12px;
+        line-height: 1.42;
+        color: var(--muted);
+      }
+
+      .slide.dark .card p {
+        color: #c8d9e8;
+      }
+
+      .ic-box {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 800;
+        background: var(--teal-soft);
+        color: var(--teal);
+        margin-bottom: 2px;
+      }
+
+      .ic-box.navy { background: #e8eef5; color: var(--navy); }
+      .ic-box.mint { background: var(--mint-soft); color: #0f766e; }
+      .slide.dark .ic-box { background: rgba(66, 184, 165, 0.18); color: var(--mint); }
+
+      .pill-mint {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        background: var(--mint);
+        color: var(--navy);
+        font-size: 11.5px;
+        font-weight: 800;
+      }
+
+      .pill-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.08);
+        color: #e6f3f6;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+
+      .check-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .check-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 12.6px;
+        line-height: 1.4;
+        color: var(--text);
+      }
+
+      .slide.dark .check-list li {
+        color: #dce9f5;
+      }
+
+      .check-dot {
+        width: 17px;
+        height: 17px;
+        border-radius: 9999px;
+        background: var(--mint);
+        color: var(--navy);
+        font-size: 10.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+
+      .kpi-card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .kpi-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .kpi-val {
+        font-size: 21px;
+        font-weight: 800;
+        color: var(--navy);
+        line-height: 1.1;
+      }
+
+      .kpi-meta {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--ok);
+      }
+
+      .kpi-meta.teal { color: var(--teal); }
+
+      /* Capa */
+      .cover-grid {
+        display: grid;
+        grid-template-columns: 0.88fr 1.22fr;
+        gap: 24px;
+        align-items: center;
+        height: 100%;
+      }
+
+      .cover-h1 {
+        font-size: clamp(28px, 3vw, 40px);
+        font-weight: 800;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        margin: 12px 0 12px;
+      }
+
+      .cover-h1 span { color: var(--mint); }
+
+      /* Planos */
+      .plan-card {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .plan-card.featured {
+        background: var(--navy);
+        color: var(--white);
+        border-color: var(--mint);
+        box-shadow: 0 14px 36px rgba(20, 43, 74, 0.22);
+      }
+
+      .plan-price {
+        font-size: 23px;
+        font-weight: 800;
+        color: var(--navy);
+        line-height: 1.1;
+      }
+
+      .plan-card.featured .plan-price { color: var(--mint); }
+      .plan-card.featured h3 { color: var(--white); }
+      .plan-card.featured p,
+      .plan-card.featured li { color: #d7e5f2; }
+
+      /* Slide 6 — Formato exato do site (Registo Integrado com linha ondulada central) */
+      .reg-flow {
+        position: relative;
+        width: 100%;
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 4px 0;
+      }
+
+      .reg-line-svg {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 48px;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .reg-row {
+        display: grid;
+        grid-template-columns: 1fr 64px 1fr;
+        align-items: center;
+        position: relative;
+        z-index: 2;
+      }
+
+      .reg-text {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: 380px;
+      }
+
+      .reg-row.left-text .reg-text {
+        justify-self: end;
+        padding-right: 14px;
+      }
+
+      .reg-row.right-text .reg-text {
+        justify-self: start;
+        padding-left: 14px;
+      }
+
+      .reg-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        align-self: flex-start;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        background: #eef4f9;
+        color: var(--navy);
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+
+      .reg-pill-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--teal);
+      }
+
+      .reg-text p {
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.38;
+        color: #1c2838;
+      }
+
+      .reg-node {
+        width: 14px;
+        height: 14px;
+        border-radius: 9999px;
+        background: var(--mint);
+        border: 3px solid #ffffff;
+        box-shadow: 0 0 0 5px rgba(66, 184, 165, 0.22);
+        justify-self: center;
+      }
+
+      .reg-photo {
+        width: 220px;
+        height: 132px;
+        border-radius: 42% 58% 52% 48% / 44% 46% 54% 56%;
+        overflow: hidden;
+        box-shadow: 0 12px 28px rgba(20, 43, 74, 0.14);
+        background: #eef3f8;
+      }
+
+      .reg-row.left-text .reg-photo {
+        justify-self: start;
+        margin-left: 14px;
+      }
+
+      .reg-row.right-text .reg-photo {
+        justify-self: end;
+        margin-right: 14px;
+      }
+
+      .reg-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 22%;
+        display: block;
+      }
+
+      .screen-caption {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+        margin-top: 6px;
+        text-align: center;
+      }
+
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+
+      @media print {
+        html,
+        body {
+          background: #ffffff;
+          height: auto;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .deck-toolbar,
+        .deck-progress {
+          display: none !important;
+        }
+        .deck-stage {
+          display: block;
+          width: auto;
+          height: auto;
+          padding: 0;
+          overflow: visible;
+        }
+        .slide {
+          display: flex !important;
+          width: 1280px !important;
+          height: 720px !important;
+          max-height: none !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          page-break-after: always;
+          break-after: page;
+        }
+        .slide:last-child {
+          page-break-after: auto;
+          break-after: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="deck-progress" aria-hidden="true">
+      <div class="deck-progress-bar" id="progressBar"></div>
+    </div>
+
+    <main class="deck-stage">
+      <!-- ==================== SLIDE 1: CAPA (NOTEBOOK HERO + CELULAR) ==================== -->
+      <section class="slide dark active" data-slide="1">
+        <div class="s-top">
+          <img src="/brand/kondo-logo-dark.svg" alt="KONDO" class="s-logo" style="height: 34px" />
+          <div style="display: flex; gap: 8px">
+            <span class="pill-outline">Angola • pt-AO</span>
+            <span class="pill-outline">Kz &amp; Multicaixa Express</span>
+            <span class="pill-mint">Apresentação Comercial</span>
+          </div>
+        </div>
+
+        <div class="s-body">
+          <div class="cover-grid">
+            <div>
+              <span class="s-kicker">Plataforma Multiempresa &amp; Multi-Condomínio</span>
+              <h1 class="cover-h1">
+                O ecossistema completo para o <span>condomínio inteiro</span>
+              </h1>
+              <p class="s-sub" style="font-size: 14px">
+                Administradora, síndico, portaria, fornecedores e moradores ligados no notebook e no telemóvel —
+                com cobrança em Kwanzas, biometria facial e IA.
+              </p>
+              <div style="display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap">
+                <span class="pill-mint" style="padding: 8px 14px; font-size: 12px">6 Módulos Integrados</span>
+                <span class="pill-outline" style="padding: 8px 14px; font-size: 12px">Implantação em 7 dias</span>
+              </div>
+            </div>
+
+            <div class="duo-stage">
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/print-hero.jpg" alt="KONDO Hero no Notebook" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone-mockup phone-float">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/home-mobile.png" alt="KONDO no Celular" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Gestão Inteligente de Comunidades • Luanda, Angola</span>
+          <span class="tnum">01 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 2: DESAFIOS (PRINT NO NOTEBOOK) ==================== -->
+      <section class="slide" data-slide="2">
+        <div class="s-top">
+          <span class="s-kicker">01 • Vários Desafios, Um Só KONDO</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Sem um ecossistema, a gestão perde tempo, dinheiro e controlo</h2>
+        <p class="s-sub">
+          Folhas de cálculo desatualizadas, caos no WhatsApp e várias apps desconectadas transformam a administradora numa "resolvedora de problemas".
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen">
+            <ul class="check-list">
+              <li><span class="check-dot">1</span><div><b>Dados conflitantes:</b> registos espalhados por várias folhas de cálculo diferentes.</div></li>
+              <li><span class="check-dot">2</span><div><b>Caos multicanal:</b> pedidos do síndico e moradores perdidos entre WhatsApp, e-mail e chamadas.</div></li>
+              <li><span class="check-dot">3</span><div><b>Uma app para cada coisa:</b> experiência fragmentada entre quotas, portaria e reservas.</div></li>
+              <li><span class="check-dot">4</span><div><b>Retrabalho sem fim:</b> equipa presa no operacional sem tempo para crescer a carteira.</div></li>
+            </ul>
+
+            <div class="laptop-wrap">
+              <div class="laptop-lid">
+                <div class="laptop-cam"></div>
+                <div class="laptop-screen">
+                  <img src="/presentation/print-desafios.png" alt="Desafios no Notebook" class="contain" />
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Diagnóstico dos Condomínios em Angola</span>
+          <span class="tnum">02 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 3: MANIFESTO (NOTEBOOK + CELULAR) ==================== -->
+      <section class="slide white" data-slide="3">
+        <div class="s-top">
+          <span class="s-kicker">02 • A Viragem — Todos no Mesmo Ecossistema</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Administradora, condomínio e moradores finalmente conectados</h2>
+        <p class="s-sub">
+          Uma só plataforma em nuvem que sincroniza o escritório da administradora no notebook com o dia a dia do morador no telemóvel.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen rev">
+            <div class="duo-stage left-phone">
+              <div class="phone-mockup phone-float" style="width: 148px; height: 298px">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/morador-mobile.png" alt="KONDO Morador no Celular" />
+                </div>
+              </div>
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/print-manifesto.png" alt="Manifesto KONDO no Notebook" class="contain" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 11px">
+              <div class="card" style="background: var(--light)">
+                <span class="ic-box navy">WEB</span>
+                <h3>Gestão no Notebook</h3>
+                <p>Controlo total de carteira, cobranças em Kwanzas, portaria e relatórios executivos.</p>
+              </div>
+              <div class="card" style="background: var(--light)">
+                <span class="ic-box mint">APP</span>
+                <h3>Autonomia no Celular</h3>
+                <p>Morador resolve quotas, visitas, reservas e encomendas direto no smartphone.</p>
+              </div>
+              <div class="card" style="background: var(--light)">
+                <span class="ic-box">RT</span>
+                <h3>Sincronização em Tempo Real</h3>
+                <p>Uma atualização num lado reflete-se no outro instantaneamente — zero retrabalho.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Experiência Integrada Desktop + Mobile</span>
+          <span class="tnum">03 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4: ADMINISTRADORA NO CONTROLO (NOTEBOOK) ==================== -->
+      <section class="slide" data-slide="4">
+        <div class="s-top">
+          <span class="s-kicker">03 • Administradora no Controlo</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Cada condomínio, uma gestão diferente — tudo no seu painel</h2>
+        <p class="s-sub">
+          Ative ou desative funcionalidades por condomínio e personalize a experiência de cada perfil sem depender de equipas técnicas.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen">
+            <div style="display: flex; flex-direction: column; gap: 11px">
+              <div class="card">
+                <span class="ic-box navy">01</span>
+                <h3>Ative ou desative módulos</h3>
+                <p>Portaria, Assembleias, Reservas, Comunicados e Chat configurados caso a caso.</p>
+              </div>
+              <div class="card">
+                <span class="ic-box">02</span>
+                <h3>Experiência por perfil</h3>
+                <p>Adapte as permissões à realidade de cada condomínio, da guarita ao conselho.</p>
+              </div>
+              <div class="card">
+                <span class="ic-box mint">03</span>
+                <h3>Visualização em tempo real</h3>
+                <p>Acompanhe adoção, pagamentos e acessos por condomínio e por fração.</p>
+              </div>
+            </div>
+
+            <div class="laptop-wrap">
+              <div class="laptop-lid">
+                <div class="laptop-cam"></div>
+                <div class="laptop-screen">
+                  <img src="/presentation/print-admin-controlo.jpg" alt="Administradora no Controlo" />
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Personalização Multi-Condomínio</span>
+          <span class="tnum">04 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 5: TODOS OS PERFIS (NOTEBOOK + CELULAR) ==================== -->
+      <section class="slide white" data-slide="5">
+        <div class="s-top">
+          <span class="s-kicker">04 • Todos os Perfis Num Só Ecossistema</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">O dia a dia do morador e da gestão numa única aplicação</h2>
+        <p class="s-sub">
+          Comunicação direta com a portaria, autonomia para autorizar visitas e pagamento de quotas Multicaixa Express no telemóvel.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen rev">
+            <div class="duo-stage">
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/print-perfis.jpg" alt="Todos os Perfis KONDO" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone-mockup phone-float" style="width: 142px; height: 286px">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/morador-mobile.png" alt="App KONDO Morador" />
+                </div>
+              </div>
+            </div>
+
+            <ul class="check-list">
+              <li><span class="check-dot">✓</span><div><b>Fale diretamente com a portaria:</b> contacto rápido com a guarita e avisos da administração no celular.</div></li>
+              <li><span class="check-dot">✓</span><div><b>Segurança e autonomia:</b> gestão total da residência e autorizações de entrada da família e visitas.</div></li>
+              <li><span class="check-dot">✓</span><div><b>Uma app para tudo:</b> quotas Multicaixa Express, reservas de espaços e avisos de encomendas.</div></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Jornada dos Perfis (Desktop &amp; Mobile)</span>
+          <span class="tnum">05 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 6: REGISTO INTEGRADO (FORMATO EXATO DO SITE) ==================== -->
+      <section class="slide white" data-slide="6">
+        <div class="s-top">
+          <span class="s-kicker">05 • Registo Integrado</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title" style="text-align: center; margin: 0 auto 4px; max-width: 780px">
+          Dados da aplicação, ERP e portaria alimentam-se. O registo fica sempre atualizado.
+        </h2>
+
+        <div class="s-body" style="margin-top: 10px">
+          <div class="reg-flow">
+            <svg class="reg-line-svg" viewBox="0 0 48 440" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                d="M24 0 C38 36, 10 72, 24 110 C38 148, 10 184, 24 220 C38 256, 10 292, 24 330 C38 368, 10 404, 24 440"
+                fill="none"
+                stroke="#167c80"
+                stroke-width="2.4"
+                stroke-linecap="round"
+              />
+            </svg>
+
+            <div class="reg-row left-text">
+              <div class="reg-text">
+                <span class="reg-pill"><span class="reg-pill-dot"></span>Administradora</span>
+                <p>Recebe pedidos de atualização diretamente no sistema sem folhas de cálculo pelo meio.</p>
+              </div>
+              <span class="reg-node" aria-hidden="true"></span>
+              <div class="reg-photo">
+                <img src="/assets/cadastro-administradora.jpg" alt="Administradora" />
+              </div>
+            </div>
+
+            <div class="reg-row right-text">
+              <div class="reg-photo">
+                <img src="/assets/cadastro-morador.jpg" alt="Morador" />
+              </div>
+              <span class="reg-node" aria-hidden="true"></span>
+              <div class="reg-text">
+                <span class="reg-pill"><span class="reg-pill-dot"></span>Morador</span>
+                <p>Atualiza os próprios dados, a família, a viatura e os visitantes autorizados pela app.</p>
+              </div>
+            </div>
+
+            <div class="reg-row left-text">
+              <div class="reg-text">
+                <span class="reg-pill"><span class="reg-pill-dot"></span>Condomínio</span>
+                <p>Recebe os dados em tempo real pelo KONDO Síndico e garante segurança total no controlo de acesso.</p>
+              </div>
+              <span class="reg-node" aria-hidden="true"></span>
+              <div class="reg-photo">
+                <img src="/assets/eco-access.jpg" alt="Condomínio" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Registo Integrado em Tempo Real</span>
+          <span class="tnum">06 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 7: FAMÍLIA DE 6 MÓDULOS (PRINT NO NOTEBOOK) ==================== -->
+      <section class="slide white" data-slide="7">
+        <div class="s-top">
+          <span class="s-kicker">06 • Família de Produtos KONDO</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">6 módulos integrados numa plataforma multi-condomínio</h2>
+        <p class="s-sub">
+          KONDO Admin, Síndico, Morador, Pay, Access e Services ligados nativamente — prontos para escalar com a sua carteira.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen rev">
+            <div class="laptop-wrap">
+              <div class="laptop-lid">
+                <div class="laptop-cam"></div>
+                <div class="laptop-screen">
+                  <img src="/presentation/print-modulos.jpg" alt="6 Módulos Integrados KONDO" />
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+            </div>
+
+            <div class="grid-2" style="gap: 9px">
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box navy">AD</span>
+                <h3>KONDO Admin</h3>
+                <p>Carteira multiempresa e auditoria.</p>
+              </div>
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box">SN</span>
+                <h3>KONDO Síndico</h3>
+                <p>Manutenções, obras e assembleias.</p>
+              </div>
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box mint">MR</span>
+                <h3>KONDO Morador</h3>
+                <p>App residente no telemóvel.</p>
+              </div>
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box">KZ</span>
+                <h3>KONDO Pay</h3>
+                <p>Quotas em Kz &amp; Multicaixa.</p>
+              </div>
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box navy">AC</span>
+                <h3>KONDO Access</h3>
+                <p>Biometria, BI e Passes QR.</p>
+              </div>
+              <div class="card" style="background: var(--light); padding: 11px 13px">
+                <span class="ic-box mint">SV</span>
+                <h3>KONDO Services</h3>
+                <p>Fornecedores verificados + IA.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Arquitetura Modular para Crescimento Recorrente</span>
+          <span class="tnum">07 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 8: KONDO ADMIN + CARTEIRA (2 NOTEBOOKS) ==================== -->
+      <section class="slide" data-slide="8">
+        <div class="s-top">
+          <span class="s-kicker">07 • KONDO Admin — Sistema Real em Operação</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Painel executivo e gestão multi-condomínio ao vivo</h2>
+        <p class="s-sub">
+          Telas reais do painel administrativo: indicadores financeiros em Kwanzas, acessos do dia e troca instantânea entre condomínios.
+        </p>
+
+        <div class="s-body">
+          <div class="grid-2" style="gap: 20px; align-items: center">
+            <div>
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-dashboard.png" alt="Painel KONDO Admin Dashboard" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="screen-caption">Visão Geral: KPIs em Kwanzas, acessos e ocorrências em tempo real</div>
+            </div>
+
+            <div>
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-condos.png" alt="Carteira Multi-Condomínio" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="screen-caption">Carteira Multi-Condomínio com isolamento estrito por empreendimento</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO Admin — Telas Reais do Painel</span>
+          <span class="tnum">08 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 9: KONDO PAY (NOTEBOOK + CELULAR) ==================== -->
+      <section class="slide white" data-slide="9">
+        <div class="s-top">
+          <span class="s-kicker">08 • KONDO Pay — Finanças em Kwanzas (Kz)</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Cobrança em Kwanzas no painel, pagamento Multicaixa no celular</h2>
+        <p class="s-sub">
+          Emissão em lote de quotas, conciliação automática e atualização instantânea do estado financeiro de cada morador.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen">
+            <ul class="check-list">
+              <li><span class="check-dot">✓</span><div><b>Emissão em lote:</b> gere quotas mensais para todas as unidades num clique.</div></li>
+              <li><span class="check-dot">✓</span><div><b>Multicaixa Express nativo:</b> entidade, referência e montante em <span class="tnum">Kz</span> no telemóvel do morador.</div></li>
+              <li><span class="check-dot">✓</span><div><b>Baixa sincronizada:</b> pagou a quota, o estado muda de <em>Em atraso</em> para <em>Em dia</em> na hora.</div></li>
+              <li><span class="check-dot">✓</span><div><b>Governança financeira:</b> estornos e emissões em lote restritos à gestão; recibos auditáveis.</div></li>
+            </ul>
+
+            <div class="duo-stage">
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-pay.png" alt="KONDO Pay no Notebook" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone-mockup phone-float" style="width: 140px; height: 282px">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/morador-mobile.png" alt="Quotas no Celular" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO Pay — Notebook da Gestão + Celular do Morador</span>
+          <span class="tnum">09 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 10: KONDO ACCESS (NOTEBOOK + BIOMETRIA) ==================== -->
+      <section class="slide" data-slide="10">
+        <div class="s-top">
+          <span class="s-kicker">09 • KONDO Access — Portaria Inteligente 24h</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Controlo de acessos com QR Code, BI e biometria facial</h2>
+        <p class="s-sub">
+          Segurança de nível bancário integrada aos principais fabricantes de portaria, sem expor dados financeiros à guarita.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen rev">
+            <div class="laptop-wrap">
+              <div class="laptop-lid">
+                <div class="laptop-cam"></div>
+                <div class="laptop-screen">
+                  <img src="/presentation/admin-access.png" alt="KONDO Access no Notebook" class="left" />
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 11px">
+              <div class="card">
+                <span class="ic-box">QR</span>
+                <h3>Passes QR &amp; Validação de BI</h3>
+                <p>Convites temporários gerados pelo morador com entrada validada em 3 segundos.</p>
+              </div>
+              <div class="card">
+                <span class="ic-box mint">HW</span>
+                <h3>Compatível com Hardware</h3>
+                <p>Hikvision, Dahua, Intelbras, Control iD e ZKTeco — sem trocar os equipamentos existentes.</p>
+              </div>
+              <div class="card" style="background: var(--navy); border-color: var(--navy)">
+                <h3 style="color: var(--mint)">Isolamento RBAC da Portaria</h3>
+                <p style="color: #d7e5f2">A guarita vê apenas acessos e encomendas — zero visualização de faturas ou saldos.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO Access — Tela Real da Portaria Digital</span>
+          <span class="tnum">10 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 11: SÍNDICO, ENCOMENDAS & SERVICES ==================== -->
+      <section class="slide white" data-slide="11">
+        <div class="s-top">
+          <span class="s-kicker">10 • KONDO Síndico, Encomendas &amp; Services</span>
+          <img src="/brand/kondo-logo-light.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Rotina diária organizada: ocorrências, encomendas e fornecedores</h2>
+        <p class="s-sub">
+          Tudo o que acontece dentro do condomínio — da manutenção do gerador ao levantamento de encomendas com código PIN.
+        </p>
+
+        <div class="s-body">
+          <div class="grid-2" style="gap: 20px; align-items: center">
+            <div>
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-sindico.png" alt="KONDO Síndico no Notebook" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="screen-caption">KONDO Síndico: ocorrências, reservas, comunicados e assembleias digitais</div>
+            </div>
+
+            <div>
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-encomendas.png" alt="Encomendas e Documentos no Notebook" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="screen-caption">Encomendas com código PIN + biblioteca de documentos e regulamentos</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO Síndico — Operação Diária 100% Digital</span>
+          <span class="tnum">11 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 12: SEGURANÇA, AUDITORIA, LOGIN & IA ==================== -->
+      <section class="slide dark" data-slide="12">
+        <div class="s-top">
+          <span class="s-kicker">11 • Segurança Corporativa, Auditoria &amp; KONDO AI</span>
+          <img src="/brand/kondo-logo-dark.svg" alt="KONDO" class="s-logo" />
+        </div>
+        <h2 class="s-title">Proteção multi-tenant, trilha de auditoria e IA contextual</h2>
+        <p class="s-sub">
+          Infraestrutura Cloudflare Edge + D1, sessões assinadas HMAC-SHA256, proteção contra força bruta e KONDO AI com privacidade por perfil.
+        </p>
+
+        <div class="s-body">
+          <div class="split-screen">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div class="card">
+                <span class="ic-box">MT</span>
+                <h3>Isolamento Multi-Tenant</h3>
+                <p>Separação rígida por <code>organization_id</code> e <code>condominium_id</code> com proteção anti-IDOR.</p>
+              </div>
+              <div class="card">
+                <span class="ic-box">SEC</span>
+                <h3>Login Seguro &amp; Revogação</h3>
+                <p>Acesso por e-mail ou telemóvel (+244), rate-limiting e revogação instantânea de sessões.</p>
+              </div>
+              <div class="card">
+                <span class="ic-box">AI</span>
+                <h3>KONDO AI 24/7</h3>
+                <p>Assistente inteligente que ajuda moradores e síndicos respeitando rigorosamente o nível de acesso.</p>
+              </div>
+            </div>
+
+            <div class="duo-stage">
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/admin-audit.png" alt="Log de Auditoria no Notebook" class="left" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone-mockup phone-float" style="width: 142px; height: 286px">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/login.png" alt="Login Seguro KONDO" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Governança, Auditoria &amp; Inteligência Artificial</span>
+          <span class="tnum">12 / 13</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 13: ENCERRAMENTO & CTA (NOTEBOOK + CELULAR) ==================== -->
+      <section class="slide dark" data-slide="13">
+        <div class="s-top">
+          <img src="/brand/kondo-logo-dark.svg" alt="KONDO" class="s-logo" style="height: 32px" />
+          <span class="pill-mint">Pronto para Começar</span>
+        </div>
+
+        <div class="s-body">
+          <div class="cover-grid">
+            <div>
+              <span class="s-kicker">12 • Próximo Passo</span>
+              <h2 class="cover-h1" style="font-size: clamp(26px, 2.8vw, 38px)">
+                Fale com um especialista e venha para a <span>KONDO</span>
+              </h2>
+              <p class="s-sub" style="font-size: 14px; margin-bottom: 18px">
+                Agende uma demonstração ao vivo de 20 minutos e inicie um piloto sem risco no seu condomínio já esta semana.
+              </p>
+
+              <div
+                style="
+                  padding: 14px 16px;
+                  border-radius: 14px;
+                  background: rgba(255, 255, 255, 0.08);
+                  border: 1px solid rgba(66, 184, 165, 0.35);
+                  margin-bottom: 16px;
+                "
+              >
+                <div style="font-size: 11px; font-weight: 800; color: var(--mint); text-transform: uppercase; letter-spacing: 0.08em">
+                  Contacto Comercial • Luanda, Angola
+                </div>
+                <div style="font-size: 14.5px; font-weight: 700; margin-top: 4px">
+                  ola@kondo.co.ao &nbsp;•&nbsp; +244 923 000 000
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 10px; flex-wrap: wrap">
+                <a
+                  href="/login"
+                  style="
+                    background: var(--mint);
+                    color: var(--navy);
+                    text-decoration: none;
+                    font-weight: 800;
+                    font-size: 13.5px;
+                    padding: 11px 20px;
+                    border-radius: 9999px;
+                  "
+                >
+                  Abrir Demo Ao Vivo →
+                </a>
+                <a
+                  href="/demo"
+                  style="
+                    border: 1px solid rgba(255, 255, 255, 0.28);
+                    color: #fff;
+                    text-decoration: none;
+                    font-weight: 700;
+                    font-size: 13.5px;
+                    padding: 11px 18px;
+                    border-radius: 9999px;
+                  "
+                >
+                  Ver Showcase Interativo
+                </a>
+              </div>
+            </div>
+
+            <div class="duo-stage">
+              <div class="laptop-wrap">
+                <div class="laptop-lid">
+                  <div class="laptop-cam"></div>
+                  <div class="laptop-screen">
+                    <img src="/presentation/print-cta.jpg" alt="Venha para a KONDO no Notebook" />
+                  </div>
+                </div>
+                <div class="laptop-base"></div>
+              </div>
+              <div class="phone-mockup phone-float" style="width: 140px; height: 282px">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                  <img src="/presentation/home-mobile.png" alt="KONDO no Celular" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-foot">
+          <span>KONDO — Gestão Inteligente de Comunidades • NIF nº 5417208914</span>
+          <span class="tnum">13 / 13</span>
+        </div>
+      </section>
+    </main>
+
+    <nav class="deck-toolbar" aria-label="Controlos da apresentação">
+      <button type="button" class="tb-btn" id="prevBtn" title="Slide anterior (←)">← Anterior</button>
+      <span class="tb-counter tnum" id="slideCounter">1 / 13</span>
+      <button type="button" class="tb-btn" id="nextBtn" title="Próximo slide (→)">Próximo →</button>
+      <button type="button" class="tb-btn" id="fsBtn" title="Tela cheia (F)">Tela cheia</button>
+      <button type="button" class="tb-btn primary" id="pdfBtn" title="Guardar como PDF (13 páginas)">
+        Exportar PDF
+      </button>
+    </nav>
+
+    <script>
+      (function () {
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        const total = slides.length;
+        const counter = document.getElementById('slideCounter');
+        const bar = document.getElementById('progressBar');
+        let idx = 0;
+
+        function go(nextIdx) {
+          idx = Math.max(0, Math.min(total - 1, nextIdx));
+          slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+          counter.textContent = idx + 1 + ' / ' + total;
+          bar.style.width = ((idx + 1) / total) * 100 + '%';
+          if (history.replaceState) {
+            history.replaceState(null, '', '#slide-' + (idx + 1));
+          }
+        }
+
+        const hashMatch = window.location.hash.match(/slide-(\d+)/);
+        if (hashMatch) {
+          go(parseInt(hashMatch[1], 10) - 1);
+        } else {
+          go(0);
+        }
+
+        document.getElementById('prevBtn').addEventListener('click', () => go(idx - 1));
+        document.getElementById('nextBtn').addEventListener('click', () => go(idx + 1));
+        document.getElementById('pdfBtn').addEventListener('click', () => window.print());
+        document.getElementById('fsBtn').addEventListener('click', () => {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen?.();
+          } else {
+            document.exitFullscreen?.();
+          }
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault();
+            go(idx + 1);
+          } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            go(idx - 1);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            go(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            go(total - 1);
+          } else if (e.key.toLowerCase() === 'f') {
+            document.getElementById('fsBtn').click();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

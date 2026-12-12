@@ -456,3 +456,55 @@ button:not(:disabled) {
   gap: 8px;
   margin-left: auto;
 }
+
+/* Opção A: Scroll cinematográfico (300ms) sem lock, com pistas confortáveis, fade suave e aceleração GPU */
+#lp[data-layout="desktop"] .s02.v1 {
+  --len: 1900px;
+}
+#lp[data-layout="desktop"] .s04.v1 {
+  --len: 2200px;
+}
+#lp[data-layout="responsive"] .m02 {
+  --len: 1700px;
+}
+#lp[data-layout="desktop"][data-anim] .s05.v1[data-cover]:not([data-in]) :is(.adm-hd, .col, .adm-box)[data-rv],
+#lp[data-layout="responsive"][data-anim]:not([data-hcov]) .m05 :is(.hd, .adm-it, .adm-cd)[data-rv] {
+  transition: opacity 0.25s ease, translate 0.3s ease !important;
+}
+#lp[data-anim] .s01 .h-sq,
+#lp[data-anim] .s01 .h-fs,
+#lp[data-anim] .s01 .h-tx,
+#lp[data-anim] .s04 .de-s,
+#lp[data-anim] .s04 .de-hd,
+#lp[data-anim] .s04 .de-end,
+#lp[data-anim] .x-hdr .x-bar {
+  will-change: transform, opacity;
+}
+
+/* Alinhamento e respiro interno do texto do Hero no Mobile (dentro de .h1-box) */
+@media (max-width: 699px) {
+  #lp[data-layout="responsive"] .m01 .h1-tx {
+    left: 24px;
+    right: 24px;
+    top: 96px;
+    gap: 18px;
+  }
+  #lp[data-layout="responsive"] .m01 .h1-tx .t1 {
+    font-size: clamp(27px, 7.4vw, 32px);
+    line-height: 1.22;
+  }
+  #lp[data-layout="responsive"] .m01 .h1-pill {
+    margin-left: 2px;
+    padding: 2px 12px;
+    max-width: 100%;
+  }
+  #lp[data-layout="responsive"] .m01 .h1-tx .p6 {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  #lp[data-layout="responsive"] .m01 .h1-cta {
+    height: 50px;
+    font-size: 15px;
+    padding: 0 16px 0 22px;
+  }
+}
