@@ -763,8 +763,7 @@ export function AdminShell({
                 aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
                 title={theme === 'dark' ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
               >
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                <span className="ka-theme-label">{theme === 'dark' ? 'Claro' : 'Escuro'}</span>
+                {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
             )}
 

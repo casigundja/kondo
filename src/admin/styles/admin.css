@@ -2427,16 +2427,14 @@
 .ka-theme-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  width: 36px;
   height: 36px;
-  padding: 0 11px;
+  padding: 0;
   border-radius: 10px;
   border: 1px solid var(--kondo-border);
   background: var(--kondo-bg-surface);
   color: var(--kondo-text-primary);
-  font-family: var(--kondo-font-sans);
-  font-size: 12px;
-  font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
@@ -2450,17 +2448,6 @@
 
 .ka-theme-btn:active {
   transform: scale(0.97);
-}
-
-@media (max-width: 720px) {
-  .ka-theme-label {
-    display: none;
-  }
-  .ka-theme-btn {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 /* ==========================================================================
