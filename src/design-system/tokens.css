@@ -132,3 +132,43 @@
   --tenant-secondary: var(--kondo-teal);
   --tenant-accent: var(--kondo-mint);
 }
+
+/* ==========================================================================
+   KONDO Dark Mode Tokens (Painéis /admin — Família Navy/Teal/Mint WCAG AA+)
+   ========================================================================== */
+[data-kondo-theme="dark"] {
+  --kondo-bg-canvas: #091322;
+  --kondo-bg-surface: #101E33;
+  --kondo-bg-subtle: #162842;
+  --kondo-bg-elevated: #14243D;
+
+  --kondo-border: #1E3554;
+  --kondo-border-strong: #2B486F;
+  --kondo-border-focus: #42B8A5;
+
+  --kondo-text-primary: #F1F6FC;
+  --kondo-text-body: #D2DEEC;
+  --kondo-text-secondary: #98AFC9;
+  --kondo-text-muted: #748CA8;
+
+  --kondo-navy-50: rgba(66, 184, 165, 0.12);
+  --kondo-navy-100: rgba(66, 184, 165, 0.22);
+  --kondo-teal-50: rgba(22, 124, 128, 0.22);
+  --kondo-teal-100: rgba(66, 184, 165, 0.25);
+  --kondo-mint-50: rgba(66, 184, 165, 0.14);
+  --kondo-mint-100: rgba(66, 184, 165, 0.22);
+
+  --kondo-success: #34D399;
+  --kondo-success-bg: rgba(16, 185, 129, 0.16);
+  --kondo-warning: #FBBF24;
+  --kondo-warning-bg: rgba(245, 158, 11, 0.16);
+  --kondo-danger: #F87171;
+  --kondo-danger-bg: rgba(239, 68, 68, 0.16);
+  --kondo-info: #42B8A5;
+  --kondo-info-bg: rgba(22, 124, 128, 0.24);
+
+  --kondo-shadow-xs: 0 1px 2px rgba(2, 8, 18, 0.35);
+  --kondo-shadow-sm: 0 4px 12px rgba(2, 8, 18, 0.42);
+  --kondo-shadow-md: 0 10px 28px rgba(2, 8, 18, 0.50);
+  --kondo-shadow-lg: 0 18px 44px rgba(2, 8, 18, 0.62);
+}

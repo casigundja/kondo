@@ -2413,3 +2413,456 @@
   font-size: 12.5px;
   color: #637792;
 }
+
+/* ==========================================================================
+   Theme Switcher Button (Light / Dark Mode — Todos os Painéis)
+   ========================================================================== */
+.ka-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--kondo-border);
+  background: var(--kondo-bg-surface);
+  color: var(--kondo-text-primary);
+  font-family: var(--kondo-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.ka-theme-btn:hover {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-teal);
+  color: var(--kondo-teal);
+}
+
+.ka-theme-btn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 720px) {
+  .ka-theme-label {
+    display: none;
+  }
+  .ka-theme-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   KONDO Dark Mode — Todos os Painéis & Modais ([data-kondo-theme="dark"])
+   Paleta derivada estritamente da família oficial Navy / Teal / Mint
+   ========================================================================== */
+[data-kondo-theme="dark"] .ka-app,
+.ka-app[data-kondo-theme="dark"] {
+  background: var(--kondo-bg-canvas);
+  color: var(--kondo-text-body);
+  color-scheme: dark;
+}
+
+[data-kondo-theme="dark"] .ka-sidebar {
+  background: #0b1729;
+  border-right-color: rgba(66, 184, 165, 0.14);
+}
+
+[data-kondo-theme="dark"] .ka-topbar {
+  background: #0f1d31;
+  border-bottom-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-menu-toggle {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-crumb-title,
+[data-kondo-theme="dark"] .ka-page-head h1,
+[data-kondo-theme="dark"] .ka-card-title,
+[data-kondo-theme="dark"] .ka-cell-main,
+[data-kondo-theme="dark"] .ka-kpi-val,
+[data-kondo-theme="dark"] .ka-modal-head h2,
+[data-kondo-theme="dark"] .ka-notif-head,
+[data-kondo-theme="dark"] .ka-notif-title,
+[data-kondo-theme="dark"] .ka-user-name,
+[data-kondo-theme="dark"] .ka-pg-summary strong,
+[data-kondo-theme="dark"] .ka-chart-insp-month,
+[data-kondo-theme="dark"] .ka-chart-insp-stat strong {
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-crumb-sub,
+[data-kondo-theme="dark"] .ka-page-head p,
+[data-kondo-theme="dark"] .ka-card-sub,
+[data-kondo-theme="dark"] .ka-cell-sub,
+[data-kondo-theme="dark"] .ka-kpi-label,
+[data-kondo-theme="dark"] .ka-kpi-meta,
+[data-kondo-theme="dark"] .ka-kpi-meta-text,
+[data-kondo-theme="dark"] .ka-notif-sub,
+[data-kondo-theme="dark"] .ka-notif-empty,
+[data-kondo-theme="dark"] .ka-user-role,
+[data-kondo-theme="dark"] .ka-field label,
+[data-kondo-theme="dark"] .ka-pg-summary,
+[data-kondo-theme="dark"] .ka-pg-size,
+[data-kondo-theme="dark"] .ka-chart-label,
+[data-kondo-theme="dark"] .ka-chart-hint,
+[data-kondo-theme="dark"] .ka-chart-insp-stat {
+  color: var(--kondo-text-secondary);
+}
+
+[data-kondo-theme="dark"] .ka-search {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-search input {
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-search input::placeholder {
+  color: var(--kondo-text-muted);
+}
+
+[data-kondo-theme="dark"] .ka-theme-btn,
+[data-kondo-theme="dark"] .ka-notif-btn {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-theme-btn:hover,
+[data-kondo-theme="dark"] .ka-notif-btn:hover {
+  background: #1c3252;
+  border-color: var(--kondo-mint);
+  color: var(--kondo-mint);
+}
+
+[data-kondo-theme="dark"] .ka-notif-pop {
+  background: var(--kondo-bg-surface);
+  border-color: var(--kondo-border-strong);
+  box-shadow: var(--kondo-shadow-lg);
+}
+
+[data-kondo-theme="dark"] .ka-notif-head {
+  border-bottom-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-notif-clear {
+  color: var(--kondo-mint);
+}
+
+[data-kondo-theme="dark"] .ka-notif-item {
+  background: var(--kondo-bg-surface);
+  border-bottom-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-notif-item:hover {
+  background: var(--kondo-bg-subtle);
+}
+
+[data-kondo-theme="dark"] .ka-notif-item.unread {
+  background: rgba(66, 184, 165, 0.1);
+  border-left-color: var(--kondo-mint);
+}
+
+[data-kondo-theme="dark"] .ka-user-chip {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-user-logout {
+  background: var(--kondo-bg-surface);
+  border-color: var(--kondo-border-strong);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-user-logout:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+/* Cards, KPIs & Tables */
+[data-kondo-theme="dark"] .ka-card,
+[data-kondo-theme="dark"] .ka-kpi,
+[data-kondo-theme="dark"] .ka-modal,
+[data-kondo-theme="dark"] .ka-portfolio-item,
+[data-kondo-theme="dark"] .ka-chart-inspector {
+  background: var(--kondo-bg-surface);
+  border-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-card-head,
+[data-kondo-theme="dark"] .ka-modal-head,
+[data-kondo-theme="dark"] .ka-modal-foot,
+[data-kondo-theme="dark"] .ka-pagination {
+  border-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-kpi:hover,
+[data-kondo-theme="dark"] .ka-card-interactive:hover,
+[data-kondo-theme="dark"] .ka-portfolio-item:hover {
+  border-color: var(--kondo-border-strong);
+  background: var(--kondo-bg-elevated);
+}
+
+[data-kondo-theme="dark"] .ka-portfolio-item.active,
+[data-kondo-theme="dark"] .ka-card-selected {
+  background: rgba(22, 124, 128, 0.18);
+  border-color: var(--kondo-mint);
+}
+
+[data-kondo-theme="dark"] .ka-kpi-icon-teal {
+  background: rgba(22, 124, 128, 0.25);
+  color: #5fd3c3;
+}
+[data-kondo-theme="dark"] .ka-kpi-icon-navy {
+  background: rgba(147, 197, 253, 0.16);
+  color: #93c5fd;
+}
+[data-kondo-theme="dark"] .ka-kpi-icon-mint {
+  background: rgba(66, 184, 165, 0.22);
+  color: #42b8a5;
+}
+[data-kondo-theme="dark"] .ka-kpi-icon-ok {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+[data-kondo-theme="dark"] .ka-kpi-icon-warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+[data-kondo-theme="dark"] .ka-kpi-icon-danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+[data-kondo-theme="dark"] .ka-kpi-action {
+  color: #5fd3c3;
+}
+
+[data-kondo-theme="dark"] .ka-table th {
+  background: #0d1a2d;
+  color: var(--kondo-text-secondary);
+  border-bottom-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-table td {
+  color: var(--kondo-text-body);
+  border-bottom-color: var(--kondo-border);
+}
+
+[data-kondo-theme="dark"] .ka-table tbody tr:hover {
+  background: rgba(66, 184, 165, 0.06);
+}
+
+/* Badges (Semantic high-contrast text-only on dark) */
+[data-kondo-theme="dark"] .ka-badge-ok {
+  color: #34d399;
+}
+[data-kondo-theme="dark"] .ka-badge-warn {
+  color: #fbbf24;
+}
+[data-kondo-theme="dark"] .ka-badge-err {
+  color: #f87171;
+}
+[data-kondo-theme="dark"] .ka-badge-teal {
+  color: #5fd3c3;
+}
+[data-kondo-theme="dark"] .ka-badge-navy {
+  color: #93c5fd;
+}
+[data-kondo-theme="dark"] .ka-badge-mint {
+  color: #42b8a5;
+}
+
+/* Inputs, Selects, Tabs, Buttons & Pagination */
+[data-kondo-theme="dark"] .ka-input,
+[data-kondo-theme="dark"] .ka-select,
+[data-kondo-theme="dark"] .ka-textarea,
+[data-kondo-theme="dark"] .ka-pg-select {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border-strong);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-input::placeholder,
+[data-kondo-theme="dark"] .ka-textarea::placeholder {
+  color: var(--kondo-text-muted);
+}
+
+[data-kondo-theme="dark"] .ka-input:disabled,
+[data-kondo-theme="dark"] .ka-select:disabled {
+  background: #0d1a2d;
+  color: var(--kondo-text-muted);
+}
+
+[data-kondo-theme="dark"] .ka-select option,
+[data-kondo-theme="dark"] .ka-pg-select option {
+  background: #101e33;
+  color: #f1f6fc;
+}
+
+[data-kondo-theme="dark"] .ka-btn-outline,
+[data-kondo-theme="dark"] .ka-pg-btn,
+[data-kondo-theme="dark"] .ka-modal-close {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border-strong);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-btn-outline:hover,
+[data-kondo-theme="dark"] .ka-pg-btn:hover:not(:disabled):not(.active),
+[data-kondo-theme="dark"] .ka-modal-close:hover {
+  background: #1f3657;
+  border-color: var(--kondo-mint);
+  color: var(--kondo-mint);
+}
+
+[data-kondo-theme="dark"] .ka-pg-btn.active {
+  background: var(--kondo-teal);
+  border-color: var(--kondo-teal);
+  color: #ffffff;
+}
+
+[data-kondo-theme="dark"] .ka-btn-navy {
+  background: #1c3d68;
+  color: #ffffff;
+}
+
+[data-kondo-theme="dark"] .ka-btn-navy:hover {
+  background: #274f80;
+}
+
+[data-kondo-theme="dark"] .ka-btn-danger-outline {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+[data-kondo-theme="dark"] .ka-btn-danger-outline:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+}
+
+[data-kondo-theme="dark"] .ka-tab {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+  color: var(--kondo-text-secondary);
+}
+
+[data-kondo-theme="dark"] .ka-tab.active {
+  background: var(--kondo-teal);
+  border-color: var(--kondo-teal);
+  color: #ffffff;
+}
+
+[data-kondo-theme="dark"] .ka-toggle {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+  color: var(--kondo-text-body);
+}
+
+[data-kondo-theme="dark"] .ka-toggle.on {
+  background: rgba(22, 124, 128, 0.22);
+  border-color: var(--kondo-mint);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-bar-track {
+  background: #1b304d;
+}
+
+[data-kondo-theme="dark"] .ka-chart-bar-billed {
+  background: #2a466b;
+}
+
+[data-kondo-theme="dark"] .ka-legend-pill {
+  background: var(--kondo-bg-subtle);
+  border-color: var(--kondo-border);
+  color: var(--kondo-text-secondary);
+}
+
+[data-kondo-theme="dark"] .ka-legend-pill.on {
+  border-color: var(--kondo-mint);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-chart-tooltip {
+  background: #0b1729;
+  border: 1px solid var(--kondo-border-strong);
+  color: #f1f6fc;
+}
+
+[data-kondo-theme="dark"] .ka-resident-isolation-bar {
+  background: rgba(22, 124, 128, 0.2);
+  border-color: rgba(66, 184, 165, 0.35);
+  color: var(--kondo-text-primary);
+}
+
+[data-kondo-theme="dark"] .ka-modal-backdrop {
+  background: rgba(4, 10, 20, 0.76);
+}
+
+/* Safety net for inline #142B4A / #167C80 text inside dark KPIs & views */
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(20, 43, 74)"],
+[data-kondo-theme="dark"] .ka-modal [style*="color: rgb(20, 43, 74)"] {
+  color: var(--kondo-text-primary) !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(83, 99, 121)"],
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(99, 119, 146)"],
+[data-kondo-theme="dark"] .ka-modal [style*="color: rgb(83, 99, 121)"],
+[data-kondo-theme="dark"] .ka-modal [style*="color: rgb(99, 119, 146)"] {
+  color: var(--kondo-text-secondary) !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(22, 124, 128)"] {
+  color: #5fd3c3 !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(180, 35, 24)"] {
+  color: #f87171 !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="color: rgb(14, 138, 95)"] {
+  color: #34d399 !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(244, 247, 250)"],
+[data-kondo-theme="dark"] .ka-app [style*="background-color: rgb(244, 247, 250)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(244, 247, 250)"] {
+  background: var(--kondo-bg-subtle) !important;
+  border-color: var(--kondo-border) !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(232, 244, 244)"],
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(237, 249, 246)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(232, 244, 244)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(237, 249, 246)"] {
+  background: var(--kondo-info-bg) !important;
+  border-color: var(--kondo-border-strong) !important;
+  color: var(--kondo-text-primary) !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(254, 226, 226)"],
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(254, 242, 242)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(254, 226, 226)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(254, 242, 242)"] {
+  background: var(--kondo-danger-bg) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+  color: #fca5a5 !important;
+}
+
+[data-kondo-theme="dark"] .ka-app [style*="background: rgb(255, 251, 235)"],
+[data-kondo-theme="dark"] .ka-modal [style*="background: rgb(255, 251, 235)"] {
+  background: var(--kondo-warning-bg) !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+  color: #fde68a !important;
+}

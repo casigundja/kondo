@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AdminModals } from './components/AdminModals';
 import { AdminShell } from './components/AdminShell';
 import { useKondoStore } from './store/useKondoStore';
@@ -15,11 +15,40 @@ import { ServicesView } from './views/ServicesView';
 import { TeamUsersView } from './views/TeamUsersView';
 import './styles/admin.css';
 
+const PANEL_THEME_STORAGE_KEY = 'kondo_panel_theme_v1';
+
+function loadInitialPanelTheme() {
+  try {
+    const saved = window.localStorage.getItem(PANEL_THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+}
+
 export function KondoAdminApp({ onLogout }) {
   const { activeRole, roleConfig, effectiveAllowedTabs } = useKondoStore();
   const [selectedTab, setSelectedTab] = useState(roleConfig.defaultTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [modalState, setModalState] = useState({ type: null, role: activeRole });
+  const [panelTheme, setPanelTheme] = useState(loadInitialPanelTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.kondoTheme = panelTheme;
+    try {
+      window.localStorage.setItem(PANEL_THEME_STORAGE_KEY, panelTheme);
+    } catch {
+      // ignore storage errors
+    }
+    return () => {
+      delete document.documentElement.dataset.kondoTheme;
+    };
+  }, [panelTheme]);
+
+  const togglePanelTheme = () => {
+    setPanelTheme((cur) => (cur === 'dark' ? 'light' : 'dark'));
+  };
 
   // Derive active tab & modal synchronously against BOTH RBAC role & active condo modules
   const fallbackTab = effectiveAllowedTabs[0] || roleConfig.defaultTab;
@@ -37,10 +66,10 @@ export function KondoAdminApp({ onLogout }) {
         <section className="ka-card">
           <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '12px' }}>
             <span className="ka-badge ka-badge-err">Acesso Restrito pelo Perfil RBAC</span>
-            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#142B4A' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--kondo-text-primary)' }}>
               O perfil {roleConfig.product} não tem permissão para aceder a este módulo.
             </h2>
-            <p style={{ fontSize: '13.5px', color: '#536379' }}>{roleConfig.description}</p>
+            <p style={{ fontSize: '13.5px', color: 'var(--kondo-text-secondary)' }}>{roleConfig.description}</p>
             <button
               type="button"
               className="ka-btn ka-btn-teal"
@@ -109,6 +138,8 @@ export function KondoAdminApp({ onLogout }) {
         setSearchQuery={setSearchQuery}
         onOpenModal={openModal}
         onLogout={onLogout}
+        theme={panelTheme}
+        onToggleTheme={togglePanelTheme}
       >
         {renderContent()}
       </AdminShell>

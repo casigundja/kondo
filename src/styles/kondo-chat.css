@@ -660,3 +660,60 @@
     bottom: 68px;
   }
 }
+
+/* Dark Mode Sync (when active inside /admin panels) */
+[data-kondo-theme="dark"] .kc-win,
+[data-kondo-theme="dark"] .kc-shortcuts,
+[data-kondo-theme="dark"] .kc-list-wrap,
+[data-kondo-theme="dark"] .kc-thread,
+[data-kondo-theme="dark"] .kc-composer {
+  background: #101e33;
+  border-color: #1e3554;
+  color: #f1f6fc;
+}
+
+[data-kondo-theme="dark"] .kc-msgs {
+  background: #0b1729;
+}
+
+[data-kondo-theme="dark"] .kc-bubble.bot {
+  background: #162842;
+  border-color: #264268;
+  color: #e4eef9;
+}
+
+[data-kondo-theme="dark"] .kc-thread:hover,
+[data-kondo-theme="dark"] .kc-shortcut-item:hover {
+  background: #162842;
+}
+
+[data-kondo-theme="dark"] .kc-thread-name,
+[data-kondo-theme="dark"] .kc-shortcut-item {
+  color: #f1f6fc;
+}
+
+[data-kondo-theme="dark"] .kc-thread-preview,
+[data-kondo-theme="dark"] .kc-thread-time {
+  color: #98afc9;
+}
+
+[data-kondo-theme="dark"] .kc-input {
+  background: #162842;
+  border-color: #2b486f;
+  color: #f1f6fc;
+}
+
+[data-kondo-theme="dark"] .kc-input::placeholder {
+  color: #748ca8;
+}
+
+[data-kondo-theme="dark"] .kc-quick-chip {
+  background: #162842;
+  border-color: #264268;
+  color: #5fd3c3;
+}
+
+[data-kondo-theme="dark"] .kc-quick-chip:hover {
+  background: #1e3554;
+  border-color: #42b8a5;
+}

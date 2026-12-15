@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -20,6 +21,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Sun,
   UserCog,
   Users,
   Wrench,
@@ -98,6 +100,8 @@ export function AdminShell({
   setSearchQuery,
   onOpenModal,
   onLogout,
+  theme = 'light',
+  onToggleTheme,
   children,
 }) {
   const {
@@ -409,7 +413,10 @@ export function AdminShell({
       };
 
   return (
-    <div className={`ka-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+    <div
+      className={`ka-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}${theme === 'dark' ? ' ka-theme-dark' : ''}`}
+      data-kondo-theme={theme}
+    >
       <div
         className={`ka-drawer-mask${drawerOpen ? ' open' : ''}`}
         onClick={() => setDrawerOpen(false)}
@@ -745,6 +752,19 @@ export function AdminShell({
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </label>
+            )}
+
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="ka-theme-btn"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+                title={theme === 'dark' ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
+              >
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                <span className="ka-theme-label">{theme === 'dark' ? 'Claro' : 'Escuro'}</span>
+              </button>
             )}
 
             <div ref={notifRef} className="ka-notif-wrap">
