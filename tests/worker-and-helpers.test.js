@@ -62,7 +62,7 @@ describe('Cloudflare Worker Edge (worker/index.js) & Cabeçalhos de Segurança',
     assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.equal(res.headers.get('X-Frame-Options'), 'SAMEORIGIN');
     assert.equal(res.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
-    assert.match(res.headers.get('Permissions-Policy') || '', /camera=\(\)/);
+    assert.match(res.headers.get('Permissions-Policy') || '', /camera=\(self\)/);
     assert.match(res.headers.get('Strict-Transport-Security') || '', /max-age=31536000/);
   });
 

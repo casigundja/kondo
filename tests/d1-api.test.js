@@ -1134,4 +1134,43 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       }
     }
   });
+
+  it('suporta autenticacao Bearer Token para App nativo iOS/Android sem expor token no login Web', async () => {
+    const mw = createTestMiddleware();
+
+    // 1. Login Web padrao NAO expoe token no JSON (apenas cookie HttpOnly)
+    const webLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+      webLogin
+    );
+    assert.equal(webLogin.statusCode, 200);
+    assert.equal(webLogin.json.token, undefined);
+
+    // 2. Login App Nativo (X-Kondo-Client: native) devolve token assinado e autentica /bootstrap via Bearer
+    const nativeLogin = mockRes();
+    await mw(
+      mockReq({
+        method: 'POST',
+        url: '/auth/login',
+        headers: { 'x-kondo-client': 'native' },
+        body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' },
+      }),
+      nativeLogin
+    );
+    assert.equal(nativeLogin.statusCode, 200);
+    assert.ok(typeof nativeLogin.json.token === 'string' && nativeLogin.json.token.includes('.'));
+
+    const bearerBoot = mockRes();
+    await mw(
+      mockReq({
+        method: 'GET',
+        url: '/bootstrap',
+        headers: { authorization: `Bearer ${nativeLogin.json.token}` },
+      }),
+      bearerBoot
+    );
+    assert.equal(bearerBoot.statusCode, 200);
+    assert.equal(bearerBoot.json.sessionUser.email, 'admin@kondo.co.ao');
+  });
 });

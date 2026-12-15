@@ -314,7 +314,10 @@ export async function sendLiveMessageToKondoAi(userMessage, history, route) {
 
   // 1. Call backend endpoint (/api/kondo-ai) for live Gemini / OpenAI LLM
   try {
-    const res = await fetch('/api/kondo-ai', {
+    const apiBase = String(
+      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || ''
+    ).replace(/\/+$/, '');
+    const res = await fetch(`${apiBase}/api/kondo-ai`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

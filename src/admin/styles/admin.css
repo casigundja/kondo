@@ -2860,3 +2860,132 @@
   border-color: rgba(251, 191, 36, 0.35) !important;
   color: #fde68a !important;
 }
+
+/* ==========================================================================
+   Mobile App Shell (iOS & Android Safe-Area + Bottom Tab Bar)
+   ========================================================================== */
+.ka-app {
+  min-height: 100dvh;
+}
+
+.ka-topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  min-height: calc(var(--kondo-topbar-height) + env(safe-area-inset-top, 0px));
+}
+
+.ka-sidebar {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.ka-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 920px) {
+  .ka-bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 62;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    background: var(--kondo-bg-surface);
+    border-top: 1px solid var(--kondo-border);
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 20px rgba(20, 43, 74, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .ka-bottom-tab {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--kondo-text-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    cursor: pointer;
+    position: relative;
+    font-family: var(--kondo-font-sans);
+    transition: color 0.16s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ka-bottom-tab:active {
+    transform: scale(0.95);
+  }
+
+  .ka-bottom-tab.active {
+    color: var(--kondo-teal);
+  }
+
+  .ka-bottom-tab.active::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--kondo-mint);
+  }
+
+  .ka-bottom-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ka-bottom-dot {
+    position: absolute;
+    top: -5px;
+    right: -9px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--kondo-danger);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  .ka-bottom-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .ka-content {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  [data-kondo-theme="dark"] .ka-bottom-bar {
+    background: rgba(15, 29, 49, 0.96);
+    border-top-color: var(--kondo-border);
+    box-shadow: 0 -8px 24px rgba(2, 8, 18, 0.45);
+  }
+
+  [data-kondo-theme="dark"] .ka-bottom-tab.active {
+    color: var(--kondo-mint);
+  }
+}

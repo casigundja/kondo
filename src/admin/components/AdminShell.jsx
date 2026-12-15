@@ -412,6 +412,40 @@ export function AdminShell({
         brand: 'KONDO PRO',
       };
 
+  const mobileBottomTabs = useMemo(() => {
+    const candidates = isResident
+      ? [
+          { id: 'resident_home', label: 'Início', icon: Home },
+          { id: 'resident_pay', label: 'Quotas', icon: CreditCard, badge: myUnpaidCount },
+          { id: 'resident_access', label: 'Passes', icon: QrCode, badge: myActivePassesCount },
+          { id: 'resident_community', label: 'Avisos', icon: Calendar },
+          { id: 'community_hub', label: 'Docs', icon: Package, badge: communityBadgeCount },
+        ]
+      : isConcierge
+      ? [
+          { id: 'access', label: 'Portaria', icon: QrCode, badge: insideCount },
+          { id: 'community_hub', label: 'Encomendas', icon: Package, badge: communityBadgeCount },
+          { id: 'operations', label: 'Ocorrências', icon: Wrench, badge: openTicketsCount },
+        ]
+      : [
+          { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
+          { id: 'finance', label: 'Pay', icon: CreditCard, badge: overdueCount },
+          { id: 'access', label: 'Access', icon: QrCode, badge: insideCount },
+          { id: 'operations', label: 'Síndico', icon: Wrench, badge: openTicketsCount },
+        ];
+    return candidates.filter((item) => effectiveAllowedTabs.includes(item.id));
+  }, [
+    isResident,
+    isConcierge,
+    effectiveAllowedTabs,
+    myUnpaidCount,
+    myActivePassesCount,
+    communityBadgeCount,
+    insideCount,
+    openTicketsCount,
+    overdueCount,
+  ]);
+
   return (
     <div
       className={`ka-app${sidebarCollapsed ? ' sidebar-collapsed' : ''}${theme === 'dark' ? ' ka-theme-dark' : ''}`}
@@ -864,6 +898,44 @@ export function AdminShell({
             </div>
           )}
         </main>
+
+        {/* Mobile App Bottom Tab Bar (iOS & Android native navigation feel) */}
+        <nav className="ka-bottom-bar" aria-label="Navegação rápida mobile">
+          {mobileBottomTabs.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`ka-bottom-tab${active ? ' active' : ''}`}
+                onClick={() => handleNav(item.id)}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span className="ka-bottom-icon">
+                  <Icon size={20} />
+                  {item.badge > 0 && (
+                    <span className="ka-bottom-dot">{item.badge > 9 ? '9+' : item.badge}</span>
+                  )}
+                </span>
+                <span className="ka-bottom-label">{item.label}</span>
+              </button>
+            );
+          })}
+          {!isResident && (
+            <button
+              type="button"
+              className={`ka-bottom-tab${drawerOpen ? ' active' : ''}`}
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Abrir menu completo"
+            >
+              <span className="ka-bottom-icon">
+                <Menu size={20} />
+              </span>
+              <span className="ka-bottom-label">Menu</span>
+            </button>
+          )}
+        </nav>
       </div>
 
       {/* Live Toast Feedback */}

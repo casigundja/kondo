@@ -642,7 +642,13 @@ export function createKondoApiMiddleware({
 
   function getSession(req) {
     const cookies = parseCookies(req.headers?.cookie || '');
-    const token = cookies[SESSION_COOKIE];
+    let token = cookies[SESSION_COOKIE];
+    if (!token) {
+      const authHeader = String(req.headers?.authorization || '').trim();
+      if (authHeader.toLowerCase().startsWith('bearer ')) {
+        token = authHeader.slice(7).trim();
+      }
+    }
     return verifySessionToken(token, cfg.sessionSecret);
   }
 
@@ -769,10 +775,12 @@ export function createKondoApiMiddleware({
           await writeAuditLog(client, user, 'LOGIN', 'user_profiles', user.id, { email: user.email });
         }, pool);
 
+        const isNativeClient =
+          req.headers?.['x-kondo-client'] === 'native' || body.clientMode === 'native';
         writeJson(
           res,
           200,
-          { ok: true, user },
+          isNativeClient ? { ok: true, user, token } : { ok: true, user },
           { 'Set-Cookie': makeSessionCookie(token, maxAge, isSecure) }
         );
         return;

@@ -1,25 +1,70 @@
 /**
  * Cliente HTTP oficial da API KONDO (/api/kondo/*)
- * Usa cookies HttpOnly (credentials: 'include') para sessões assinadas pelo servidor.
+ * - Web: cookies HttpOnly (credentials: 'include')
+ * - App Nativo iOS/Android (Capacitor): VITE_API_BASE_URL + Authorization Bearer Token
  */
 
+const NATIVE_TOKEN_KEY = 'kondo_native_token_v1';
+
+export function getApiBaseUrl() {
+  const configured =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
+  return String(configured).replace(/\/+$/, '');
+}
+
+export function isNativeAppRuntime() {
+  if (typeof window === 'undefined') return false;
+  if (window.Capacitor?.isNativePlatform?.()) return true;
+  return window.location?.protocol === 'capacitor:' || window.location?.protocol === 'ionic:';
+}
+
+function getNativeToken() {
+  try {
+    return window.localStorage.getItem(NATIVE_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setNativeToken(token) {
+  try {
+    if (token) window.localStorage.setItem(NATIVE_TOKEN_KEY, String(token));
+    else window.localStorage.removeItem(NATIVE_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 async function request(path, { method = 'GET', body } = {}) {
+  const nativeMode = isNativeAppRuntime();
   const opts = {
     method,
     credentials: 'include',
     headers: {},
   };
+  if (nativeMode) {
+    opts.headers['X-Kondo-Client'] = 'native';
+    const token = getNativeToken();
+    if (token) opts.headers.Authorization = `Bearer ${token}`;
+  }
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
 
-  const res = await fetch(`/api/kondo${path}`, opts);
+  const res = await fetch(`${getApiBaseUrl()}/api/kondo${path}`, opts);
   let data = null;
   try {
     data = await res.json();
   } catch {
     data = {};
+  }
+  if (nativeMode) {
+    if (path === '/auth/login' && res.ok && data?.token) {
+      setNativeToken(data.token);
+    } else if (path === '/auth/logout' || res.status === 401) {
+      setNativeToken('');
+    }
   }
   return { ok: res.ok, status: res.status, data };
 }

@@ -6,19 +6,44 @@ import { createKondoApiMiddleware } from '../server/kondoApiHandler.js';
 const AI_RATE_LIMIT_STORE = new Map();
 const LOGIN_RATE_LIMIT_STORE = new Map();
 
+const NATIVE_APP_ORIGINS = new Set([
+  'capacitor://localhost',
+  'ionic://localhost',
+  'https://localhost',
+  'http://localhost',
+]);
+
+function getAllowedCorsOrigin(request, env = {}) {
+  const origin = request?.headers?.get?.('origin') || '';
+  if (!origin) return '';
+  if (NATIVE_APP_ORIGINS.has(origin)) return origin;
+  const extra = String(env?.ALLOWED_APP_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin) ? origin : '';
+}
+
 /**
  * Aplica cabeçalhos HTTP de segurança padrão em todas as respostas (API e SPA/Assets).
  */
-export function withSecurityHeaders(response, requestUrl = '') {
+export function withSecurityHeaders(response, requestUrl = '', corsOrigin = '') {
   const headers = new Headers(response.headers);
   if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff');
   if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'SAMEORIGIN');
   if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!headers.has('Permissions-Policy')) {
-    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   }
   if (String(requestUrl).startsWith('https://') && !headers.has('Strict-Transport-Security')) {
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  if (corsOrigin) {
+    headers.set('Access-Control-Allow-Origin', corsOrigin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Kondo-Client');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    headers.set('Vary', 'Origin');
   }
   return new Response(response.body, {
     status: response.status,
@@ -32,7 +57,7 @@ export function withSecurityHeaders(response, requestUrl = '') {
  * Node HTTP (req, res) usado pelos middlewares KONDO, preservando múltiplos
  * cabeçalhos Set-Cookie e status codes exatos.
  */
-async function invokeNodeMiddleware(middleware, request, strippedPath) {
+async function invokeNodeMiddleware(middleware, request, strippedPath, corsOrigin = '') {
   const headersObj = {};
   request.headers.forEach((value, key) => {
     headersObj[key.toLowerCase()] = value;
@@ -103,18 +128,28 @@ async function invokeNodeMiddleware(middleware, request, strippedPath) {
   };
 
   await middleware(req, res);
-  return withSecurityHeaders(new Response(bodyText, { status: statusCode, headers: outHeaders }), request.url);
+  return withSecurityHeaders(
+    new Response(bodyText, { status: statusCode, headers: outHeaders }),
+    request.url,
+    corsOrigin
+  );
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname, search } = url;
+    const corsOrigin = getAllowedCorsOrigin(request, env);
+
+    // 0. CORS Preflight para apps nativos iOS/Android (Capacitor)
+    if (request.method === 'OPTIONS' && pathname.startsWith('/api/')) {
+      return withSecurityHeaders(new Response(null, { status: 204 }), request.url, corsOrigin);
+    }
 
     // 1. Endpoint KONDO AI (/api/kondo-ai)
     if (pathname === '/api/kondo-ai' || pathname === '/api/kondo-ai/') {
       const aiMiddleware = createKondoAiMiddleware({ env, rateLimitStore: AI_RATE_LIMIT_STORE });
-      return invokeNodeMiddleware(aiMiddleware, request, `/${search}`);
+      return invokeNodeMiddleware(aiMiddleware, request, `/${search}`, corsOrigin);
     }
 
     // 2. API Principal KONDO nativa em Cloudflare D1 (/api/kondo/*)
@@ -126,7 +161,7 @@ export default {
         poolOverride: dbClient,
         loginRateLimitStore: LOGIN_RATE_LIMIT_STORE,
       });
-      return invokeNodeMiddleware(apiMiddleware, request, stripped);
+      return invokeNodeMiddleware(apiMiddleware, request, stripped, corsOrigin);
     }
 
     // 3. Static Assets + SPA fallback (/, /login, /admin)

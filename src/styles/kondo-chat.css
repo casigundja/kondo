@@ -643,17 +643,16 @@
 @media (max-width: 600px) {
   .kc-root {
     right: 14px;
-    bottom: 14px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
   .kc-win,
   .kc-win.expanded {
     position: fixed;
-    inset: 12px;
+    inset: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(86px + env(safe-area-inset-bottom, 0px));
     width: auto;
     height: auto;
     max-width: none;
     max-height: none;
-    bottom: 80px;
   }
   .kc-shortcuts {
     right: 0;
