@@ -511,3 +511,8 @@ button:not(:disabled) {
     padding: 0 16px 0 22px;
   }
 }
+
+/* Ajuste da altura do rodapé desktop após remoção de "Siga a KONDO" e "Uma iniciativa" */
+#lp[data-layout="desktop"] .ft6 .x-w {
+  height: 540px;
+}
