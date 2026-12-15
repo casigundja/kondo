@@ -2879,6 +2879,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.ka-btn:disabled,
+.ka-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
 .ka-bottom-bar {
   display: none;
 }

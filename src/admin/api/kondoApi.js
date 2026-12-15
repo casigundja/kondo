@@ -35,13 +35,16 @@ function setNativeToken(token) {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, activeCondoId = '' } = {}) {
   const nativeMode = isNativeAppRuntime();
   const opts = {
     method,
     credentials: 'include',
     headers: {},
   };
+  if (activeCondoId) {
+    opts.headers['X-Kondo-Active-Condo'] = String(activeCondoId);
+  }
   if (nativeMode) {
     opts.headers['X-Kondo-Client'] = 'native';
     const token = getNativeToken();
@@ -77,19 +80,21 @@ export const kondoApi = {
   bootstrap: () => request('/bootstrap'),
 
   createCondominium: (payload) => request('/condominiums', { method: 'POST', body: payload }),
-  updateCondominium: (condoId, payload) =>
-    request(`/condominiums/${encodeURIComponent(condoId)}`, { method: 'PATCH', body: payload }),
-  toggleArchiveCondominium: (condoId) =>
-    request(`/condominiums/${encodeURIComponent(condoId)}/archive`, { method: 'PATCH' }),
-  deleteCondominium: (condoId, confirmCode) =>
+  updateCondominium: (condoId, payload, activeCondoId = '') =>
+    request(`/condominiums/${encodeURIComponent(condoId)}`, { method: 'PATCH', body: payload, activeCondoId }),
+  toggleArchiveCondominium: (condoId, activeCondoId = '') =>
+    request(`/condominiums/${encodeURIComponent(condoId)}/archive`, { method: 'PATCH', activeCondoId }),
+  deleteCondominium: (condoId, confirmCode, activeCondoId = '') =>
     request(`/condominiums/${encodeURIComponent(condoId)}`, {
       method: 'DELETE',
       body: { confirmCode },
+      activeCondoId,
     }),
-  toggleModule: (condoId, moduleKey) =>
+  toggleModule: (condoId, moduleKey, activeCondoId = '') =>
     request(`/condominiums/${encodeURIComponent(condoId)}/modules`, {
       method: 'PATCH',
       body: { moduleKey },
+      activeCondoId,
     }),
   getAuditLogs: () => request('/audit-logs'),
 

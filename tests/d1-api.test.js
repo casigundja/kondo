@@ -1173,4 +1173,58 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     assert.equal(bearerBoot.statusCode, 200);
     assert.equal(bearerBoot.json.sessionUser.email, 'admin@kondo.co.ao');
   });
+
+  it('bloqueia alteracao de condominio diferente do contexto ativo (X-Kondo-Active-Condo -> 409)', async () => {
+    const mw = createTestMiddleware();
+
+    const adminLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+      adminLogin
+    );
+    assert.equal(adminLogin.statusCode, 200);
+    const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+    const activeCondoId = '22222222-2222-4222-8222-222222222201';
+    const otherCondoId = '22222222-2222-4222-8222-222222222202';
+
+    // 1. Tentar alternar modulo no condominio NAO selecionado -> 409
+    const blockedMod = mockRes();
+    await mw(
+      mockReq({
+        method: 'PATCH',
+        url: `/condominiums/${otherCondoId}/modules`,
+        headers: { cookie: adminCookie, 'x-kondo-active-condo': activeCondoId },
+        body: { moduleKey: 'pay' },
+      }),
+      blockedMod
+    );
+    assert.equal(blockedMod.statusCode, 409);
+    assert.match(String(blockedMod.json.error || ''), /alterne primeiro/i);
+
+    // 2. Tentar editar condominio NAO selecionado -> 409
+    const blockedEdit = mockRes();
+    await mw(
+      mockReq({
+        method: 'PATCH',
+        url: `/condominiums/${otherCondoId}`,
+        headers: { cookie: adminCookie, 'x-kondo-active-condo': activeCondoId },
+        body: { name: 'Miramar Alterado', code: 'RMP-02', location: 'Miramar' },
+      }),
+      blockedEdit
+    );
+    assert.equal(blockedEdit.statusCode, 409);
+
+    // 3. Tentar arquivar condominio NAO selecionado -> 409
+    const blockedArch = mockRes();
+    await mw(
+      mockReq({
+        method: 'PATCH',
+        url: `/condominiums/${otherCondoId}/archive`,
+        headers: { cookie: adminCookie, 'x-kondo-active-condo': activeCondoId },
+      }),
+      blockedArch
+    );
+    assert.equal(blockedArch.statusCode, 409);
+  });
 });

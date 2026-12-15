@@ -429,9 +429,13 @@ export function KondoStoreProvider({ children }) {
   const toggleCondoModule = useCallback(
     async (condoId, moduleKey) => {
       if (!canPerformAction(state.activeRole, 'toggle_module')) return;
+      if (activeCondo && condoId !== activeCondo.id) {
+        notify('Ação bloqueada: alterne primeiro para este condomínio antes de alterar módulos.', 'info');
+        return;
+      }
 
       if (dbMode === 'd1') {
-        const res = await kondoApi.toggleModule(condoId, moduleKey);
+        const res = await kondoApi.toggleModule(condoId, moduleKey, activeCondo?.id || '');
         if (!res.ok) {
           notify(res.data?.error || 'Erro ao atualizar módulo.', 'info');
           return;
@@ -455,7 +459,7 @@ export function KondoStoreProvider({ children }) {
       }));
       notify('Configuração de módulo atualizada em tempo real.');
     },
-    [dbMode, state.activeRole, notify]
+    [dbMode, state.activeRole, activeCondo, notify]
   );
 
   const refreshAuditLogs = useCallback(async () => {
@@ -480,8 +484,14 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'edit_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode editar condomínios.' };
       }
+      const targetCondo = state.condominiums.find((c) => c.id === condoId);
+      if (targetCondo && !targetCondo.isArchived && activeCondo && condoId !== activeCondo.id) {
+        const msg = 'Ação bloqueada: alterne primeiro para este condomínio antes de o editar.';
+        notify(msg, 'info');
+        return { ok: false, error: msg };
+      }
       if (dbMode === 'd1') {
-        const res = await kondoApi.updateCondominium(condoId, payload);
+        const res = await kondoApi.updateCondominium(condoId, payload, activeCondo?.id || '');
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao atualizar condomínio.';
           notify(msg, 'info');
@@ -519,7 +529,7 @@ export function KondoStoreProvider({ children }) {
       notify('Condomínio atualizado.');
       return { ok: true };
     },
-    [dbMode, state.activeRole, notify]
+    [dbMode, state.activeRole, state.condominiums, activeCondo, notify]
   );
 
   const toggleArchiveCondominium = useCallback(
@@ -527,8 +537,14 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'archive_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode arquivar ou reativar condomínios.' };
       }
+      const targetCondo = state.condominiums.find((c) => c.id === condoId);
+      if (targetCondo && !targetCondo.isArchived && activeCondo && condoId !== activeCondo.id) {
+        const msg = 'Ação bloqueada: alterne primeiro para este condomínio antes de o arquivar.';
+        notify(msg, 'info');
+        return { ok: false, error: msg };
+      }
       if (dbMode === 'd1') {
-        const res = await kondoApi.toggleArchiveCondominium(condoId);
+        const res = await kondoApi.toggleArchiveCondominium(condoId, activeCondo?.id || '');
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível arquivar o condomínio.';
           notify(msg, 'info');
@@ -569,7 +585,7 @@ export function KondoStoreProvider({ children }) {
       notify(nextArchived ? 'Condomínio arquivado.' : 'Condomínio reativado.');
       return { ok: true };
     },
-    [dbMode, state.activeRole, state.condominiums, orgCondominiums, notify]
+    [dbMode, state.activeRole, state.condominiums, activeCondo, orgCondominiums, notify]
   );
 
   const deleteCondominium = useCallback(
@@ -577,8 +593,14 @@ export function KondoStoreProvider({ children }) {
       if (!canPerformAction(state.activeRole, 'delete_condo')) {
         return { ok: false, error: 'Apenas o KONDO Admin pode eliminar condomínios.' };
       }
+      const targetCondo = state.condominiums.find((c) => c.id === condoId);
+      if (targetCondo && !targetCondo.isArchived && activeCondo && condoId !== activeCondo.id) {
+        const msg = 'Ação bloqueada: alterne primeiro para este condomínio antes de o eliminar.';
+        notify(msg, 'info');
+        return { ok: false, error: msg };
+      }
       if (dbMode === 'd1') {
-        const res = await kondoApi.deleteCondominium(condoId, confirmCode);
+        const res = await kondoApi.deleteCondominium(condoId, confirmCode, activeCondo?.id || '');
         if (!res.ok) {
           const msg = res.data?.error || 'Não foi possível eliminar o condomínio.';
           notify(msg, 'info');
@@ -608,7 +630,7 @@ export function KondoStoreProvider({ children }) {
       notify(`Condomínio "${target.name}" eliminado.`);
       return { ok: true };
     },
-    [dbMode, state.activeRole, state.condominiums, notify]
+    [dbMode, state.activeRole, state.condominiums, activeCondo, notify]
   );
 
   const addTeamUser = useCallback(

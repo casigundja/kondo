@@ -1646,6 +1646,13 @@ export function createKondoApiMiddleware({
           return;
         }
         const condoId = toggleModMatch[1];
+        const activeContextId = String(req.headers?.['x-kondo-active-condo'] || '').trim();
+        if (activeContextId && activeContextId !== condoId) {
+          writeJson(res, 409, {
+            error: 'Ação bloqueada: alterne primeiro para este condomínio antes de alterar os módulos.',
+          });
+          return;
+        }
         const body = await readJsonBody(req);
         const allowedKeys = ['pay', 'access', 'services', 'reservations', 'assemblies', 'aiAssist'];
         if (!allowedKeys.includes(body.moduleKey)) {
@@ -1686,6 +1693,13 @@ export function createKondoApiMiddleware({
           return;
         }
         const condoId = condoItemMatch[1];
+        const activeContextId = String(req.headers?.['x-kondo-active-condo'] || '').trim();
+        if (activeContextId && activeContextId !== condoId) {
+          writeJson(res, 409, {
+            error: 'Ação bloqueada: alterne primeiro para este condomínio antes de o editar.',
+          });
+          return;
+        }
         const body = await readJsonBody(req);
         const name = String(body.name || '').trim();
         const code = String(body.code || '').trim().toUpperCase();
@@ -1795,6 +1809,13 @@ export function createKondoApiMiddleware({
           if (!cur) return { status: 404, error: 'Condomínio não encontrado.' };
 
           const nextArchived = !cur.is_archived;
+          const activeContextId = String(req.headers?.['x-kondo-active-condo'] || '').trim();
+          if (nextArchived && activeContextId && activeContextId !== condoId) {
+            return {
+              status: 409,
+              error: 'Ação bloqueada: alterne primeiro para este condomínio antes de o arquivar.',
+            };
+          }
 
           if (nextArchived) {
             // Trava 1: manter pelo menos 1 condomínio ativo na administradora
@@ -1885,6 +1906,14 @@ export function createKondoApiMiddleware({
           );
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Condomínio não encontrado.' };
+
+          const activeContextId = String(req.headers?.['x-kondo-active-condo'] || '').trim();
+          if (!cur.is_archived && activeContextId && activeContextId !== condoId) {
+            return {
+              status: 409,
+              error: 'Ação bloqueada: alterne primeiro para este condomínio antes de o eliminar.',
+            };
+          }
 
           // Confirmação forte: exigir o código exato do condomínio
           if (confirmCode !== String(cur.code || '').toUpperCase()) {

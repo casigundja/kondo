@@ -3,6 +3,7 @@ import {
   Archive,
   Building2,
   CreditCard,
+  Lock,
   MapPin,
   Pencil,
   Phone,
@@ -231,6 +232,7 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
           {visibleCondos.map((c) => {
             const occ = Math.round((c.occupiedUnits / Math.max(1, c.totalUnits)) * 100);
             const isCurrent = activeCondo && c.id === activeCondo.id && !c.isArchived;
+            const isLocked = !c.isArchived && !isCurrent;
             const monthlyPotential = c.occupiedUnits * c.monthlyFeeKz;
 
             return (
@@ -298,8 +300,26 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
 
                   {!c.isArchived && (
                     <div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#637792', marginBottom: '8px' }}>
-                        Módulos Ativos (Personalizável por Condomínio)
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#637792' }}>
+                          Módulos Ativos (Personalizável por Condomínio)
+                        </span>
+                        {isLocked && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              color: '#637792',
+                              whiteSpace: 'nowrap',
+                            }}
+                            title="Alterne para este condomínio para desbloquear edições"
+                          >
+                            <Lock size={11} /> Bloqueado
+                          </span>
+                        )}
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                         {MODULE_LABELS.map((m) => {
@@ -309,7 +329,11 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                               key={m.key}
                               type="button"
                               className={`ka-toggle${on ? ' on' : ''}`}
-                              onClick={() => toggleCondoModule(c.id, m.key)}
+                              disabled={isLocked}
+                              title={isLocked ? `Alterne para ${c.name} para alterar módulos` : `${on ? 'Desativar' : 'Ativar'} ${m.label}`}
+                              onClick={() => {
+                                if (!isLocked) toggleCondoModule(c.id, m.key);
+                              }}
                               aria-pressed={on}
                             >
                               <span>{m.label}</span>
@@ -327,7 +351,11 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                       type="button"
                       className="ka-btn ka-btn-sm ka-btn-outline"
                       style={{ flex: '1 1 auto' }}
-                      onClick={() => openEditModal(c)}
+                      disabled={isLocked}
+                      title={isLocked ? `Alterne para ${c.name} para editar` : `Editar ${c.name}`}
+                      onClick={() => {
+                        if (!isLocked) openEditModal(c);
+                      }}
                     >
                       <Pencil size={12} /> Editar
                     </button>
@@ -335,7 +363,10 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                       type="button"
                       className={`ka-btn ka-btn-sm ${c.isArchived ? 'ka-btn-mint' : 'ka-btn-outline'}`}
                       style={{ flex: '1 1 auto' }}
+                      disabled={isLocked}
+                      title={isLocked ? `Alterne para ${c.name} para arquivar` : c.isArchived ? `Reativar ${c.name}` : `Arquivar ${c.name}`}
                       onClick={() => {
+                        if (isLocked) return;
                         setArchiveTarget(c);
                         setArchiveErr('');
                       }}
@@ -346,11 +377,13 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                     <button
                       type="button"
                       className="ka-btn ka-btn-sm ka-btn-danger-outline"
+                      disabled={isLocked}
                       onClick={() => {
+                        if (isLocked) return;
                         setDeleteTarget(c);
                         setDeleteErr('');
                       }}
-                      title={`Eliminar definitivamente ${c.name} (apenas se vazio)`}
+                      title={isLocked ? `Alterne para ${c.name} para eliminar` : `Eliminar definitivamente ${c.name} (apenas se vazio)`}
                     >
                       <Trash2 size={12} />
                     </button>
@@ -363,8 +396,11 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                         className={`ka-btn ${isCurrent ? 'ka-btn-mint' : 'ka-btn-navy'}`}
                         style={{ width: '100%' }}
                         onClick={() => {
-                          switchCondominium(c.id);
-                          onNavigate('dashboard');
+                          if (isCurrent) {
+                            onNavigate('dashboard');
+                          } else {
+                            switchCondominium(c.id);
+                          }
                         }}
                       >
                         <Building2 size={15} />
