@@ -71,15 +71,64 @@ const SCENES = [
     badges: ['Cloudflare D1', 'Segurança bancária'],
   },
   {
-    id: 'panel-duo',
-    short: 'Painel & App',
-    duration: 9.5,
+    id: 'panel-overview',
+    short: 'Painel Admin',
+    duration: 8.5,
     mode: 'panel-duo',
-    eyebrow: 'KONDO Admin • Síndico • Morador',
-    headline: 'Controlo total em',
+    panelVariant: 'overview',
+    eyebrow: 'KONDO Admin • Visão Geral',
+    headline: 'Controlo multi-condomínio em',
     accent: 'tempo real',
-    subline: 'Gestão multi-condomínio, quotas Multicaixa Express (Kz), Passes QR biométricos e registo de auditoria.',
-    badges: ['Multicaixa Express (Kz)', 'Passe QR & Biometria'],
+    subline: 'Carteira isolada por administradora, KPIs executivos, gráfico de arrecadação e App KONDO Morador.',
+    badges: ['Trava de Contexto Ativo', 'Cloudflare D1 • Live'],
+  },
+  {
+    id: 'panel-pay',
+    short: 'KONDO Pay',
+    duration: 8.5,
+    mode: 'panel-duo',
+    panelVariant: 'pay',
+    eyebrow: 'KONDO Pay • Kwanzas & Multicaixa',
+    headline: 'Quotas em lote e conciliação',
+    accent: 'sem folhas de cálculo',
+    subline: 'Emissão mensal com Entidade e Referência Multicaixa Express, lembretes via WhatsApp e Recibo PDF.',
+    badges: ['Multicaixa Express (Kz)', 'Recibo PDF Instantâneo'],
+  },
+  {
+    id: 'panel-access',
+    short: 'KONDO Access',
+    duration: 8.5,
+    mode: 'panel-duo',
+    panelVariant: 'access',
+    eyebrow: 'KONDO Access • Portaria 24h',
+    headline: 'Acessos com Passe QR e',
+    accent: 'validação de BI',
+    subline: 'O morador gera o convite QR e partilha no WhatsApp; a guarita regista entrada e saída em segundos.',
+    badges: ['Passe QR & Biometria', 'Controlo de Guarita 24h'],
+  },
+  {
+    id: 'panel-community',
+    short: 'Síndico & Docs',
+    duration: 8.5,
+    mode: 'panel-duo',
+    panelVariant: 'community',
+    eyebrow: 'KONDO Síndico • Encomendas & Assembleias',
+    headline: 'Encomendas com PIN e',
+    accent: 'votações auditáveis',
+    subline: 'Reservas sem conflito de horário, levantamento de encomendas por PIN do morador e assembleias digitais.',
+    badges: ['Encomendas c/ PIN Seguro', 'Assembleia Digital 1 Voto/Fração'],
+  },
+  {
+    id: 'panel-services-dark',
+    short: 'Services & Dark',
+    duration: 8.5,
+    mode: 'panel-duo',
+    panelVariant: 'services_dark',
+    eyebrow: 'KONDO Services • Auditoria & Modo Escuro',
+    headline: 'Fornecedores em Angola e',
+    accent: 'Modo Escuro nativo',
+    subline: 'Ordens de serviço para parceiros homologados, trilha de auditoria 100% registada e tema Claro/Escuro.',
+    badges: ['Modo Escuro & Claro', 'App iOS & Android PWA'],
   },
   {
     id: 'outro',
@@ -147,22 +196,138 @@ function LiveIframeFrame({ src, logicalWidth, logicalHeight, progress, isActive,
   );
 }
 
-function MockAdminPanel() {
+const PANEL_DESKTOP_CONFIG = {
+  overview: {
+    activeNav: 'Visão Geral',
+    topTitle: 'Residencial Atlântico Sul • Luanda',
+    pill: 'Cloudflare D1 • Live',
+    kpis: [
+      { label: 'Receita KONDO Pay', val: '805 000 Kz', meta: '76% cobrado' },
+      { label: 'Ocupação', val: '94%', meta: '113 / 120 fracções' },
+      { label: 'Portaria Agora', val: '12 no local', meta: 'Biometria ativa' },
+      { label: 'Auditoria', val: '100%', meta: 'Rastro em tempo real' },
+    ],
+    chartTitle: 'Recebimentos Multicaixa Express (Kz)',
+    bars: ['42%', '58%', '50%', '76%', '68%', '94%'],
+    listTitle: 'Últimos Movimentos',
+    rows: [
+      { left: 'Bloco A • Apt 204', right: 'Pago', cls: 'ok' },
+      { left: 'Torre Sul • Apt 305', right: 'QR Ativo', cls: 'teal' },
+      { left: 'Gerador 250 kVA', right: 'Em curso', cls: 'warn' },
+      { left: 'Bloco B • Apt 108', right: 'Validada', cls: 'ok' },
+    ],
+  },
+  pay: {
+    activeNav: 'KONDO Pay (Kz)',
+    topTitle: 'KONDO Pay • Entidade Multicaixa 00428',
+    pill: 'Emissão em Lote Ativa',
+    kpis: [
+      { label: 'Recebido (Mês)', val: '6 840 000 Kz', meta: 'Multicaixa Express' },
+      { label: 'A Vencer', val: '1 955 000 Kz', meta: '23 referências ativas' },
+      { label: 'Em Atraso', val: '810 000 Kz', meta: 'Lembrete WhatsApp' },
+      { label: 'Inadimplência', val: '8,4%', meta: 'Queda de 14% no trimestre' },
+    ],
+    chartTitle: 'Evolução de Quotas Liquidadas (Kz)',
+    bars: ['55%', '62%', '71%', '79%', '86%', '92%'],
+    listTitle: 'Cobranças Multicaixa Recentes',
+    rows: [
+      { left: 'Bloco A • Apt 204 • 85 000 Kz', right: 'Pago', cls: 'ok' },
+      { left: 'Bloco C • Vivenda 12 • 85 000 Kz', right: 'Pendente', cls: 'warn' },
+      { left: 'Torre Norte • Apt 502 • 145 000 Kz', right: 'Pago', cls: 'ok' },
+      { left: 'Bloco B • Apt 108 • Ref. 842 910', right: 'WhatsApp', cls: 'teal' },
+    ],
+  },
+  access: {
+    activeNav: 'KONDO Access',
+    topTitle: 'Portaria 24h • Guarita Principal',
+    pill: 'Biometria & QR Online',
+    kpis: [
+      { label: 'No Condomínio', val: '14 pessoas', meta: 'Visitantes e técnicos' },
+      { label: 'Passes QR Hoje', val: '38', meta: 'Validação < 2 seg' },
+      { label: 'Biometria Facial', val: '96%', meta: 'Moradores ativos' },
+      { label: 'Incidentes', val: '0', meta: 'Turno sem ocorrências' },
+    ],
+    chartTitle: 'Fluxo de Entradas por Turno',
+    bars: ['32%', '68%', '84%', '60%', '90%', '48%'],
+    listTitle: 'Controlo de Portaria em Tempo Real',
+    rows: [
+      { left: 'Miguel Tchipa • BI 004819LA042', right: 'No local', cls: 'teal' },
+      { left: 'Técnico Geradores Angola', right: 'Autorizado', cls: 'ok' },
+      { left: 'Estafeta DHL • Bloco A 204', right: 'Saída OK', cls: 'ok' },
+      { left: 'Carla Mendes • Visita Vivenda 12', right: 'QR Ativo', cls: 'warn' },
+    ],
+  },
+  community: {
+    activeNav: 'KONDO Síndico',
+    topTitle: 'Encomendas (PIN), Reservas & Assembleias',
+    pill: 'Votação Digital Aberta',
+    kpis: [
+      { label: 'Encomendas PIN', val: '7', meta: 'Aguardando levantamento' },
+      { label: 'Reservas Mês', val: '18', meta: 'Zero sobreposições' },
+      { label: 'Assembleia 2027', val: '68%', meta: 'Quórum atingido' },
+      { label: 'Documentos', val: '24 PDFs', meta: 'Atas e balancetes' },
+    ],
+    chartTitle: 'Participação nas Assembleias Digitais',
+    bars: ['40%', '52%', '61%', '74%', '82%', '88%'],
+    listTitle: 'Gestão Comunitária Ativa',
+    rows: [
+      { left: 'Encomenda Bloco A 204 • PIN ••••••', right: 'Portaria', cls: 'warn' },
+      { left: 'Salão de Festas • Sáb 14h–21h', right: 'Confirmada', cls: 'ok' },
+      { left: 'Orçamento 2027 • 82% A favor', right: 'Aberta', cls: 'teal' },
+      { left: 'Regulamento Interno v2026', right: 'Publicado', cls: 'ok' },
+    ],
+  },
+  services_dark: {
+    dark: true,
+    activeNav: 'Condomínios (3)',
+    topTitle: 'KONDO Services & Auditoria • Modo Escuro',
+    pill: 'Dark Mode • Auditoria 100%',
+    kpis: [
+      { label: 'Fornecedores', val: '6 ativos', meta: 'Homologados em Luanda' },
+      { label: 'Ordens Abertas', val: '3', meta: 'SLA médio 4h' },
+      { label: 'Logs Auditoria', val: '142', meta: 'Rastro imutável D1' },
+      { label: 'Contexto Ativo', val: 'Protegido', meta: 'Trava 3 camadas' },
+    ],
+    chartTitle: 'Ordens Concluídas por Categoria',
+    bars: ['48%', '72%', '65%', '88%', '78%', '95%'],
+    listTitle: 'Fornecedores & Registos de Auditoria',
+    rows: [
+      { left: 'AngoPower Geradores • 250 kVA', right: 'Verificado', cls: 'ok' },
+      { left: 'KondoTech Biometria & CFTV', right: 'WhatsApp', cls: 'teal' },
+      { left: 'LOGIN • Admin Luanda Gestão', right: 'Auditado', cls: 'ok' },
+      { left: 'TOGGLE_MODULE • Bloqueio 409', right: 'Protegido', cls: 'warn' },
+    ],
+  },
+};
+
+function MockAdminPanel({ variant = 'overview' }) {
+  const cfg = PANEL_DESKTOP_CONFIG[variant] || PANEL_DESKTOP_CONFIG.overview;
+  const navItems = [
+    'Visão Geral',
+    'Condomínios (3)',
+    'Equipa & Acessos',
+    'Moradores',
+    'KONDO Pay (Kz)',
+    'KONDO Access',
+    'KONDO Síndico',
+  ];
+
   return (
-    <div className="ks-mock-admin" aria-label="Demonstração KONDO Admin">
+    <div
+      className={`ks-mock-admin${cfg.dark ? ' ks-mock-dark' : ''}`}
+      aria-label={`Demonstração ${cfg.topTitle}`}
+    >
       <aside className="ks-mock-side">
         <div className="ks-mock-brand">
           <i />
           <span>KONDO</span>
         </div>
         <div className="ks-mock-nav">
-          <span className="active">Visão Geral</span>
-          <span>Condomínios (3)</span>
-          <span>Equipa &amp; Acessos</span>
-          <span>Moradores</span>
-          <span>KONDO Pay (Kz)</span>
-          <span>KONDO Access</span>
-          <span>KONDO Síndico</span>
+          {navItems.map((label) => (
+            <span key={label} className={cfg.activeNav === label ? 'active' : ''}>
+              {label}
+            </span>
+          ))}
         </div>
         <div className="ks-mock-promo">
           <small>KONDO PRO ✦</small>
@@ -171,62 +336,36 @@ function MockAdminPanel() {
       </aside>
       <div className="ks-mock-main">
         <div className="ks-mock-top">
-          <span>Residencial Atlântico Sul • Luanda</span>
-          <span className="ks-mock-pill">Cloudflare D1 • Live</span>
+          <span>{cfg.topTitle}</span>
+          <span className="ks-mock-pill">{cfg.pill}</span>
         </div>
         <div className="ks-mock-kpis">
-          <div className="ks-mock-kpi">
-            <span>Receita KONDO Pay</span>
-            <strong>805 000 Kz</strong>
-            <em>76% cobrado</em>
-          </div>
-          <div className="ks-mock-kpi">
-            <span>Ocupação</span>
-            <strong>94%</strong>
-            <em>113 / 120 fracções</em>
-          </div>
-          <div className="ks-mock-kpi">
-            <span>Portaria Agora</span>
-            <strong>12 no local</strong>
-            <em>Biometria ativa</em>
-          </div>
-          <div className="ks-mock-kpi">
-            <span>Auditoria</span>
-            <strong>100%</strong>
-            <em>Rastro em tempo real</em>
-          </div>
+          {cfg.kpis.map((k) => (
+            <div key={k.label} className="ks-mock-kpi">
+              <span>{k.label}</span>
+              <strong>{k.val}</strong>
+              <em>{k.meta}</em>
+            </div>
+          ))}
         </div>
         <div className="ks-mock-grid">
           <div className="ks-mock-card">
-            <h4>Recebimentos Multicaixa Express (Kz)</h4>
+            <h4>{cfg.chartTitle}</h4>
             <div className="ks-mock-bars">
-              <i style={{ height: '42%' }} />
-              <i style={{ height: '58%' }} />
-              <i style={{ height: '50%' }} />
-              <i style={{ height: '76%' }} />
-              <i style={{ height: '68%' }} />
-              <i style={{ height: '94%' }} />
+              {cfg.bars.map((h, idx) => (
+                <i key={idx} style={{ height: h }} />
+              ))}
             </div>
           </div>
           <div className="ks-mock-card">
-            <h4>Últimos Movimentos</h4>
+            <h4>{cfg.listTitle}</h4>
             <div className="ks-mock-rows">
-              <div className="ks-mock-row">
-                <span>Bloco A • Apt 204</span>
-                <span className="ok">Pago</span>
-              </div>
-              <div className="ks-mock-row">
-                <span>Torre Sul • Apt 305</span>
-                <span className="teal">QR Ativo</span>
-              </div>
-              <div className="ks-mock-row">
-                <span>Gerador 250 kVA</span>
-                <span className="warn">Em curso</span>
-              </div>
-              <div className="ks-mock-row">
-                <span>Bloco B • Apt 108</span>
-                <span className="ok">Validada</span>
-              </div>
+              {cfg.rows.map((r) => (
+                <div key={r.left} className="ks-mock-row">
+                  <span>{r.left}</span>
+                  <span className={r.cls}>{r.right}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -235,18 +374,81 @@ function MockAdminPanel() {
   );
 }
 
-function MockMoradorPhone() {
+const PHONE_MOCK_CONFIG = {
+  overview: {
+    eyebrow: 'KONDO Morador',
+    title: 'Olá, Nádia Tchissola',
+    sub: 'Bloco A • Apt 204 • Atlântico Sul',
+    cardLabel: 'Quota Mensal • Multicaixa',
+    cardVal: '85 000 Kz',
+    btn: 'Pagar Multicaixa Express',
+    qrTag: 'PASSE QR ATIVO',
+    qrTitle: 'Visita Autorizada',
+    qrSub: 'Portaria Principal',
+  },
+  pay: {
+    eyebrow: 'KONDO Pay • Extrato',
+    title: 'Minhas Quotas (Kz)',
+    sub: 'Entidade 00428 • Ref. 769 931 357',
+    cardLabel: 'Quota Dezembro • Regularizada',
+    cardVal: '85 000 Kz',
+    btn: 'Descarregar Recibo PDF',
+    qrTag: 'MULTICAIXA EXPRESS',
+    qrTitle: 'Conciliação Imediata',
+    qrSub: 'Histórico 100% transparente',
+  },
+  access: {
+    eyebrow: 'KONDO Access • Mobile',
+    title: 'Meus Passes QR',
+    sub: 'Autorização rápida para visitantes',
+    cardLabel: 'Visitante: Miguel Tchipa',
+    cardVal: 'KND-QR-8492',
+    btn: 'Partilhar via WhatsApp',
+    qrTag: 'VALIDAÇÃO GUARITA',
+    qrTitle: 'QR + Confirmação BI',
+    qrSub: 'Notificação ao entrar',
+  },
+  community: {
+    eyebrow: 'Encomendas & Assembleia',
+    title: 'Encomenda na Portaria',
+    sub: 'Apresente o PIN ao porteiro',
+    cardLabel: 'Código Secreto de Levantamento',
+    cardVal: 'PIN 482 910',
+    btn: 'Votar Assembleia 2027',
+    qrTag: 'ASSEMBLEIA DIGITAL',
+    qrTitle: 'Orçamento 2027 • Aberta',
+    qrSub: '1 voto auditável por fração',
+  },
+  services_dark: {
+    dark: true,
+    eyebrow: 'App iOS & Android • Dark',
+    title: 'KONDO Modo Escuro',
+    sub: 'Instalável no ecrã principal',
+    cardLabel: 'Serviços Homologados',
+    cardVal: '6 Parceiros',
+    btn: 'Abrir Ordem via WhatsApp',
+    qrTag: 'BOTTOM TAB BAR',
+    qrTitle: 'Início • Quotas • Passes',
+    qrSub: 'Experiência nativa mobile',
+  },
+};
+
+function MockMoradorPhone({ variant = 'overview' }) {
+  const cfg = PHONE_MOCK_CONFIG[variant] || PHONE_MOCK_CONFIG.overview;
   return (
-    <div className="ks-mock-phone-ui" aria-label="Demonstração KONDO Morador">
+    <div
+      className={`ks-mock-phone-ui${cfg.dark ? ' ks-mock-phone-dark' : ''}`}
+      aria-label={`Demonstração mobile ${cfg.title}`}
+    >
       <div className="ks-mp-hero">
-        <small>KONDO Morador</small>
-        <h5>Olá, Nádia Tchissola</h5>
-        <p>Bloco A • Apt 204 • Atlântico Sul</p>
+        <small>{cfg.eyebrow}</small>
+        <h5>{cfg.title}</h5>
+        <p>{cfg.sub}</p>
       </div>
       <div className="ks-mp-card">
-        <span>Quota Mensal • Multicaixa</span>
-        <strong>85 000 Kz</strong>
-        <div className="ks-mp-btn">Pagar Multicaixa Express</div>
+        <span>{cfg.cardLabel}</span>
+        <strong>{cfg.cardVal}</strong>
+        <div className="ks-mp-btn">{cfg.btn}</div>
       </div>
       <div className="ks-mp-qr">
         <div className="ks-mp-qr-box">
@@ -263,9 +465,9 @@ function MockMoradorPhone() {
           </svg>
         </div>
         <div>
-          <div style={{ fontSize: '9px', fontWeight: 800, color: '#42B8A5' }}>PASSE QR ATIVO</div>
-          <div style={{ fontSize: '10.5px', fontWeight: 800 }}>Visita Autorizada</div>
-          <div style={{ fontSize: '8px', color: '#CBE7E8' }}>Portaria Principal</div>
+          <div style={{ fontSize: '9px', fontWeight: 800, color: '#42B8A5' }}>{cfg.qrTag}</div>
+          <div style={{ fontSize: '10.5px', fontWeight: 800 }}>{cfg.qrTitle}</div>
+          <div style={{ fontSize: '8px', color: '#CBE7E8' }}>{cfg.qrSub}</div>
         </div>
       </div>
     </div>
@@ -610,7 +812,7 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
                     <div className="ks-laptop-cam" />
                     <div ref={laptopScreenRef} className="ks-laptop-screen">
                       {isPanelScene ? (
-                        <MockAdminPanel />
+                        <MockAdminPanel variant={scene.panelVariant} />
                       ) : (
                         <LiveIframeFrame
                           src={scene.url || '/?embed=1'}
@@ -635,7 +837,7 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
                     <div className="ks-phone-island" />
                     <div ref={phoneScreenRef} className="ks-phone-screen">
                       {isPanelScene ? (
-                        <MockMoradorPhone />
+                        <MockMoradorPhone variant={scene.panelVariant} />
                       ) : (
                         <LiveIframeFrame
                           src={scene.url || '/?embed=1'}

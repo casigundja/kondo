@@ -1180,3 +1180,56 @@
     animation: none !important;
   }
 }
+
+/* Dark Mode Showcase Preview Variant (Services & Auditoria) */
+.ks-mock-admin.ks-mock-dark {
+  background: #091322;
+  color: #f1f6fc;
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-side {
+  background: #0b1729;
+  border-right: 1px solid rgba(66, 184, 165, 0.14);
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-top {
+  color: #f1f6fc;
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-kpi,
+.ks-mock-admin.ks-mock-dark .ks-mock-card {
+  background: #101e33;
+  border-color: #1e3554;
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-kpi span,
+.ks-mock-admin.ks-mock-dark .ks-mock-kpi em,
+.ks-mock-admin.ks-mock-dark .ks-mock-row {
+  color: #98afc9;
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-kpi strong,
+.ks-mock-admin.ks-mock-dark .ks-mock-card h4 {
+  color: #f1f6fc;
+}
+
+.ks-mock-admin.ks-mock-dark .ks-mock-row {
+  background: #162842;
+}
+
+.ks-mock-phone-ui.ks-mock-phone-dark {
+  background: #091322;
+}
+
+.ks-mock-phone-ui.ks-mock-phone-dark .ks-mp-card {
+  background: #101e33;
+  border-color: #1e3554;
+}
+
+.ks-mock-phone-ui.ks-mock-phone-dark .ks-mp-card span {
+  color: #98afc9;
+}
+
+.ks-mock-phone-ui.ks-mock-phone-dark .ks-mp-card strong {
+  color: #f1f6fc;
+}
