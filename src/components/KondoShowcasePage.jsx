@@ -288,6 +288,23 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
   const [laptopW, setLaptopW] = useState(640);
   const [phoneW, setPhoneW] = useState(218);
 
+  // Compute current scene and normalized progress within scene
+  const { scene, sceneIndex, sceneProgress, sceneStarts } = useMemo(() => {
+    const starts = [];
+    let acc = 0;
+    let foundIdx = 0;
+    for (let i = 0; i < SCENES.length; i += 1) {
+      starts.push(acc);
+      const end = acc + SCENES[i].duration;
+      if (elapsed >= acc && elapsed < end) foundIdx = i;
+      acc = end;
+    }
+    if (elapsed >= TOTAL_DURATION) foundIdx = SCENES.length - 1;
+    const sc = SCENES[foundIdx];
+    const localP = Math.min(1, Math.max(0, (elapsed - starts[foundIdx]) / sc.duration));
+    return { scene: sc, sceneIndex: foundIdx, sceneProgress: localP, sceneStarts: starts };
+  }, [elapsed]);
+
   // Measure device screens dynamically for exact iframe scaling
   useEffect(() => {
     const measure = () => {
@@ -318,23 +335,6 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
     }, 50);
     return () => clearInterval(timer);
   }, [playing, speed]);
-
-  // Compute current scene and normalized progress within scene
-  const { scene, sceneIndex, sceneProgress, sceneStarts } = useMemo(() => {
-    const starts = [];
-    let acc = 0;
-    let foundIdx = 0;
-    for (let i = 0; i < SCENES.length; i += 1) {
-      starts.push(acc);
-      const end = acc + SCENES[i].duration;
-      if (elapsed >= acc && elapsed < end) foundIdx = i;
-      acc = end;
-    }
-    if (elapsed >= TOTAL_DURATION) foundIdx = SCENES.length - 1;
-    const sc = SCENES[foundIdx];
-    const localP = Math.min(1, Math.max(0, (elapsed - starts[foundIdx]) / sc.duration));
-    return { scene: sc, sceneIndex: foundIdx, sceneProgress: localP, sceneStarts: starts };
-  }, [elapsed]);
 
   const jumpToScene = useCallback((idx) => {
     const safe = Math.min(Math.max(0, idx), SCENES.length - 1);
