@@ -16,6 +16,9 @@ const KondoLoginPage = lazy(() =>
 const KondoShowcasePage = lazy(() =>
   import('./components/KondoShowcasePage').then((m) => ({ default: m.KondoShowcasePage }))
 );
+const KondoPrivacyPage = lazy(() =>
+  import('./components/KondoPrivacyPage').then((m) => ({ default: m.KondoPrivacyPage }))
+);
 
 function RouteLoadingScreen() {
   return (
@@ -57,6 +60,15 @@ function detectRoute() {
   const path = window.location.pathname || '';
   const hash = window.location.hash || '';
   if (path.startsWith('/demo') || hash.startsWith('#/demo')) return 'demo';
+  if (
+    path.startsWith('/privacidade') ||
+    path.startsWith('/transparencia') ||
+    hash.startsWith('#/privacidade') ||
+    hash.startsWith('#/transparencia')
+  ) {
+    return 'privacy';
+  }
+  if (path.startsWith('/termos') || hash.startsWith('#/termos')) return 'terms';
   if (path.startsWith('/login') || hash.startsWith('#/login')) return 'login';
   if (path.startsWith('/admin') || hash.startsWith('#/admin')) return 'admin';
   return 'site';
@@ -67,11 +79,16 @@ function isEmbedMode() {
   return new URLSearchParams(window.location.search).get('embed') === '1';
 }
 
-function LandingPage({ onOpenLogin }) {
+function LandingPage({ onOpenLogin, onOpenPrivacy, onOpenTerms }) {
   const layout = useLayoutMode();
   const engine = useScrollEngine(layout);
   const v = useLandingController(engine, layout);
-  const viewProps = { ...v, openAdmin: onOpenLogin };
+  const viewProps = {
+    ...v,
+    openAdmin: onOpenLogin,
+    openPrivacy: onOpenPrivacy,
+    openTerms: onOpenTerms,
+  };
 
   return (
     <main role="main">
@@ -131,6 +148,22 @@ function AppRouter() {
     [navigate]
   );
 
+  const openPrivacy = useCallback(
+    (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      navigate('privacy', '/privacidade');
+    },
+    [navigate]
+  );
+
+  const openTerms = useCallback(
+    (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      navigate('terms', '/termos');
+    },
+    [navigate]
+  );
+
   const handleLogout = useCallback(() => {
     try {
       window.localStorage.removeItem('kondo_ai_live_chats_v2');
@@ -154,13 +187,27 @@ function AppRouter() {
           {effectiveRoute === 'demo' && (
             <KondoShowcasePage onNavigateSite={openSite} onOpenLogin={openLogin} />
           )}
+          {(effectiveRoute === 'privacy' || effectiveRoute === 'terms') && (
+            <KondoPrivacyPage
+              key={effectiveRoute}
+              initialDocId={effectiveRoute === 'terms' ? 'termos-servico' : null}
+              onNavigateSite={openSite}
+              onOpenLogin={openLogin}
+            />
+          )}
           {effectiveRoute === 'login' && (
             <KondoLoginPage onNavigateSite={openSite} onAuthenticated={openAdmin} />
           )}
           {effectiveRoute === 'admin' && (
             <KondoAdminApp onNavigateSite={openSite} onLogout={handleLogout} />
           )}
-          {effectiveRoute === 'site' && <LandingPage onOpenLogin={openLogin} />}
+          {effectiveRoute === 'site' && (
+            <LandingPage
+              onOpenLogin={openLogin}
+              onOpenPrivacy={openPrivacy}
+              onOpenTerms={openTerms}
+            />
+          )}
         </Suspense>
       )}
       {!embedded && effectiveRoute !== 'demo' && (

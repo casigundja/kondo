@@ -1,0 +1,1158 @@
+/* ==========================================================================
+   KONDO Transparência & Privacidade
+   Fidelidade total ao layout e comportamento de scroll da página de referência,
+   100% construído com os tokens oficiais KONDO (Navy #142B4A, Teal #167C80, Mint #42B8A5).
+   ========================================================================== */
+@import "../design-system/tokens.css";
+
+.kp-page {
+  min-height: 100vh;
+  background: #ffffff;
+  color: var(--kondo-text-body);
+  font-family: var(--kondo-font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.kp-container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* ==========================================================================
+   1. Fixed Header (com transição suave de sombra no scroll)
+   ========================================================================== */
+.kp-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  z-index: 1500;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e6edf3;
+  transition: box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.kp-header.scrolled {
+  box-shadow: 0 8px 28px rgba(20, 43, 74, 0.08);
+  background: #ffffff;
+}
+
+.kp-header-inner {
+  height: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.kp-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.kp-brand-sep {
+  width: 1px;
+  height: 22px;
+  background: #d4e0ec;
+}
+
+.kp-brand-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: var(--kondo-teal);
+}
+
+.kp-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-left: 16px;
+  margin-right: auto;
+}
+
+.kp-nav a,
+.kp-nav button {
+  border: 0;
+  background: transparent;
+  padding: 6px 2px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--kondo-text-secondary);
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.18s ease;
+}
+
+.kp-nav a:hover,
+.kp-nav button:hover {
+  color: var(--kondo-navy);
+}
+
+.kp-nav a::after,
+.kp-nav button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--kondo-mint);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s ease;
+}
+
+.kp-nav a:hover::after,
+.kp-nav button:hover::after {
+  transform: scaleX(1);
+}
+
+.kp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kp-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.kp-icon-btn:hover {
+  background: var(--kondo-bg-canvas);
+  border-color: var(--kondo-teal);
+  color: var(--kondo-teal);
+}
+
+.kp-back-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--kondo-border);
+  background: #ffffff;
+  color: var(--kondo-navy);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.kp-back-btn:hover {
+  border-color: var(--kondo-teal);
+  color: var(--kondo-teal);
+  background: var(--kondo-teal-50);
+}
+
+.kp-menu-btn {
+  display: none;
+}
+
+/* Scroll Reading Progress Bar */
+.kp-scroll-progress {
+  position: fixed;
+  top: 70px;
+  left: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--kondo-teal), var(--kondo-mint));
+  z-index: 1501;
+  transform-origin: left;
+  transition: transform 0.08s linear;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   2. Hero Section (Curved Dual Backdrop + Ghost Watermark + Pulsing Explore)
+   ========================================================================== */
+.kp-hero-wrap {
+  position: relative;
+  overflow: hidden;
+  padding-top: 70px;
+  background: #ffffff;
+}
+
+.kp-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 48px;
+  min-height: calc(100vh - 70px);
+  max-height: 820px;
+  padding: 56px 0;
+  z-index: 1;
+}
+
+/* Signature dual curved backdrop sliding in from right */
+.kp-hero::before,
+.kp-hero::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 64%;
+  width: 100vw;
+  height: calc(100% - 64px);
+  border-top-left-radius: 80px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.kp-hero::before {
+  background: var(--kondo-navy);
+  animation: kpSlideBackdropPrimary 1.3s 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kp-hero::after {
+  left: 72%;
+  height: calc(100% - 110px);
+  background: linear-gradient(160deg, var(--kondo-teal) 0%, #115e62 100%);
+  animation: kpSlideBackdropSecondary 1.1s 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kp-hero-copy {
+  width: 52%;
+  max-width: 550px;
+  animation: kpHeroFadeSlide 1.1s 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kp-eyebrow {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kondo-teal);
+  margin-bottom: 16px;
+}
+
+.kp-hero-title {
+  font-size: clamp(32px, 3.6vw, 46px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--kondo-navy);
+  margin-bottom: 24px;
+}
+
+/* Signature --text-effect ghosted echo on "transparência" */
+.kp-hero-title .kp-highlight {
+  position: relative;
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 145%;
+  line-height: 1.04;
+  color: var(--kondo-teal);
+}
+
+.kp-hero-title .kp-highlight::before,
+.kp-hero-title .kp-highlight::after {
+  content: attr(data-text-effect);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  pointer-events: none;
+  user-select: none;
+  color: rgba(20, 43, 74, 0.06);
+  white-space: nowrap;
+}
+
+.kp-hero-title .kp-highlight::before {
+  left: calc(-100% - 36px);
+}
+
+.kp-hero-title .kp-highlight::after {
+  right: calc(-100% - 36px);
+}
+
+.kp-hero-sub {
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: var(--kondo-text-secondary);
+}
+
+.kp-hero-sub strong {
+  color: var(--kondo-navy);
+  font-weight: 800;
+}
+
+.kp-hero-media {
+  position: relative;
+  width: 42%;
+  max-width: 460px;
+  animation: kpHeroFadeSlide 1.1s 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kp-hero-photo-frame {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 24px 56px rgba(13, 31, 56, 0.22);
+  aspect-ratio: 1 / 0.96;
+  background: var(--kondo-navy);
+}
+
+.kp-hero-photo-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72px;
+  height: 100%;
+  background: linear-gradient(180deg, rgba(66, 184, 165, 0.55) 0%, rgba(22, 124, 128, 0.45) 100%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.kp-hero-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+/* Signature Pulsing Circular "EXPLORE" Button */
+.kp-explore-wrap {
+  position: absolute;
+  bottom: 22px;
+  left: -68px;
+  z-index: 10;
+  animation: kpPopIn 0.9s 850ms cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+
+.kp-explore-btn {
+  position: relative;
+  display: flex;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--kondo-teal);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(22, 124, 128, 0.36);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease;
+}
+
+.kp-explore-btn::before,
+.kp-explore-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.kp-explore-btn::before {
+  width: 100%;
+  height: 100%;
+  animation: kpPulseRing 3s infinite;
+}
+
+.kp-explore-btn::after {
+  width: calc(100% + 22px);
+  height: calc(100% + 22px);
+  left: -11px;
+  top: -11px;
+  border: 1px solid rgba(66, 184, 165, 0.55);
+  transition: all 300ms ease;
+}
+
+.kp-explore-btn:hover {
+  transform: scale(1.1);
+  background: var(--kondo-navy);
+}
+
+.kp-explore-btn:hover::after {
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  border-color: var(--kondo-mint);
+}
+
+/* ==========================================================================
+   3. Section 2 — Pillar Mosaic (Scroll-Triggered Scale Stagger) + Intro Copy
+   ========================================================================== */
+.kp-commitment {
+  padding: 88px 0;
+  background: var(--kondo-bg-canvas);
+}
+
+.kp-commitment-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 56px;
+}
+
+.kp-mosaic {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.kp-tile {
+  border-radius: 14px;
+  min-height: 152px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  opacity: 0;
+  transform: scale(0.72) translateY(18px);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease;
+  transition-delay: var(--tile-delay, 0ms);
+}
+
+.kp-mosaic.visible .kp-tile {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.kp-tile:hover {
+  box-shadow: 0 14px 30px rgba(20, 43, 74, 0.14);
+}
+
+.kp-tile-navy {
+  background: var(--kondo-navy);
+  color: #ffffff;
+}
+
+.kp-tile-teal {
+  background: var(--kondo-teal);
+  color: #ffffff;
+}
+
+.kp-tile-mint {
+  background: var(--kondo-mint);
+  color: var(--kondo-navy);
+}
+
+.kp-tile-light {
+  background: #ffffff;
+  color: var(--kondo-navy);
+  border: 1px solid var(--kondo-border);
+}
+
+.kp-tile-photo {
+  padding: 0;
+  background: var(--kondo-navy);
+}
+
+.kp-tile-photo img {
+  width: 100%;
+  height: 100%;
+  min-height: 152px;
+  object-fit: cover;
+  display: block;
+}
+
+.kp-tile-sub {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.82;
+  margin-top: 4px;
+}
+
+.kp-commitment-copy {
+  max-width: 450px;
+}
+
+.kp-commitment-copy h2 {
+  font-size: clamp(26px, 2.8vw, 34px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--kondo-navy);
+  margin-bottom: 24px;
+}
+
+.kp-commitment-copy p {
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--kondo-text-secondary);
+  margin-bottom: 16px;
+}
+
+.kp-commitment-copy strong {
+  color: var(--kondo-navy);
+}
+
+.kp-inline-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--kondo-teal);
+  text-decoration: none;
+  transition: gap 0.2s ease, color 0.2s ease;
+}
+
+.kp-inline-cta:hover {
+  gap: 12px;
+  color: var(--kondo-navy);
+}
+
+/* ==========================================================================
+   4. Section 3 — #explorar Document Explorer (Category Rows + Cards)
+   ========================================================================== */
+.kp-explore-section {
+  padding: 88px 0 96px;
+  background: #ffffff;
+  scroll-margin-top: 72px;
+}
+
+.kp-section-head {
+  border-bottom: 1px solid #dce5ee;
+  padding-bottom: 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kp-section-head h2 {
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--kondo-text-secondary);
+}
+
+.kp-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--kondo-border);
+  background: var(--kondo-bg-canvas);
+  width: 280px;
+  max-width: 100%;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.kp-filter-pill:focus-within {
+  border-color: var(--kondo-teal);
+  background: #ffffff;
+  box-shadow: var(--kondo-shadow-focus);
+}
+
+.kp-filter-pill input {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--kondo-navy);
+}
+
+.kp-cat-row {
+  padding: 40px 0;
+  border-bottom: 1px solid #edf2f7;
+  display: grid;
+  grid-template-columns: 0.36fr 0.64fr;
+  gap: 36px;
+  align-items: start;
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kp-cat-row.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.kp-cat-row:last-of-type {
+  border-bottom: 0;
+}
+
+.kp-cat-info h3 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--kondo-navy);
+  margin-bottom: 10px;
+}
+
+.kp-cat-info p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--kondo-text-secondary);
+}
+
+.kp-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kp-doc-card {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid var(--kondo-border);
+  border-radius: 14px;
+  padding: 18px 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.kp-doc-card:hover {
+  border-color: var(--kondo-mint);
+  background: #f9fdfc;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(20, 43, 74, 0.08);
+}
+
+.kp-doc-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--kondo-teal-50);
+  color: var(--kondo-teal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.kp-doc-card:hover .kp-doc-icon {
+  background: var(--kondo-teal);
+  color: #ffffff;
+}
+
+.kp-doc-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--kondo-navy);
+}
+
+.kp-doc-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--kondo-text-muted);
+}
+
+/* ==========================================================================
+   5. Footer (2-band exact replica: DPO Band + Copyright/Links Band)
+   ========================================================================== */
+.kp-footer {
+  background: #f4f7fa;
+  border-top: 1px solid var(--kondo-border);
+}
+
+.kp-footer-dpo {
+  background: #eaf0f6;
+  padding: 24px 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--kondo-text-body);
+}
+
+.kp-footer-dpo strong {
+  color: var(--kondo-navy);
+}
+
+.kp-footer-dpo a {
+  color: var(--kondo-teal);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.kp-footer-bottom {
+  padding: 22px 0;
+}
+
+.kp-footer-bottom-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.kp-footer-copy {
+  font-size: 12.5px;
+  color: var(--kondo-text-secondary);
+}
+
+.kp-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kp-footer-links li {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kp-footer-links li:not(:last-child)::after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  margin: 0 12px;
+  background: #c8d5e2;
+}
+
+.kp-footer-links button {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--kondo-text-secondary);
+  cursor: pointer;
+}
+
+.kp-footer-links button:hover {
+  color: var(--kondo-teal);
+}
+
+/* ==========================================================================
+   6. Sidebar Drawer (Accordion Categories) + Document Reader Modal
+   ========================================================================== */
+.kp-drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 31, 56, 0.52);
+  backdrop-filter: blur(4px);
+  z-index: 1600;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kp-drawer {
+  width: 100%;
+  max-width: 360px;
+  height: 100%;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -12px 0 36px rgba(13, 31, 56, 0.2);
+}
+
+.kp-drawer-head {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--kondo-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kp-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 32px;
+}
+
+.kp-acc-group {
+  border-bottom: 1px solid #edf2f7;
+  padding: 8px 0;
+}
+
+.kp-acc-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kondo-navy);
+  cursor: pointer;
+}
+
+.kp-acc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 8px 10px;
+}
+
+.kp-acc-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kondo-text-secondary);
+  cursor: pointer;
+}
+
+.kp-acc-item:hover {
+  background: var(--kondo-bg-canvas);
+  color: var(--kondo-teal);
+}
+
+/* Modal Reader & Reporting Channel */
+.kp-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 31, 56, 0.62);
+  backdrop-filter: blur(5px);
+  z-index: 1700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.kp-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: 88vh;
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 28px 70px rgba(7, 17, 32, 0.34);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.kp-modal-head {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--kondo-border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kp-modal-head h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  margin-top: 6px;
+}
+
+.kp-modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kp-doc-summary {
+  background: var(--kondo-bg-canvas);
+  border-left: 3px solid var(--kondo-mint);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--kondo-navy);
+}
+
+.kp-doc-sec h4 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--kondo-navy);
+  margin-bottom: 6px;
+}
+
+.kp-doc-sec p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--kondo-text-secondary);
+}
+
+.kp-modal-foot {
+  padding: 16px 24px;
+  border-top: 1px solid var(--kondo-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kp-btn-primary {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--kondo-teal);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.kp-btn-primary:hover {
+  background: var(--kondo-navy);
+}
+
+.kp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kp-field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--kondo-navy);
+}
+
+.kp-field input,
+.kp-field textarea,
+.kp-field select {
+  width: 100%;
+  border: 1px solid var(--kondo-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--kondo-navy);
+  background: #ffffff;
+}
+
+.kp-field input:focus,
+.kp-field textarea:focus,
+.kp-field select:focus {
+  border-color: var(--kondo-teal);
+  box-shadow: var(--kondo-shadow-focus);
+}
+
+/* ==========================================================================
+   7. Keyframes (Exact Hero & Explore Animations)
+   ========================================================================== */
+@keyframes kpSlideBackdropPrimary {
+  from {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kpSlideBackdropSecondary {
+  from {
+    opacity: 0;
+    transform: translateX(45%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kpHeroFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kpPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kpPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(66, 184, 165, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 22px rgba(66, 184, 165, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(66, 184, 165, 0);
+  }
+}
+
+/* ==========================================================================
+   8. Responsive Breakpoints (Tablet & Mobile)
+   ========================================================================== */
+@media (max-width: 980px) {
+  .kp-nav {
+    display: none;
+  }
+  .kp-menu-btn {
+    display: inline-flex;
+  }
+  .kp-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: auto;
+    max-height: none;
+    padding: 40px 0 56px;
+    gap: 32px;
+  }
+  .kp-hero::before,
+  .kp-hero::after {
+    left: 26%;
+    height: 320px;
+    border-top-left-radius: 48px;
+  }
+  .kp-hero::after {
+    left: 42%;
+    height: 270px;
+  }
+  .kp-hero-copy,
+  .kp-hero-media {
+    width: 100%;
+    max-width: 100%;
+  }
+  .kp-hero-title .kp-highlight::before,
+  .kp-hero-title .kp-highlight::after {
+    display: none;
+  }
+  .kp-explore-wrap {
+    display: none;
+  }
+  .kp-commitment-grid,
+  .kp-cat-row {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .kp-commitment-copy {
+    max-width: 100%;
+  }
+  .kp-footer-bottom-inner {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .kp-container {
+    padding: 0 18px;
+  }
+  .kp-back-btn span {
+    display: none;
+  }
+  .kp-doc-grid {
+    grid-template-columns: 1fr;
+  }
+  .kp-mosaic {
+    gap: 12px;
+  }
+  .kp-tile {
+    min-height: 124px;
+    padding: 16px;
+    font-size: 16px;
+  }
+  .kp-footer-links {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .kp-footer-links li:not(:last-child)::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-hero::before,
+  .kp-hero::after,
+  .kp-hero-copy,
+  .kp-hero-media,
+  .kp-explore-wrap,
+  .kp-explore-btn::before {
+    animation: none !important;
+  }
+  .kp-tile,
+  .kp-cat-row {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

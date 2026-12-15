@@ -1101,22 +1101,6 @@ export function ResponsiveView({ v }) {
                 <a href="#" onClick={v.openModal} className="lk">
                   Agendar demonstração <ArrowUpRight />
                 </a>
-                <span className="lb g2">Siga a KONDO</span>
-                <span className="so">
-                  <a href="#topo" aria-label="YouTube KONDO">
-                    <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
-                      <path d="m10 15 5-3-5-3z" />
-                    </svg>
-                  </a>
-                  <a href="#topo" aria-label="Instagram KONDO">
-                    <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                    </svg>
-                  </a>
-                </span>
               </div>
               <div className="c">
                 <span className="lb">Fale connosco</span>
@@ -1134,23 +1118,14 @@ export function ResponsiveView({ v }) {
                 </span>
               </div>
             </div>
-            <span className="dv" aria-hidden="true" />
-            <div className="ini">
-              <span className="lb">Uma iniciativa</span>
-              <span className="lgs" style={{ color: '#fff', fontWeight: 700, fontSize: '15px', gap: '20px' }}>
-                <span>KONDO Pay</span>
-                <span>KONDO Access</span>
-                <span>KONDO Services</span>
-              </span>
-            </div>
           </div>
           <div className="bb">
             <div className="mw in">
               <span>Copyright © 2026 KONDO — Gestão Inteligente de Comunidades • Luanda, Angola. NIF nº 5417208914.</span>
               <nav aria-label="Documentos">
-                <a href="#topo" onClick={v.openModal}>Políticas de privacidade</a>
+                <a href="/privacidade" onClick={v.openPrivacy}>Políticas de privacidade</a>
                 <span aria-hidden="true">•</span>
-                <a href="#topo" onClick={v.openModal}>Termos de utilização</a>
+                <a href="/termos" onClick={v.openTerms}>Termos de utilização</a>
               </nav>
             </div>
           </div>

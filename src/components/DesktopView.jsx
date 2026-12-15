@@ -1379,23 +1379,6 @@ export function DesktopView({ v }) {
                   <path d="M7 7h10v10" /><path d="M7 17 17 7" />
                 </svg>
               </a>
-
-              <span className="lb" style={{ marginTop: '43px' }}>Siga a KONDO</span>
-              <span className="so">
-                <a href="#topo" aria-label="YouTube KONDO">
-                  <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
-                    <path d="m10 15 5-3-5-3z" />
-                  </svg>
-                </a>
-                <a href="#topo" aria-label="Instagram KONDO">
-                  <svg className="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                  </svg>
-                </a>
-              </span>
             </div>
 
             <div className="col" style={{ left: '965px', width: '380px' }}>
@@ -1422,21 +1405,6 @@ export function DesktopView({ v }) {
                 <a href="#" onClick={v.openModal}><GooglePlayBadge /></a>
               </span>
             </div>
-
-            <span className="dv" aria-hidden="true" />
-
-            <div className="ini">
-              <span className="lb">Uma iniciativa</span>
-              <span style={{ position: 'absolute', left: '145px', color: '#FFFFFF', fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '18px', letterSpacing: '-0.02em', opacity: 0.9 }}>
-                KONDO Pay
-              </span>
-              <span style={{ position: 'absolute', left: '345px', color: '#FFFFFF', fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '18px', letterSpacing: '-0.02em', opacity: 0.9 }}>
-                KONDO Access
-              </span>
-              <span style={{ position: 'absolute', left: '515px', color: '#FFFFFF', fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '18px', letterSpacing: '-0.02em', opacity: 0.9 }}>
-                KONDO Services
-              </span>
-            </div>
           </div>
 
           <div className="bb">
@@ -1445,9 +1413,9 @@ export function DesktopView({ v }) {
                 Copyright © 2026 KONDO — Gestão Inteligente de Comunidades • Luanda, Angola. Todos os direitos reservados.
               </span>
               <nav aria-label="Documentos">
-                <a href="#topo" onClick={v.openModal}>Políticas de privacidade</a>
+                <a href="/privacidade" onClick={v.openPrivacy}>Políticas de privacidade</a>
                 <span aria-hidden="true">•</span>
-                <a href="#topo" onClick={v.openModal}>Termos de utilização</a>
+                <a href="/termos" onClick={v.openTerms}>Termos de utilização</a>
               </nav>
             </div>
           </div>

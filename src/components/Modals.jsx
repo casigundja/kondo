@@ -144,7 +144,7 @@ export function ContactModal({ v, isMobile = false }) {
                 <input type="checkbox" name="aceite" onChange={v.inAc} />
                 <span>
                   Aceito receber o contacto de um especialista da KONDO, conforme a{' '}
-                  <a href="#topo" onClick={(e) => e.preventDefault()}>
+                  <a href="/privacidade" onClick={v.openPrivacy}>
                     Política de privacidade
                   </a>
                   .
