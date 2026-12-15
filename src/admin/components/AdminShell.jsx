@@ -726,7 +726,8 @@ export function AdminShell({
 
       <div className="ka-main">
         <header className="ka-topbar">
-          <div className="ka-top-left">
+          <div className="ka-topbar-inner">
+            <div className="ka-top-left">
             <button
               type="button"
               className="ka-menu-toggle"
@@ -837,16 +838,17 @@ export function AdminShell({
               </button>
             </div>
 
-            {primaryAction && (
-              <button
-                type="button"
-                className="ka-btn ka-btn-mint"
-                onClick={() => onOpenModal(primaryAction.modal)}
-              >
-                <Plus size={16} />
-                <span>{primaryAction.label}</span>
-              </button>
-            )}
+              {primaryAction && (
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-mint"
+                  onClick={() => onOpenModal(primaryAction.modal)}
+                >
+                  <Plus size={16} />
+                  <span>{primaryAction.label}</span>
+                </button>
+              )}
+            </div>
           </div>
         </header>
 

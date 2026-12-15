@@ -457,14 +457,21 @@
   height: var(--kondo-topbar-height);
   background: var(--kondo-bg-surface);
   border-bottom: 1px solid var(--kondo-border);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.ka-topbar-inner {
+  height: 100%;
+  max-width: var(--kondo-container-max);
+  width: 100%;
+  margin: 0 auto;
   padding: 0 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  position: sticky;
-  top: 0;
-  z-index: 40;
 }
 
 .ka-top-left {
@@ -1585,7 +1592,7 @@
   .ka-search {
     display: none;
   }
-  .ka-topbar {
+  .ka-topbar-inner {
     padding: 0 16px;
   }
   .ka-content {
@@ -1594,9 +1601,9 @@
 }
 
 @media (max-width: 640px) {
-  .ka-topbar {
+  .ka-topbar-inner {
     gap: 8px;
-    padding: 0 12px;
+    padding: 0 14px;
   }
   .ka-top-right {
     gap: 6px;
