@@ -131,7 +131,7 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                     }}
                   />
                   <label htmlFor="kl-email" className="kl-float-label">
-                    O seu e-mail
+                    E-mail ou telemóvel (+244)
                   </label>
                 </div>
 
@@ -202,11 +202,12 @@ export function KondoLoginPage({ onNavigateSite, onAuthenticated }) {
                 <div className="kl-success" role="status">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 800 }}>
                     <CheckCircle2 size={17} />
-                    E-mail de recuperação enviado!
+                    Pedido de recuperação registado
                   </div>
                   <span>
-                    Enviámos as instruções para <strong>{forgotEmail}</strong> a partir de{' '}
-                    <strong>naoresponder@kondo.co.ao</strong>. Verifique também a pasta de Spam.
+                    Para redefinir a palavra-passe da conta <strong>{forgotEmail}</strong>, contacte a
+                    administradora do seu condomínio ou o suporte KONDO em{' '}
+                    <strong>ola@kondo.co.ao</strong>.
                   </span>
                   <button
                     type="button"

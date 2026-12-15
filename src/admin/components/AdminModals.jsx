@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useKondoStore } from '../store/useKondoStore';
 
+function getDefaultFutureDate(daysAhead = 7) {
+  const d = new Date(Date.now() + daysAhead * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+
 export function AdminModals({ modalType, onClose }) {
   const {
     activeOrg,
@@ -135,7 +140,7 @@ export function AdminModals({ modalType, onClose }) {
           residentName: form.residentName || selectedRes?.name || 'Condómino',
           description: form.description || 'Quota Ordinária Mensal',
           amountKz: form.amountKz || activeCondo?.monthlyFeeKz || 85000,
-          dueDate: form.dueDate || '2026-12-28',
+          dueDate: form.dueDate || getDefaultFutureDate(10),
         });
       } else if (modalType === 'access') {
         if (!form.visitorName?.trim()) {
@@ -161,9 +166,9 @@ export function AdminModals({ modalType, onClose }) {
             isResident && activeResident
               ? activeResident.name
               : form.residentName || residents[0]?.name || 'Morador',
-          date: form.date || '2026-12-27',
+          date: form.date || getDefaultFutureDate(7),
           slot: form.slot || '14:00 – 21:00',
-          feeKz: form.feeKz ?? 25000,
+          feeKz: isResident ? undefined : form.feeKz ?? 25000,
           status: isResident ? 'Pendente' : 'Confirmada',
         });
       } else if (modalType === 'ticket') {
@@ -591,7 +596,7 @@ export function AdminModals({ modalType, onClose }) {
                   <input
                     className="ka-input"
                     type="date"
-                    value={form.dueDate || '2026-12-28'}
+                    value={form.dueDate || getDefaultFutureDate(10)}
                     onChange={(e) => set('dueDate', e.target.value)}
                   />
                 </div>
@@ -699,12 +704,19 @@ export function AdminModals({ modalType, onClose }) {
               <div className="ka-form-grid">
                 <div className="ka-field">
                   <label>Data</label>
-                  <input className="ka-input" type="date" value={form.date || '2026-12-27'} onChange={(e) => set('date', e.target.value)} />
+                  <input className="ka-input" type="date" value={form.date || getDefaultFutureDate(7)} onChange={(e) => set('date', e.target.value)} />
                 </div>
-                <div className="ka-field">
-                  <label>Taxa de Reserva (Kz)</label>
-                  <input className="ka-input" type="number" min="0" step="5000" value={form.feeKz ?? 25000} onChange={(e) => set('feeKz', e.target.value)} />
-                </div>
+                {!isResident ? (
+                  <div className="ka-field">
+                    <label>Taxa de Reserva (Kz)</label>
+                    <input className="ka-input" type="number" min="0" step="5000" value={form.feeKz ?? 25000} onChange={(e) => set('feeKz', e.target.value)} />
+                  </div>
+                ) : (
+                  <div className="ka-field">
+                    <label>Taxa de Reserva</label>
+                    <input className="ka-input" disabled value="Tabela oficial do condomínio" />
+                  </div>
+                )}
               </div>
             </>
           )}

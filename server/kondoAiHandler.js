@@ -117,7 +117,8 @@ export function createKondoAiMiddleware({
     }
 
     const clientIp = String(
-      req.headers?.['x-forwarded-for']?.split(',')[0] ||
+      req.headers?.['cf-connecting-ip'] ||
+        req.headers?.['x-forwarded-for']?.split(',')[0] ||
         req.socket?.remoteAddress ||
         'local'
     ).trim();
@@ -168,17 +169,8 @@ export function createKondoAiMiddleware({
       .filter((m) => m.text.length > 0);
 
     const context = payload.context && typeof payload.context === 'object' ? payload.context : {};
-    const runtimeKey = String(req.headers?.['x-kondo-ai-key'] || '').trim().slice(0, 200);
-    const runtimeProvider = String(req.headers?.['x-kondo-ai-provider'] || '').trim().toLowerCase();
-
-    const geminiKey =
-      (runtimeProvider === 'gemini' || !runtimeProvider) && runtimeKey && !runtimeKey.startsWith('sk-')
-        ? runtimeKey
-        : env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
-    const openaiKey =
-      (runtimeProvider === 'openai' || runtimeKey.startsWith('sk-')) && runtimeKey
-        ? runtimeKey
-        : env.OPENAI_API_KEY || process.env.OPENAI_API_KEY || '';
+    const geminiKey = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || '';
+    const openaiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY || '';
 
     const systemPrompt = buildSystemPrompt(context);
 

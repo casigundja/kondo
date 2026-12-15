@@ -132,6 +132,11 @@ function AppRouter() {
   );
 
   const handleLogout = useCallback(() => {
+    try {
+      window.localStorage.removeItem('kondo_ai_live_chats_v2');
+    } catch {
+      // ignore storage errors
+    }
     logout();
     navigate('login', '/login');
   }, [logout, navigate]);

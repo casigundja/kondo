@@ -9,6 +9,7 @@ import { useKondoStore } from '../store/useKondoStore';
 export function FinancePayView({ searchQuery, onOpenModal }) {
   const { activeCondo, roleConfig, invoices, emitMonthlyBatch, markInvoiceStatus, notify } = useKondoStore();
   const [statusFilter, setStatusFilter] = useState('Todos');
+  const [emittingBatch, setEmittingBatch] = useState(false);
 
   const totals = useMemo(() => {
     let paid = 0;
@@ -46,6 +47,34 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
     notify(`Referência Multicaixa ${inv.reference} copiada.`);
   };
 
+  const handleEmitBatch = async () => {
+    if (emittingBatch) return;
+    const confirmed = window.confirm(
+      `Emitir quotas ordinárias em lote para todos os moradores ativos de ${activeCondo.name}?`
+    );
+    if (!confirmed) return;
+    setEmittingBatch(true);
+    try {
+      await emitMonthlyBatch();
+    } finally {
+      setEmittingBatch(false);
+    }
+  };
+
+  const sendWhatsAppReminder = (inv) => {
+    const msg = [
+      `Olá ${inv.residentName}, lembrete de pagamento KONDO Pay (${activeCondo.name}):`,
+      `• Fração: ${inv.unit}`,
+      `• Descrição: ${inv.description}`,
+      `• Montante: ${formatKz(inv.amountKz)}`,
+      `• Vencimento: ${inv.dueDate}`,
+      `• Multicaixa Express — Entidade: ${inv.entity} | Referência: ${inv.reference}`,
+    ].join('\n');
+    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    notify(`WhatsApp aberto com lembrete Multicaixa para ${inv.residentName}.`, 'info');
+  };
+
   return (
     <>
       <div className="ka-page-head">
@@ -58,9 +87,14 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
         </div>
         <div className="ka-actions-row">
           {roleConfig.canEmitBatchBilling && (
-            <button type="button" className="ka-btn ka-btn-outline" onClick={emitMonthlyBatch}>
+            <button
+              type="button"
+              className="ka-btn ka-btn-outline"
+              disabled={emittingBatch}
+              onClick={handleEmitBatch}
+            >
               <Layers size={15} />
-              Emitir Quotas em Lote
+              {emittingBatch ? 'A emitir lote...' : 'Emitir Quotas em Lote'}
             </button>
           )}
           <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('invoice')}>
@@ -187,7 +221,6 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                           : 'ka-badge-warn'
                       }`}
                     >
-                      {inv.status === 'Pago' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                       {inv.status}
                     </span>
                   </td>
@@ -205,7 +238,7 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                           <button
                             type="button"
                             className="ka-btn ka-btn-sm ka-btn-outline"
-                            onClick={() => notify(`Lembrete Multicaixa enviado via WhatsApp para ${inv.residentName}.`, 'info')}
+                            onClick={() => sendWhatsAppReminder(inv)}
                             title="Enviar lembrete via WhatsApp"
                           >
                             <Send size={12} />

@@ -975,4 +975,163 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       if (docId) await pool.query('DELETE FROM condo_documents WHERE id = $1', [docId]).catch(() => {});
     }
   });
+
+  it('persiste leads públicos, bloqueia lote duplicado, impede double-booking e protege taxa de reserva e serviços', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+    let leadId = null;
+    let rsvId = null;
+    const createdBatchIds = [];
+
+    try {
+      // 1. Lead público: valida e-mail inválido (400) e persiste lead válido (201)
+      const badLead = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/public/leads',
+          body: { name: 'Lead Invalido', email: 'sem-arroba', phone: '+244 923 111 222' },
+        }),
+        badLead
+      );
+      assert.equal(badLead.statusCode, 400);
+
+      const okLead = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/public/leads',
+          body: {
+            name: 'Administradora Teste Luanda',
+            email: `lead_${Date.now()}@kondo.co.ao`,
+            phone: '+244 923 444 555',
+            roleTitle: 'Diretor Comercial',
+            source: 'landing_modal',
+          },
+        }),
+        okLead
+      );
+      assert.equal(okLead.statusCode, 201);
+      leadId = okLead.json.id;
+      assert.ok(leadId);
+
+      // Login como Admin e como Morador e Síndico
+      const adminLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+        adminLogin
+      );
+      const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const resLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@gmail.com', password: 'kondo123' } }),
+        resLogin
+      );
+      assert.equal(resLogin.statusCode, 200);
+      const resCookie = String(resLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const synLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'sindico@atlanticosul.co.ao', password: 'kondo123' } }),
+        synLogin
+      );
+      assert.equal(synLogin.statusCode, 200);
+      const synCookie = String(synLogin.headers['set-cookie'] || '').split(';')[0];
+
+      // 2. Emissão de lote com período dinâmico + bloqueio de duplicação (409 com mensagem real)
+      const batchDesc = `Quota Ordinária • Teste ${Date.now()}`;
+      const batch1 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/invoices/batch',
+          headers: { cookie: adminCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            description: batchDesc,
+            dueDate: '2026-12-20',
+          },
+        }),
+        batch1
+      );
+      assert.equal(batch1.statusCode, 201);
+      (batch1.json.invoices || []).forEach((inv) => createdBatchIds.push(inv.id));
+      assert.ok(createdBatchIds.length > 0);
+
+      const batch2 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/invoices/batch',
+          headers: { cookie: adminCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            description: batchDesc,
+            dueDate: '2026-12-20',
+          },
+        }),
+        batch2
+      );
+      assert.equal(batch2.statusCode, 409);
+      assert.match(String(batch2.json.error || ''), /já foram emitidas/i);
+
+      // 3. Reserva: morador não pode zerar taxa (feeKz imposto no servidor) + double-booking retorna 409
+      const testDate = '2028-06-15';
+      const rsv1 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/reservations',
+          headers: { cookie: resCookie },
+          body: {
+            area: 'Salão de Festas Principal',
+            date: testDate,
+            slot: '14:00 – 21:00',
+            feeKz: 0,
+          },
+        }),
+        rsv1
+      );
+      assert.equal(rsv1.statusCode, 201);
+      rsvId = rsv1.json.reservation.id;
+      assert.equal(rsv1.json.reservation.feeKz, 45000, 'Taxa de reserva deve ser imposta pelo servidor para morador');
+
+      const rsv2 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/reservations',
+          headers: { cookie: resCookie },
+          body: {
+            area: 'Salão de Festas Principal',
+            date: testDate,
+            slot: '14:00 – 21:00',
+          },
+        }),
+        rsv2
+      );
+      assert.equal(rsv2.statusCode, 409);
+      assert.match(String(rsv2.json.error || ''), /já existe uma reserva/i);
+
+      // 4. PATCH /services/:id restrito a TENANT_ADMIN (Síndico recebe 403)
+      const synPatch = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: '/services/66666666-6666-4666-8666-666666666601',
+          headers: { cookie: synCookie },
+          body: { name: 'Tentativa Síndico', category: 'Energia' },
+        }),
+        synPatch
+      );
+      assert.equal(synPatch.statusCode, 403);
+    } finally {
+      if (leadId) await pool.query('DELETE FROM leads WHERE id = $1', [leadId]).catch(() => {});
+      if (rsvId) await pool.query('DELETE FROM reservations WHERE id = $1', [rsvId]).catch(() => {});
+      for (const id of createdBatchIds) {
+        await pool.query('DELETE FROM invoices WHERE id = $1', [id]).catch(() => {});
+      }
+    }
+  });
 });

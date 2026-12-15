@@ -490,7 +490,9 @@ export function CommunityHubView({ searchQuery = '' }) {
                       <div className="ka-cell-sub">{p.carrier}</div>
                     </td>
                     <td>
-                      <span className="ka-badge ka-badge-teal ka-tabular">{p.pickupCode}</span>
+                      <span className="ka-badge ka-badge-teal ka-tabular">
+                        {isResident ? p.pickupCode : '••••••'}
+                      </span>
                     </td>
                     <td>
                       <span className={`ka-badge ${p.status === 'Entregue' ? 'ka-badge-ok' : 'ka-badge-warn'}`}>
@@ -504,7 +506,7 @@ export function CommunityHubView({ searchQuery = '' }) {
                             <input
                               className="ka-input ka-tabular"
                               style={{ width: '92px', height: '32px', fontSize: '12px', padding: '0 8px' }}
-                              placeholder="PIN (opc.)"
+                              placeholder="PIN do morador"
                               value={pinDrafts[p.id] || ''}
                               onChange={(e) => setPinDrafts((cur) => ({ ...cur, [p.id]: e.target.value }))}
                             />
@@ -688,7 +690,11 @@ export function CommunityHubView({ searchQuery = '' }) {
                             type="button"
                             className="ka-btn ka-btn-sm ka-btn-outline"
                             style={{ color: '#B42318', borderColor: '#F6C2BE' }}
-                            onClick={() => deleteDocument(doc.id)}
+                            onClick={() => {
+                              if (window.confirm(`Remover o documento "${doc.title}" permanentemente?`)) {
+                                deleteDocument(doc.id);
+                              }
+                            }}
                             aria-label={`Remover ${doc.title}`}
                           >
                             <Trash2 size={13} />

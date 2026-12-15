@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Building2,
   GripVertical,
-  KeyRound,
   Maximize2,
   MessageSquarePlus,
   MessagesSquare,
@@ -15,11 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  getRuntimeApiKey,
-  sendLiveMessageToKondoAi,
-  setRuntimeApiKey,
-} from './kondoAiEngine';
+import { sendLiveMessageToKondoAi } from './kondoAiEngine';
 import '../styles/kondo-chat.css';
 
 const CHAT_STORAGE_KEY = 'kondo_ai_live_chats_v2';
@@ -133,9 +128,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [keyConfigOpen, setKeyConfigOpen] = useState(false);
-  const [apiKeyDraft, setApiKeyDraft] = useState(() => getRuntimeApiKey());
-  const [liveProvider, setLiveProvider] = useState(() => (getRuntimeApiKey() ? 'cloud' : 'live'));
+  const [liveProvider, setLiveProvider] = useState('live');
   const [screen, setScreen] = useState('list'); // 'list' ("Seus chats") | 'chat'
   const [threads, setThreads] = useState(loadThreads);
   const [activeThreadId, setActiveThreadId] = useState(() => threads[0]?.id || '');
@@ -175,7 +168,6 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
       if (shortcutsOpen) setShortcutsOpen(false);
-      else if (keyConfigOpen) setKeyConfigOpen(false);
       else if (open) setOpen(false);
     };
     const onMouseDown = (e) => {
@@ -189,7 +181,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('mousedown', onMouseDown);
     };
-  }, [shortcutsOpen, keyConfigOpen, open]);
+  }, [shortcutsOpen, open]);
 
   // Cancel any pending streaming timer on unmount
   useEffect(() => () => {
@@ -508,13 +500,6 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
     await streamIntoThread(targetId, reply);
   };
 
-  const handleSaveApiKey = (e) => {
-    e.preventDefault();
-    setRuntimeApiKey(apiKeyDraft);
-    setLiveProvider(apiKeyDraft.trim() ? (apiKeyDraft.trim().startsWith('sk-') ? 'openai' : 'gemini') : 'live');
-    setKeyConfigOpen(false);
-  };
-
   const handleBubbleAction = (action) => {
     if (!action) return;
     if (action.type === 'open_admin' && onOpenAdmin) {
@@ -650,17 +635,6 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
             </div>
 
             <div className="kc-head-actions">
-              {screen === 'chat' && (
-                <button
-                  type="button"
-                  className="kc-icon-btn"
-                  onClick={() => setKeyConfigOpen((v) => !v)}
-                  aria-label="Configurar chave de IA (Gemini / OpenAI)"
-                  title="Ligar chave Gemini ou OpenAI"
-                >
-                  <KeyRound size={15} />
-                </button>
-              )}
               <button
                 type="button"
                 className="kc-icon-btn"
@@ -690,31 +664,6 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
               </button>
             </div>
           </header>
-
-          {/* Optional Runtime Gemini / OpenAI Key Bar */}
-          {screen === 'chat' && keyConfigOpen && (
-            <form className="kc-key-bar" onSubmit={handleSaveApiKey}>
-              <div className="kc-key-bar-title">
-                <span>Ligar IA externa (Gemini ou OpenAI)</span>
-                <button
-                  type="button"
-                  onClick={() => setKeyConfigOpen(false)}
-                  style={{ border: 0, background: 'none', color: '#536379', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
-                >
-                  Fechar
-                </button>
-              </div>
-              <div className="kc-key-row">
-                <input
-                  type="password"
-                  placeholder="Cole a chave Gemini (AIza...) ou OpenAI (sk-...)"
-                  value={apiKeyDraft}
-                  onChange={(e) => setApiKeyDraft(e.target.value)}
-                />
-                <button type="submit">Ativar</button>
-              </div>
-            </form>
-          )}
 
           {/* SCREEN 1: "Seus chats" — Clean white list with unread dot & live relative timestamp */}
           {screen === 'list' && (

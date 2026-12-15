@@ -40,13 +40,32 @@ async function invokeNodeMiddleware(middleware, request, strippedPath) {
   if (!headersObj['x-forwarded-proto']) {
     headersObj['x-forwarded-proto'] = new URL(request.url).protocol.replace(':', '');
   }
-  if (!headersObj['x-forwarded-for'] && headersObj['cf-connecting-ip']) {
+  if (headersObj['cf-connecting-ip']) {
     headersObj['x-forwarded-for'] = headersObj['cf-connecting-ip'];
   }
 
   const method = request.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';
+  const contentLength = Number(headersObj['content-length'] || 0);
+  if (hasBody && contentLength > 131_072) {
+    return withSecurityHeaders(
+      new Response(JSON.stringify({ error: 'Payload demasiado grande.' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }),
+      request.url
+    );
+  }
   const rawBody = hasBody ? await request.text() : '';
+  if (hasBody && rawBody.length > 131_072) {
+    return withSecurityHeaders(
+      new Response(JSON.stringify({ error: 'Payload demasiado grande.' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }),
+      request.url
+    );
+  }
 
   const req = {
     method,

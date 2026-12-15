@@ -63,8 +63,9 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     if (!activeResident) return [];
     return tickets.filter(
       (t) =>
-        t.location.toLowerCase().includes(activeResident.unit.toLowerCase()) ||
-        t.assignee.toLowerCase().includes(activeResident.name.toLowerCase())
+        t.resident_id === activeResident.id ||
+        (t.location && t.location.toLowerCase().includes(activeResident.unit.toLowerCase())) ||
+        (t.assignee && t.assignee.toLowerCase().includes(activeResident.name.toLowerCase()))
     );
   }, [tickets, activeResident]);
 
@@ -103,7 +104,37 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     try {
       navigator.clipboard?.writeText(text);
     } catch {}
-    notify(`Passe QR ${pass.qrCode} pronto para partilhar via WhatsApp.`, 'info');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    notify(`Passe QR ${pass.qrCode} aberto no WhatsApp e copiado.`, 'info');
+  };
+
+  const openReceiptPdf = (inv) => {
+    const win = window.open('', '_blank', 'width=680,height=780');
+    if (!win) {
+      notify('Ative pop-ups no navegador para abrir o recibo imprimível.', 'info');
+      return;
+    }
+    const safe = (v) => String(v || '').replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+    win.document.write(`<!doctype html><html lang="pt-AO"><head><meta charset="utf-8" /><title>Recibo KONDO Pay — ${safe(inv.reference)}</title>
+      <style>body{font-family:Manrope,system-ui,sans-serif;color:#142B4A;padding:36px;max-width:600px;margin:0 auto}
+      .top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #167C80;padding-bottom:16px;margin-bottom:24px}
+      .badge{color:#0E8A5F;font-weight:800;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:#F4F7FA;padding:18px;border-radius:12px}
+      .lbl{font-size:11px;color:#536379;text-transform:uppercase;font-weight:700}.val{font-size:14px;font-weight:700;margin-top:4px}
+      .amt{font-size:26px;font-weight:800;color:#167C80;margin:22px 0}.foot{margin-top:28px;font-size:12px;color:#637792;border-top:1px solid #DCE5EE;padding-top:12px}
+      </style></head><body>
+      <div class="top"><div><strong style="font-size:20px">KONDO Pay</strong><div style="font-size:12px;color:#536379">${safe(activeCondo.name)}</div></div><span class="badge">PAGAMENTO CONFIRMADO</span></div>
+      <div class="amt">${safe(formatKz(inv.amountKz))}</div>
+      <div class="grid">
+        <div><div class="lbl">Morador</div><div class="val">${safe(inv.residentName)}</div></div>
+        <div><div class="lbl">Fração / Unidade</div><div class="val">${safe(inv.unit)}</div></div>
+        <div><div class="lbl">Descrição</div><div class="val">${safe(inv.description)}</div></div>
+        <div><div class="lbl">Método</div><div class="val">${safe(inv.method)}</div></div>
+        <div><div class="lbl">Entidade / Referência</div><div class="val">Ent. ${safe(inv.entity)} • ${safe(inv.reference)}</div></div>
+        <div><div class="lbl">Data de Pagamento</div><div class="val">${safe(inv.paidAt || inv.dueDate)}</div></div>
+      </div>
+      <div class="foot">Comprovativo emitido eletronicamente pela plataforma KONDO — Gestão Inteligente de Comunidades (Angola).</div>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    win.document.close();
   };
 
   return (
@@ -410,7 +441,6 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                               : 'ka-badge-warn'
                           }`}
                         >
-                          {inv.status === 'Pago' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                           {inv.status}
                         </span>
                       </td>
@@ -427,7 +457,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                           <button
                             type="button"
                             className="ka-btn ka-btn-sm ka-btn-outline"
-                            onClick={() => notify(`Comprovativo digital da ref. ${inv.reference} descarregado.`, 'info')}
+                            onClick={() => openReceiptPdf(inv)}
                           >
                             <Receipt size={12} /> Recibo PDF
                           </button>

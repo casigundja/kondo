@@ -70,8 +70,8 @@ export const kondoApi = {
     request(`/residents/${encodeURIComponent(residentId)}/biometric`, { method: 'PATCH' }),
 
   createInvoice: (payload) => request('/invoices', { method: 'POST', body: payload }),
-  emitMonthlyBatch: (condominiumId) =>
-    request('/invoices/batch', { method: 'POST', body: { condominiumId } }),
+  emitMonthlyBatch: (condominiumId, options = {}) =>
+    request('/invoices/batch', { method: 'POST', body: { condominiumId, ...options } }),
   updateInvoiceStatus: (invoiceId, status) =>
     request(`/invoices/${encodeURIComponent(invoiceId)}/status`, {
       method: 'PATCH',

@@ -5,7 +5,10 @@
 
 *, *::before, *::after {
   box-sizing: border-box;
-  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--kondo-mint, #42b8a5);
+  outline-offset: 2px;
 }
 html {
   scroll-behavior: auto;

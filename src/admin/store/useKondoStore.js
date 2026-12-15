@@ -1106,20 +1106,20 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
-  const emitMonthlyBatch = useCallback(async () => {
+  const emitMonthlyBatch = useCallback(async (options = {}) => {
     if (
       !activeCondo ||
       scopedResidents.length === 0 ||
       !canPerformAction(state.activeRole, 'emit_batch_billing')
     ) {
-      return;
+      return { ok: false };
     }
 
     if (dbMode === 'd1') {
-      const res = await kondoApi.emitMonthlyBatch(activeCondo.id);
+      const res = await kondoApi.emitMonthlyBatch(activeCondo.id, options);
       if (!res.ok) {
         notify(res.data?.error || 'Erro ao emitir lote.', 'info');
-        return;
+        return { ok: false, error: res.data?.error };
       }
       const batch = res.data.invoices || [];
       setState((cur) => {
@@ -1131,18 +1131,22 @@ export function KondoStoreProvider({ children }) {
         };
       });
       notify(`${batch.length} cobranças emitidas em lote e guardadas no Cloudflare D1.`);
-      return;
+      return { ok: true, count: batch.length };
     }
 
+    const now = new Date();
+    const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const defaultDesc = `Quota Ordinária • ${months[now.getMonth()]} ${now.getFullYear()}`;
+    const defaultDue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-10`;
     const batch = scopedResidents.map((res, idx) => ({
       id: `inv_batch_${Date.now()}_${idx}`,
       organization_id: activeOrg.id,
       condominium_id: activeCondo.id,
       unit: res.unit,
       residentName: res.name,
-      description: 'Quota Ordinária • Janeiro 2027',
+      description: options.description || defaultDesc,
       amountKz: activeCondo.monthlyFeeKz,
-      dueDate: '2027-01-10',
+      dueDate: options.dueDate || defaultDue,
       paidAt: null,
       status: 'Pendente',
       method: 'Referência Multicaixa',
@@ -1158,6 +1162,7 @@ export function KondoStoreProvider({ children }) {
       };
     });
     notify(`${batch.length} cobranças emitidas em lote via KONDO Pay (${activeCondo.name}).`);
+    return { ok: true, count: batch.length };
   }, [dbMode, state.activeRole, activeOrg.id, activeCondo, scopedResidents, notify]);
 
   const markInvoiceStatus = useCallback(
@@ -1745,6 +1750,9 @@ export function KondoStoreProvider({ children }) {
     if (dbMode === 'd1') {
       await kondoApi.logout().catch(() => {});
     }
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {}
     setState((cur) => ({ ...cur, sessionUser: null }));
     notify('Sessão terminada com segurança.', 'info');
   }, [dbMode, notify]);

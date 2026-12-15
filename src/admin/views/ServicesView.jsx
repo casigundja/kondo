@@ -41,7 +41,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
     updateServiceProvider,
   } = useKondoStore();
   const [catFilter, setCatFilter] = useState('Todos');
-  const canEdit = activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER';
+  const canEdit = activeRole === 'TENANT_ADMIN';
 
   // Solicitação de serviço
   const [selectedProvider, setSelectedProvider] = useState(null);
@@ -337,7 +337,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div className="ka-form-grid">
                   <div className="ka-field">
                     <label>Local no condomínio</label>
                     <input
@@ -371,7 +371,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                   <p style={{ fontSize: '12.5px', color: '#B42318', fontWeight: 700, margin: 0 }}>{errorMsg}</p>
                 )}
 
-                <div className="ka-modal-actions">
+                <div className="ka-modal-foot">
                   <button
                     type="button"
                     className="ka-btn ka-btn-outline"
@@ -411,7 +411,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                   </div>
                 </div>
 
-                <div className="ka-modal-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div className="ka-modal-foot" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
                   {onNavigate ? (
                     <button
                       type="button"
@@ -485,7 +485,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
             </div>
 
             <form className="ka-modal-form" onSubmit={handleSaveEdit}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="ka-form-grid">
                 <div className="ka-field">
                   <label>Nome do fornecedor *</label>
                   <input
@@ -506,7 +506,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="ka-form-grid">
                 <div className="ka-field">
                   <label>Telefone (WhatsApp) *</label>
                   <input
@@ -527,7 +527,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 90px', gap: '10px' }}>
+              <div className="ka-form-grid">
                 <div className="ka-field">
                   <label>SLA de resposta</label>
                   <input
@@ -573,7 +573,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                 <p style={{ fontSize: '12.5px', color: '#B42318', fontWeight: 700, margin: 0 }}>{editError}</p>
               )}
 
-              <div className="ka-modal-actions">
+              <div className="ka-modal-foot">
                 <button
                   type="button"
                   className="ka-btn ka-btn-outline"

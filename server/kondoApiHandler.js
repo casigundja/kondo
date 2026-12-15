@@ -60,8 +60,8 @@ function parseCookies(cookieHeader = '') {
   return out;
 }
 
-export function signSessionToken(payload, secret) {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
+export function signSessionToken(payload, secret, ttlSec = SESSION_TTL_SEC) {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
   const data = Buffer.from(JSON.stringify({ ...payload, exp }), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
   return `${data}.${sig}`;
@@ -288,7 +288,7 @@ function parseOptionsJson(raw) {
   return ['A favor', 'Contra', 'Abstenção'];
 }
 
-function mapAssembly(r, votes = [], myResidentId = null) {
+function mapAssembly(r, votes = [], myResidentId = null, myVoterUnit = null) {
   const options = parseOptionsJson(r.options_json);
   const counts = {};
   for (const opt of options) counts[opt] = 0;
@@ -296,7 +296,7 @@ function mapAssembly(r, votes = [], myResidentId = null) {
   for (const v of votes) {
     if (v.assembly_id !== r.id) continue;
     counts[v.choice] = (counts[v.choice] || 0) + 1;
-    if (myResidentId && v.resident_id === myResidentId) {
+    if ((myResidentId && v.resident_id === myResidentId) || (myVoterUnit && v.unit === myVoterUnit)) {
       myVote = v.choice;
     }
   }
@@ -340,8 +340,28 @@ function sanitizeDocUrl(raw) {
 }
 
 function generatePickupCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
+
+function getDefaultBillingPeriod() {
+  const now = new Date();
+  const months = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
+  const monthLabel = months[now.getMonth()];
+  const year = now.getFullYear();
+  const due = new Date(year, now.getMonth() + 1, 10);
+  const dueIso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+  return { description: `Quota Ordinária • ${monthLabel} ${year}`, dueDate: dueIso };
+}
+
+const DEFAULT_AREA_FEES_KZ = {
+  'Salão de Festas Principal': 45000,
+  'Churrasqueira & Lounge': 25000,
+  'Quadra Polidesportiva': 15000,
+  'Sala de Reuniões / Coworking': 10000,
+};
 
 async function ensureEcosystemTables(client) {
   await client.query(`
@@ -514,6 +534,11 @@ async function verifyCondoScope(client, session, condoId, { allowArchived = fals
     err.statusCode = 404;
     throw err;
   }
+  if (session.role !== 'TENANT_ADMIN' && condo.id !== session.condominium_id) {
+    const err = new Error('Sem permissão para operar neste condomínio.');
+    err.statusCode = 403;
+    throw err;
+  }
   if (!allowArchived && Boolean(condo.is_archived)) {
     const err = new Error('Este condomínio está arquivado. Reative-o antes de registar novas operações.');
     err.statusCode = 409;
@@ -576,7 +601,8 @@ export function createKondoApiMiddleware({
 
   function getClientIp(req) {
     return String(
-      req.headers?.['x-forwarded-for']?.split(',')[0] ||
+      req.headers?.['cf-connecting-ip'] ||
+        req.headers?.['x-forwarded-for']?.split(',')[0] ||
         req.socket?.remoteAddress ||
         'local'
     ).trim();
@@ -652,6 +678,49 @@ export function createKondoApiMiddleware({
         return;
       }
 
+      // 3b. Public Commercial Lead Capture (rate-limited, persisted in D1/SQLite)
+      if (method === 'POST' && pathname === '/public/leads') {
+        const body = await readJsonBody(req);
+        const leadKey = `lead|${getClientIp(req)}`;
+        const rl = checkLoginRateLimit(leadKey);
+        if (!rl.allowed) {
+          writeJson(
+            res,
+            429,
+            { error: 'Demasiados pedidos em pouco tempo. Aguarde alguns minutos.' },
+            { 'Retry-After': String(rl.retrySec) }
+          );
+          return;
+        }
+        recordLoginFailure(leadKey);
+        const name = String(body.name || '').trim().slice(0, 120);
+        const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
+        const phone = String(body.phone || '').trim().slice(0, 40);
+        const roleTitle = String(body.roleTitle || body.cargo || '').trim().slice(0, 80);
+        const source = String(body.source || 'landing_modal').trim().slice(0, 60);
+        if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.replace(/\D/g, '').length < 9) {
+          writeJson(res, 400, { error: 'Preencha nome, e-mail válido e telemóvel (+244).' });
+          return;
+        }
+        await pool.query(
+          `CREATE TABLE IF NOT EXISTS leads (
+            id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            role_title TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'landing_modal',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          )`
+        );
+        const ins = await pool.query(
+          `INSERT INTO leads (name, email, phone, role_title, source) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
+          [name, email, phone, roleTitle, source]
+        );
+        writeJson(res, 201, { ok: true, id: ins.rows[0]?.id });
+        return;
+      }
+
       // 4. Login (rate-limited, scrypt verified in Cloudflare D1, HttpOnly signed cookie)
       if (method === 'POST' && pathname === '/auth/login') {
         const body = await readJsonBody(req);
@@ -682,6 +751,7 @@ export function createKondoApiMiddleware({
 
         clearLoginFailures(rateKey);
         const user = buildPublicUserObject(row);
+        const maxAge = body.rememberMe === false ? 60 * 60 * 8 : SESSION_TTL_SEC;
         const token = signSessionToken(
           {
             id: user.id,
@@ -691,14 +761,14 @@ export function createKondoApiMiddleware({
             resident_id: user.resident_id,
             email: user.email,
           },
-          cfg.sessionSecret
+          cfg.sessionSecret,
+          maxAge
         );
 
         await withRlsTransaction(user, async (client) => {
           await writeAuditLog(client, user, 'LOGIN', 'user_profiles', user.id, { email: user.email });
         }, pool);
 
-        const maxAge = body.rememberMe === false ? 60 * 60 * 8 : SESSION_TTL_SEC;
         writeJson(
           res,
           200,
@@ -751,6 +821,7 @@ export function createKondoApiMiddleware({
       const sessionUser = buildPublicUserObject(liveUserRow);
       const session = {
         id: sessionUser.id,
+        name: sessionUser.name,
         role: sessionUser.role,
         organization_id: sessionUser.organization_id,
         condominium_id: sessionUser.condominium_id,
@@ -941,10 +1012,15 @@ export function createKondoApiMiddleware({
 
           const votesRes = isConcierge
             ? { rows: [] }
-            : await client.query(
-                'SELECT * FROM assembly_votes WHERE organization_id = $1',
-                [session.organization_id]
-              );
+            : isAdmin
+              ? await client.query(
+                  'SELECT * FROM assembly_votes WHERE organization_id = $1',
+                  [session.organization_id]
+                )
+              : await client.query(
+                  'SELECT * FROM assembly_votes WHERE organization_id = $1 AND condominium_id = $2',
+                  [session.organization_id, session.condominium_id]
+                );
 
           const docsRes = isAdmin
             ? await client.query(
@@ -973,7 +1049,12 @@ export function createKondoApiMiddleware({
             providers: provRes.rows.map(mapProvider),
             parcels: parcelsRes.rows.map(mapParcel),
             assemblies: assembliesRes.rows.map((a) =>
-              mapAssembly(a, votesRes.rows, isResident ? session.resident_id : null)
+              mapAssembly(
+                a,
+                votesRes.rows,
+                isResident ? session.resident_id : null,
+                isResident ? null : `GESTAO-${session.id}`
+              )
             ),
             documents: docsRes.rows.map(mapDocument),
           };
@@ -1134,7 +1215,12 @@ export function createKondoApiMiddleware({
               'SELECT id, name FROM condominiums WHERE id = $1 AND organization_id = $2',
               [condoId, session.organization_id]
             );
-            if (condoCheck.rows[0]) condoName = condoCheck.rows[0].name;
+            if (!condoCheck.rows[0]) {
+              const err = new Error('Selecione um condomínio válido da sua administradora.');
+              err.statusCode = 403;
+              throw err;
+            }
+            condoName = condoCheck.rows[0].name;
           }
 
           const ins = await client.query(
@@ -1368,7 +1454,7 @@ export function createKondoApiMiddleware({
               ? body.condominiumId || cur.condominium_id || null
               : body.condominiumId || cur.condominium_id;
 
-          if (nextRole !== 'TENANT_ADMIN') {
+          if (nextRole !== 'TENANT_ADMIN' || nextCondoId) {
             const condoCheck = await client.query(
               'SELECT id FROM condominiums WHERE id = $1 AND organization_id = $2',
               [nextCondoId, session.organization_id]
@@ -2326,8 +2412,23 @@ export function createKondoApiMiddleware({
         }
         const body = await readJsonBody(req);
         const condoId = body.condominiumId || session.condominium_id;
+        const defaults = getDefaultBillingPeriod();
+        const batchDesc = String(body.description || defaults.description).trim().slice(0, 120);
+        const batchDue = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate || ''))
+          ? String(body.dueDate)
+          : defaults.dueDate;
         const createdList = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
+
+          const dupCheck = await client.query(
+            'SELECT COUNT(*) AS cnt FROM invoices WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(description) = LOWER($3)',
+            [session.organization_id, condo.id, batchDesc]
+          );
+          if (Number(dupCheck.rows[0]?.cnt || 0) > 0) {
+            const err = new Error(`As quotas "${batchDesc}" já foram emitidas para este condomínio.`);
+            err.statusCode = 409;
+            throw err;
+          }
 
           const resRows = await client.query(
             'SELECT * FROM residents WHERE organization_id = $1 AND condominium_id = $2',
@@ -2339,7 +2440,7 @@ export function createKondoApiMiddleware({
               `INSERT INTO invoices (
                  organization_id, condominium_id, resident_id, unit, resident_name, description,
                  amount_kz, due_date, status, payment_method, multicaixa_entity, multicaixa_reference
-               ) VALUES ($1, $2, $3, $4, $5, 'Quota Ordinária • Janeiro 2027', $6, '2027-01-10', 'Pendente', 'Referência Multicaixa', $7, $8)
+               ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Pendente', 'Referência Multicaixa', $9, $10)
                RETURNING *`,
               [
                 session.organization_id,
@@ -2347,7 +2448,9 @@ export function createKondoApiMiddleware({
                 r.id,
                 r.unit,
                 r.name,
+                batchDesc,
                 Number(condo.monthly_fee_kz),
+                batchDue,
                 condo.multicaixa_entity,
                 generateMulticaixaRef(),
               ]
@@ -2356,6 +2459,8 @@ export function createKondoApiMiddleware({
           }
           await writeAuditLog(client, session, 'EMIT_BATCH_BILLING', 'condominiums', condo.id, {
             name: condo.name,
+            description: batchDesc,
+            dueDate: batchDue,
             count: out.length,
           });
           return out;
@@ -2571,6 +2676,30 @@ export function createKondoApiMiddleware({
             residentId = matchRes.rows[0]?.id || null;
           }
 
+          const areaName = String(body.area || 'Salão de Festas Principal').trim();
+          const resDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || ''))
+            ? String(body.date)
+            : new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+          const resSlot = String(body.slot || '14:00 – 20:00').trim();
+
+          const conflict = await client.query(
+            `SELECT id FROM reservations
+              WHERE organization_id = $1 AND condominium_id = $2
+                AND LOWER(area) = LOWER($3) AND reservation_date = $4 AND time_slot = $5
+                AND status IN ('Confirmada', 'Pendente')
+              LIMIT 1`,
+            [session.organization_id, condo.id, areaName, resDate, resSlot]
+          );
+          if (conflict.rows.length > 0) {
+            const err = new Error(`Já existe uma reserva para "${areaName}" em ${resDate} (${resSlot}).`);
+            err.statusCode = 409;
+            throw err;
+          }
+
+          const feeKz = isResident
+            ? DEFAULT_AREA_FEES_KZ[areaName] ?? 25000
+            : Math.max(0, Number(body.feeKz) || 0);
+
           const status = isResident ? 'Pendente' : 'Confirmada';
           const ins = await client.query(
             `INSERT INTO reservations (
@@ -2582,12 +2711,12 @@ export function createKondoApiMiddleware({
               session.organization_id,
               condo.id,
               residentId,
-              String(body.area || 'Salão de Festas Principal').trim(),
+              areaName,
               unit || 'Unidade',
               residentName || 'Morador',
-              body.date || '2026-12-27',
-              body.slot || '14:00 – 20:00',
-              Math.max(0, Number(body.feeKz) || 0),
+              resDate,
+              resSlot,
+              feeKz,
               status,
             ]
           );
@@ -2818,11 +2947,11 @@ export function createKondoApiMiddleware({
         return;
       }
 
-      // 22b. Update Service Provider (Admin / Síndico)
+      // 22b. Update Service Provider (TENANT_ADMIN only — prevents cross-condo tampering)
       const srvUpdateMatch = pathname.match(/^\/services\/([^/]+)$/);
       if (method === 'PATCH' && srvUpdateMatch) {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
-          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode editar fornecedores.' });
+        if (session.role !== 'TENANT_ADMIN') {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode editar o catálogo de fornecedores.' });
           return;
         }
         const providerId = decodeURIComponent(srvUpdateMatch[1]);
@@ -2889,7 +3018,17 @@ export function createKondoApiMiddleware({
           await ensureEcosystemTables(client);
           const condo = await verifyCondoScope(client, session, condoId);
           let residentId = body.residentId || null;
-          if (!residentId) {
+          if (residentId) {
+            const validRes = await client.query(
+              'SELECT id FROM residents WHERE id = $1 AND organization_id = $2 AND condominium_id = $3 LIMIT 1',
+              [residentId, session.organization_id, condo.id]
+            );
+            if (!validRes.rows[0]) {
+              const err = new Error('Morador não encontrado neste condomínio.');
+              err.statusCode = 400;
+              throw err;
+            }
+          } else {
             const resMatch = await client.query(
               'SELECT id FROM residents WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(unit) = LOWER($3) LIMIT 1',
               [session.organization_id, condo.id, body.unit.trim()]
@@ -2944,14 +3083,16 @@ export function createKondoApiMiddleware({
           }
           const row = find.rows[0];
           await verifyCondoScope(client, session, row.condominium_id);
-          if (body.pickupCode && String(body.pickupCode).trim() !== String(row.pickup_code).trim()) {
-            const err = new Error('Código PIN incorreto. Confirme o código com o morador.');
+          const providedPin = String(body.pickupCode || '').trim();
+          const expectedPin = String(row.pickup_code || '').trim();
+          if (expectedPin && providedPin !== expectedPin && !(session.role === 'TENANT_ADMIN' && !providedPin)) {
+            const err = new Error('Código PIN obrigatório ou incorreto. Confirme o código com o morador.');
             err.statusCode = 400;
             throw err;
           }
           const upd = await client.query(
-            `UPDATE parcels SET status = 'Entregue', delivered_at = datetime('now') WHERE id = $1 RETURNING *`,
-            [parcelId]
+            `UPDATE parcels SET status = 'Entregue', delivered_at = datetime('now') WHERE id = $1 AND organization_id = $2 RETURNING *`,
+            [parcelId, session.organization_id]
           );
           await writeAuditLog(client, session, 'DELIVER_PARCEL', 'parcels', parcelId, {
             unit: row.unit,
@@ -3040,10 +3181,13 @@ export function createKondoApiMiddleware({
             err.statusCode = 400;
             throw err;
           }
-          let voterUnit = String(body.unit || session.role || 'ADMIN').trim();
+          let voterUnit = `GESTAO-${session.id}`;
           if (session.role === 'RESIDENT_OWNER' && session.resident_id) {
-            const rRes = await client.query('SELECT unit FROM residents WHERE id = $1', [session.resident_id]);
-            voterUnit = rRes.rows[0]?.unit || voterUnit;
+            const rRes = await client.query('SELECT unit FROM residents WHERE id = $1 AND organization_id = $2', [
+              session.resident_id,
+              session.organization_id,
+            ]);
+            voterUnit = rRes.rows[0]?.unit || `RES-${session.resident_id}`;
           }
           await client.query(
             `INSERT INTO assembly_votes (assembly_id, organization_id, condominium_id, resident_id, unit, choice)
@@ -3055,7 +3199,12 @@ export function createKondoApiMiddleware({
             status: choice,
           });
           const votes = await client.query('SELECT * FROM assembly_votes WHERE assembly_id = $1', [assemblyId]);
-          return mapAssembly(asm, votes.rows, session.role === 'RESIDENT_OWNER' ? session.resident_id : null);
+          return mapAssembly(
+            asm,
+            votes.rows,
+            session.role === 'RESIDENT_OWNER' ? session.resident_id : null,
+            session.role === 'RESIDENT_OWNER' ? null : `GESTAO-${session.id}`
+          );
         }, pool);
         writeJson(res, 200, { assembly: result });
         return;
@@ -3081,8 +3230,8 @@ export function createKondoApiMiddleware({
           }
           await verifyCondoScope(client, session, found.rows[0].condominium_id);
           const upd = await client.query(
-            `UPDATE assemblies SET status = 'Encerrada' WHERE id = $1 RETURNING *`,
-            [assemblyId]
+            `UPDATE assemblies SET status = 'Encerrada' WHERE id = $1 AND organization_id = $2 RETURNING *`,
+            [assemblyId, session.organization_id]
           );
           await writeAuditLog(client, session, 'CLOSE_ASSEMBLY', 'assemblies', assemblyId, {
             name: found.rows[0].title,
@@ -3156,7 +3305,10 @@ export function createKondoApiMiddleware({
             throw err;
           }
           await verifyCondoScope(client, session, found.rows[0].condominium_id);
-          await client.query('DELETE FROM condo_documents WHERE id = $1', [docId]);
+          await client.query('DELETE FROM condo_documents WHERE id = $1 AND organization_id = $2', [
+            docId,
+            session.organization_id,
+          ]);
           await writeAuditLog(client, session, 'DELETE_DOCUMENT', 'condo_documents', docId, {
             name: found.rows[0].title,
           });
@@ -3173,10 +3325,11 @@ export function createKondoApiMiddleware({
         /UNIQUE constraint failed/i.test(String(err?.message || ''));
       const code = err?.statusCode || (isDuplicate ? 409 : 500);
       writeJson(res, code, {
-        error:
-          code === 409
-            ? 'Registo duplicado (e-mail, código ou referência já existente).'
-            : err?.message || 'Erro interno no servidor KONDO.',
+        error: isDuplicate
+          ? 'Registo duplicado (e-mail, código ou referência já existente).'
+          : code >= 500
+            ? 'Erro interno no servidor KONDO. Tente novamente.'
+            : err?.message || 'Pedido inválido.',
       });
     }
   };

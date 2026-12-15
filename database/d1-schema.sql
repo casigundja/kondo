@@ -262,6 +262,19 @@ CREATE TABLE IF NOT EXISTS condo_documents (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  role_title TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'landing_modal',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_condominiums_org ON condominiums(organization_id);
 CREATE INDEX IF NOT EXISTS idx_residents_scope ON residents(organization_id, condominium_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_scope_status ON invoices(organization_id, condominium_id, status);
@@ -274,4 +287,12 @@ CREATE INDEX IF NOT EXISTS idx_audit_scope ON audit_logs(organization_id, create
 CREATE INDEX IF NOT EXISTS idx_parcels_scope ON parcels(organization_id, condominium_id, status);
 CREATE INDEX IF NOT EXISTS idx_assemblies_scope ON assemblies(organization_id, condominium_id, status);
 CREATE INDEX IF NOT EXISTS idx_assembly_votes_aid ON assembly_votes(assembly_id);
+CREATE INDEX IF NOT EXISTS idx_assembly_votes_scope ON assembly_votes(organization_id, condominium_id);
 CREATE INDEX IF NOT EXISTS idx_condo_docs_scope ON condo_documents(organization_id, condominium_id);
+CREATE INDEX IF NOT EXISTS idx_users_org_role_active ON user_profiles(organization_id, role, is_active);
+CREATE INDEX IF NOT EXISTS idx_users_condo ON user_profiles(condominium_id);
+CREATE INDEX IF NOT EXISTS idx_users_resident ON user_profiles(resident_id);
+CREATE INDEX IF NOT EXISTS idx_access_resident ON access_logs(resident_id);
+CREATE INDEX IF NOT EXISTS idx_reservations_resident ON reservations(resident_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_resident ON tickets(resident_id);
+CREATE INDEX IF NOT EXISTS idx_parcels_resident ON parcels(resident_id);

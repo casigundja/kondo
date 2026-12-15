@@ -8,7 +8,7 @@
 .kl-page {
   min-height: 100vh;
   background: #142b4a;
-  font-family: "Poppins", var(--kondo-font-sans, "Manrope"), system-ui, sans-serif;
+  font-family: var(--kondo-font-sans, "Manrope"), system-ui, sans-serif;
   color: var(--kondo-text-body, #253447);
   display: flex;
   flex-direction: column;
@@ -462,6 +462,13 @@
 
 .kl-submit:active {
   transform: translateY(1px);
+}
+
+.kl-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* Links below primary button — centered exactly like screenshot */

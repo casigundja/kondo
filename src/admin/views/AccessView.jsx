@@ -238,7 +238,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  {activePass.status !== 'No condomínio' && (
+                  {activePass.status !== 'No condomínio' && activePass.status !== 'Saída registada' && (
                     <button
                       type="button"
                       className="ka-btn ka-btn-teal"
@@ -257,6 +257,22 @@ export function AccessView({ searchQuery, onOpenModal }) {
                     >
                       <LogOut size={15} /> Registar Saída
                     </button>
+                  )}
+                  {activePass.status === 'Saída registada' && (
+                    <div
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        background: '#F4F7FA',
+                        color: '#536379',
+                        fontSize: '12.5px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      Visita concluída (saída registada)
+                    </div>
                   )}
                 </div>
               </>

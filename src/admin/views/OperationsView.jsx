@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Check, Megaphone, Plus, RefreshCw, Wrench, X } from 'lucide-react';
+import { Calendar, Check, Megaphone, Plus, RefreshCw, X } from 'lucide-react';
 import { Pagination } from '../components/Pagination';
 import { formatKz } from '../data/mockTenants';
 import { usePagination } from '../hooks/usePagination';
@@ -151,7 +151,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
                             : 'ka-badge-teal'
                         }`}
                       >
-                        <Wrench size={11} /> {t.status}
+                        {t.status}
                       </span>
                     </td>
                     <td>

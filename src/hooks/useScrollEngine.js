@@ -917,17 +917,40 @@ export function useLandingController(engine, layout) {
   }, [layout, patch, closeModalImmediate]);
 
   const send = useCallback(
-    (e) => {
+    async (e) => {
       prevent(e);
       const s = stRef.current;
       const v = validateFormState(s);
       if (v.nm && v.em && v.ph && v.cg && s.fAc && !s.sending) {
         patch({ sending: 1, sendErr: '' });
-        // Simulação local instantânea de envio de lead (sem envio externo)
-        setTimeout(() => {
-          patch({ modal: 2, sending: 0 });
+        try {
+          const res = await fetch('/api/kondo/public/leads', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: s.fNm,
+              email: s.fEm,
+              phone: s.fPh,
+              roleTitle: s.fCg,
+              source: 'landing_modal',
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            patch({
+              sending: 0,
+              sendErr: data?.error || 'Não foi possível registar o seu pedido. Tente novamente.',
+            });
+            return;
+          }
+          patch({ modal: 2, sending: 0, sendErr: '' });
           scheduleAutoClose();
-        }, 650);
+        } catch {
+          patch({
+            sending: 0,
+            sendErr: 'Sem ligação ao servidor. Verifique a internet e tente novamente.',
+          });
+        }
       } else {
         patch({ tNm: 1, tEm: 1, tPh: 1 });
       }

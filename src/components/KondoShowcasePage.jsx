@@ -301,7 +301,7 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
       window.removeEventListener('resize', measure);
       clearInterval(id);
     };
-  }, [elapsed, deviceOverride]);
+  }, [scene.id, deviceOverride]);
 
   // Real 60fps-style timer progression across the 45-second storyboard
   useEffect(() => {
@@ -558,7 +558,7 @@ export function KondoShowcasePage({ onNavigateSite, onOpenLogin }) {
             </h1>
             <p className="ks-subline" style={{ fontSize: '16px' }}>{scene.subline}</p>
             <div style={{ fontSize: '13px', fontWeight: 700, color: '#7EE4D4' }}>
-              kondo.casimirogundja.workers.dev
+              {typeof window !== 'undefined' ? window.location.host : 'kondo.co.ao'}
             </div>
             <div className="ks-outro-actions">
               <button type="button" className="ks-cta-primary" onClick={onOpenLogin}>
