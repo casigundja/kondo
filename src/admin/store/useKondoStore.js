@@ -116,6 +116,8 @@ export function KondoStoreProvider({ children }) {
       condominiums: d.condominiums?.length ? d.condominiums : cur.condominiums,
       teamUsers: Array.isArray(d.teamUsers) ? d.teamUsers : cur.teamUsers,
       auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : cur.auditLogs,
+      leads: Array.isArray(d.leads) ? d.leads : cur.leads || [],
+      gundjaTechWebhookConfigured: Boolean(d.gundjaTechWebhookConfigured),
       residents: d.residents || [],
       invoices: d.invoices || [],
       accessLogs: d.accessLogs || [],
@@ -474,10 +476,80 @@ export function KondoStoreProvider({ children }) {
         ...cur,
         auditLogs: Array.isArray(res.data?.auditLogs) ? res.data.auditLogs : [],
       }));
+      notify('Registo de auditoria atualizado.');
       return { ok: true };
     }
     return { ok: true };
   }, [dbMode, state.activeRole, notify]);
+
+  const refreshLeads = useCallback(async () => {
+    if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+    if (dbMode === 'd1') {
+      const res = await kondoApi.getLeads();
+      if (!res.ok) {
+        notify(res.data?.error || 'Erro ao atualizar solicitações.', 'info');
+        return { ok: false };
+      }
+      setState((cur) => ({
+        ...cur,
+        leads: Array.isArray(res.data?.leads) ? res.data.leads : [],
+        gundjaTechWebhookConfigured: Boolean(res.data?.gundjaTechWebhookConfigured),
+      }));
+      return { ok: true };
+    }
+    return { ok: true };
+  }, [dbMode, state.activeRole, notify]);
+
+  const updateLeadStatus = useCallback(
+    async (leadId, status, notes) => {
+      if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.updateLeadStatus(leadId, status, notes);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao atualizar solicitação.', 'info');
+          return { ok: false };
+        }
+        const updated = res.data.lead;
+        setState((cur) => ({
+          ...cur,
+          leads: (cur.leads || []).map((l) => (l.id === leadId ? updated : l)),
+        }));
+        notify(`Solicitação atualizada para "${updated.status}".`);
+        return { ok: true, lead: updated };
+      }
+      setState((cur) => ({
+        ...cur,
+        leads: (cur.leads || []).map((l) => (l.id === leadId ? { ...l, status } : l)),
+      }));
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const deleteLead = useCallback(
+    async (leadId) => {
+      if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.deleteLead(leadId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Erro ao remover solicitação.', 'info');
+          return { ok: false };
+        }
+        setState((cur) => ({
+          ...cur,
+          leads: (cur.leads || []).filter((l) => l.id !== leadId),
+        }));
+        notify('Solicitação removida.');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        leads: (cur.leads || []).filter((l) => l.id !== leadId),
+      }));
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
 
   const updateCondominium = useCallback(
     async (condoId, payload) => {
@@ -2000,6 +2072,8 @@ export function KondoStoreProvider({ children }) {
       condominiums: state.condominiums,
       teamUsers: state.teamUsers,
       auditLogs: state.auditLogs,
+      leads: state.leads || [],
+      gundjaTechWebhookConfigured: Boolean(state.gundjaTechWebhookConfigured),
       allResidents: state.residents,
       sessionUser: state.sessionUser,
       activeOrg,
@@ -2037,6 +2111,9 @@ export function KondoStoreProvider({ children }) {
       deleteCondominium,
       toggleCondoModule,
       refreshAuditLogs,
+      refreshLeads,
+      updateLeadStatus,
+      deleteLead,
       addTeamUser,
       updateTeamUser,
       deleteTeamUser,
@@ -2073,6 +2150,8 @@ export function KondoStoreProvider({ children }) {
       state.condominiums,
       state.teamUsers,
       state.auditLogs,
+      state.leads,
+      state.gundjaTechWebhookConfigured,
       state.residents,
       state.sessionUser,
       state.activeRole,
@@ -2110,6 +2189,9 @@ export function KondoStoreProvider({ children }) {
       deleteCondominium,
       toggleCondoModule,
       refreshAuditLogs,
+      refreshLeads,
+      updateLeadStatus,
+      deleteLead,
       addTeamUser,
       updateTeamUser,
       deleteTeamUser,

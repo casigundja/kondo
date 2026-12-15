@@ -8,6 +8,7 @@ import { CommunityHubView } from './views/CommunityHubView';
 import { CondominiumsView } from './views/CondominiumsView';
 import { DashboardView } from './views/DashboardView';
 import { FinancePayView } from './views/FinancePayView';
+import { LeadsRequestsView } from './views/LeadsRequestsView';
 import { OperationsView } from './views/OperationsView';
 import { ResidentPortalView } from './views/ResidentPortalView';
 import { ResidentsView } from './views/ResidentsView';
@@ -124,6 +125,7 @@ export function KondoAdminApp({ onLogout }) {
         {activeTab === 'services' && (
           <ServicesView searchQuery={searchQuery} onNavigate={setSelectedTab} />
         )}
+        {activeTab === 'leads' && <LeadsRequestsView searchQuery={searchQuery} />}
         {activeTab === 'audit' && <AuditLogView searchQuery={searchQuery} />}
       </>
     );

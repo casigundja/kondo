@@ -97,6 +97,13 @@ export const kondoApi = {
       activeCondoId,
     }),
   getAuditLogs: () => request('/audit-logs'),
+  getLeads: () => request('/leads'),
+  updateLeadStatus: (leadId, status, notes) =>
+    request(`/leads/${encodeURIComponent(leadId)}/status`, {
+      method: 'PATCH',
+      body: notes !== undefined ? { status, notes } : { status },
+    }),
+  deleteLead: (leadId) => request(`/leads/${encodeURIComponent(leadId)}`, { method: 'DELETE' }),
 
   createTeamUser: (payload) => request('/team', { method: 'POST', body: payload }),
   updateTeamUser: (userId, payload) =>

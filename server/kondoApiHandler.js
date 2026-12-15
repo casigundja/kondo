@@ -589,6 +589,72 @@ async function writeAuditLog(client, session, action, entityType, entityId, meta
   }
 }
 
+function mapLead(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    phone: r.phone,
+    roleTitle: r.role_title || '',
+    source: r.source || 'landing_modal',
+    status: r.status || 'Novo',
+    notes: r.notes || '',
+    createdAt: r.created_at || '',
+  };
+}
+
+async function ensureLeadsTable(client) {
+  await client.query(
+    `CREATE TABLE IF NOT EXISTS leads (
+      id TEXT PRIMARY KEY DEFAULT (
+        lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+      ),
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      role_title TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'landing_modal',
+      status TEXT NOT NULL DEFAULT 'Novo',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`
+  );
+  try {
+    await client.query("ALTER TABLE leads ADD COLUMN status TEXT NOT NULL DEFAULT 'Novo'");
+  } catch {
+    // column already exists
+  }
+  try {
+    await client.query("ALTER TABLE leads ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  } catch {
+    // column already exists
+  }
+}
+
+async function forwardLeadToGundjaTechWebhook(lead, env = {}) {
+  const url = String(env.GUNDJATECH_WEBHOOK_URL || process.env.GUNDJATECH_WEBHOOK_URL || '').trim();
+  if (!url || !url.startsWith('https://')) return false;
+  const secret = String(env.GUNDJATECH_WEBHOOK_SECRET || process.env.GUNDJATECH_WEBHOOK_SECRET || '').trim();
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (secret) headers.Authorization = `Bearer ${secret}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(5000),
+      body: JSON.stringify({
+        event: 'kondo.lead.created',
+        project: 'KONDO',
+        sentAt: new Date().toISOString(),
+        lead,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function createKondoApiMiddleware({
   env = {},
   poolOverride = null,
@@ -708,22 +774,14 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'Preencha nome, e-mail válido e telemóvel (+244).' });
           return;
         }
-        await pool.query(
-          `CREATE TABLE IF NOT EXISTS leads (
-            id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-            name TEXT NOT NULL,
-            email TEXT NOT NULL,
-            phone TEXT NOT NULL,
-            role_title TEXT NOT NULL DEFAULT '',
-            source TEXT NOT NULL DEFAULT 'landing_modal',
-            created_at TEXT NOT NULL DEFAULT (datetime('now'))
-          )`
-        );
+        await ensureLeadsTable(pool);
         const ins = await pool.query(
-          `INSERT INTO leads (name, email, phone, role_title, source) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
+          `INSERT INTO leads (name, email, phone, role_title, source, status) VALUES ($1, $2, $3, $4, $5, 'Novo') RETURNING *`,
           [name, email, phone, roleTitle, source]
         );
-        writeJson(res, 201, { ok: true, id: ins.rows[0]?.id });
+        const createdLead = mapLead(ins.rows[0]);
+        const webhookForwarded = await forwardLeadToGundjaTechWebhook(createdLead, env);
+        writeJson(res, 201, { ok: true, id: createdLead.id, lead: createdLead, webhookForwarded });
         return;
       }
 
@@ -1040,12 +1098,25 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
+          let leadsRows = [];
+          if (isAdmin) {
+            await ensureLeadsTable(client);
+            const leadsRes = await client.query(
+              'SELECT * FROM leads ORDER BY created_at DESC LIMIT 200'
+            );
+            leadsRows = leadsRes.rows;
+          }
+
           return {
             sessionUser,
             organizations: orgsRes.rows.map(mapOrg),
             condominiums: condosRes.rows.map(mapCondo),
             teamUsers: teamRes.rows.map(mapTeamUser),
             auditLogs: auditRes.rows.map(mapAuditLog),
+            leads: leadsRows.map(mapLead),
+            gundjaTechWebhookConfigured: Boolean(
+              String(env.GUNDJATECH_WEBHOOK_URL || process.env.GUNDJATECH_WEBHOOK_URL || '').trim()
+            ),
             residents,
             invoices,
             accessLogs: accessRes.rows.map(mapAccessLog),
@@ -1991,6 +2062,83 @@ export function createKondoApiMiddleware({
           return;
         }
         writeJson(res, 200, { ok: true, id: result.deletedId });
+        return;
+      }
+
+      // 9e-0. GundjaTech Leads / Solicitações (TENANT_ADMIN only)
+      if (method === 'GET' && pathname === '/leads') {
+        if (!canPerformAction(session.role, 'view_audit')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode consultar solicitações.' });
+          return;
+        }
+        const rows = await withRlsTransaction(session, async (client) => {
+          await ensureLeadsTable(client);
+          const q = await client.query('SELECT * FROM leads ORDER BY created_at DESC LIMIT 200');
+          return q.rows;
+        }, pool);
+        writeJson(res, 200, {
+          leads: rows.map(mapLead),
+          gundjaTechWebhookConfigured: Boolean(
+            String(env.GUNDJATECH_WEBHOOK_URL || process.env.GUNDJATECH_WEBHOOK_URL || '').trim()
+          ),
+        });
+        return;
+      }
+
+      const leadStatusMatch = pathname.match(/^\/leads\/([^/]+)\/status$/);
+      if (method === 'PATCH' && leadStatusMatch) {
+        if (!canPerformAction(session.role, 'view_audit')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode atualizar solicitações.' });
+          return;
+        }
+        const leadId = leadStatusMatch[1];
+        const body = await readJsonBody(req);
+        const allowedStatuses = ['Novo', 'Em contacto', 'Qualificado', 'Concluído', 'Arquivado'];
+        const status = String(body.status || '').trim();
+        if (!allowedStatuses.includes(status)) {
+          writeJson(res, 400, { error: 'Estado de solicitação inválido.' });
+          return;
+        }
+        const notes = body.notes !== undefined ? String(body.notes || '').trim().slice(0, 400) : null;
+        const updated = await withRlsTransaction(session, async (client) => {
+          await ensureLeadsTable(client);
+          const cur = await client.query('SELECT * FROM leads WHERE id = $1', [leadId]);
+          if (!cur.rows[0]) return null;
+          const nextNotes = notes !== null ? notes : cur.rows[0].notes || '';
+          const upd = await client.query(
+            'UPDATE leads SET status = $1, notes = $2 WHERE id = $3 RETURNING *',
+            [status, nextNotes, leadId]
+          );
+          await writeAuditLog(client, session, 'UPDATE_LEAD_STATUS', 'leads', leadId, { status });
+          return mapLead(upd.rows[0]);
+        }, pool);
+        if (!updated) {
+          writeJson(res, 404, { error: 'Solicitação não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { lead: updated });
+        return;
+      }
+
+      const leadDelMatch = pathname.match(/^\/leads\/([^/]+)$/);
+      if (method === 'DELETE' && leadDelMatch) {
+        if (!canPerformAction(session.role, 'view_audit')) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode remover solicitações.' });
+          return;
+        }
+        const leadId = leadDelMatch[1];
+        const deleted = await withRlsTransaction(session, async (client) => {
+          await ensureLeadsTable(client);
+          const del = await client.query('DELETE FROM leads WHERE id = $1 RETURNING id', [leadId]);
+          if (!del.rows[0]) return false;
+          await writeAuditLog(client, session, 'DELETE_LEAD', 'leads', leadId, {});
+          return true;
+        }, pool);
+        if (!deleted) {
+          writeJson(res, 404, { error: 'Solicitação não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { ok: true, id: leadId });
         return;
       }
 

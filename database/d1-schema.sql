@@ -271,6 +271,8 @@ CREATE TABLE IF NOT EXISTS leads (
   phone TEXT NOT NULL,
   role_title TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'landing_modal',
+  status TEXT NOT NULL DEFAULT 'Novo',
+  notes TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

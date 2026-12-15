@@ -7,6 +7,7 @@ import {
   CreditCard,
   Globe,
   Home,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -35,6 +36,7 @@ const VIEW_META = {
   dashboard: { title: 'Visão Geral Executiva', subtitle: 'Monitorização em tempo real' },
   condominiums: { title: 'Carteira de Condomínios', subtitle: 'KONDO Admin • Arquitetura Multiempresa' },
   team: { title: 'Equipa & Acessos', subtitle: 'KONDO Admin • Síndicos, Portaria & Perfis' },
+  leads: { title: 'Solicitações GundjaTech', subtitle: 'Pedidos comerciais da Home & Canal Privacidade' },
   audit: { title: 'Registo de Auditoria', subtitle: 'KONDO Admin • Rastreabilidade & Segurança' },
   residents: { title: 'Unidades & Moradores', subtitle: 'Registo sincronizado do condomínio' },
   finance: { title: 'Finanças & Cobranças (Kz)', subtitle: 'KONDO Pay • Multicaixa Express & Balancete' },
@@ -88,6 +90,7 @@ function getPrimaryAction(roleId, activeTab) {
     operations: { label: 'Nova Manutenção', modal: 'ticket' },
     community_hub: null,
     services: { label: 'Nova Ordem', modal: 'ticket' },
+    leads: null,
     audit: null,
   };
   return activeTab in adminMap ? adminMap[activeTab] : adminMap.dashboard;
@@ -111,6 +114,7 @@ export function AdminShell({
     activeOrgCondominiums,
     teamUsers,
     auditLogs,
+    leads,
     activeCondo,
     activeRole,
     roleConfig,
@@ -635,6 +639,21 @@ export function AdminShell({
                       <UserCog size={17} />
                       <span>Equipa &amp; Acessos</span>
                       {teamUsers.length > 0 && <span className="ka-nav-pill">{teamUsers.length}</span>}
+                    </button>
+                  )}
+                  {canSee('leads') && (
+                    <button
+                      type="button"
+                      className={`ka-nav-btn${activeTab === 'leads' ? ' active' : ''}`}
+                      onClick={() => handleNav('leads')}
+                    >
+                      <Inbox size={17} />
+                      <span>Solicitações</span>
+                      {(leads || []).filter((l) => (l.status || 'Novo') === 'Novo').length > 0 && (
+                        <span className="ka-nav-pill">
+                          {(leads || []).filter((l) => (l.status || 'Novo') === 'Novo').length}
+                        </span>
+                      )}
                     </button>
                   )}
                   {canSee('audit') && (

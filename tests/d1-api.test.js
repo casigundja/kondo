@@ -1227,4 +1227,78 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
     );
     assert.equal(blockedArch.statusCode, 409);
   });
+
+  it('lista, atualiza estado e remove Solicitacoes (GundjaTech) apenas para TENANT_ADMIN', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+    let createdLeadId = null;
+
+    try {
+      const leadRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/public/leads',
+          body: {
+            name: 'Cliente Comercial GundjaTech',
+            email: `comercial_${Date.now()}@empresa.ao`,
+            phone: '+244 923 555 666',
+            roleTitle: 'Administradora',
+            source: 'landing_modal',
+          },
+        }),
+        leadRes
+      );
+      assert.equal(leadRes.statusCode, 201);
+      createdLeadId = leadRes.json.id;
+
+      // Síndico NÃO pode aceder a /leads (403)
+      const synLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'sindico@atlanticosul.co.ao', password: 'kondo123' } }),
+        synLogin
+      );
+      const synCookie = String(synLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const forbiddenLeads = mockRes();
+      await mw(mockReq({ method: 'GET', url: '/leads', headers: { cookie: synCookie } }), forbiddenLeads);
+      assert.equal(forbiddenLeads.statusCode, 403);
+
+      // Admin lista, atualiza estado e remove
+      const adminLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+        adminLogin
+      );
+      const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const listRes = mockRes();
+      await mw(mockReq({ method: 'GET', url: '/leads', headers: { cookie: adminCookie } }), listRes);
+      assert.equal(listRes.statusCode, 200);
+      assert.ok(listRes.json.leads.some((l) => l.id === createdLeadId));
+
+      const patchRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: `/leads/${createdLeadId}/status`,
+          headers: { cookie: adminCookie },
+          body: { status: 'Em contacto' },
+        }),
+        patchRes
+      );
+      assert.equal(patchRes.statusCode, 200);
+      assert.equal(patchRes.json.lead.status, 'Em contacto');
+
+      const delRes = mockRes();
+      await mw(
+        mockReq({ method: 'DELETE', url: `/leads/${createdLeadId}`, headers: { cookie: adminCookie } }),
+        delRes
+      );
+      assert.equal(delRes.statusCode, 200);
+      createdLeadId = null;
+    } finally {
+      if (createdLeadId) await pool.query('DELETE FROM leads WHERE id = $1', [createdLeadId]).catch(() => {});
+    }
+  });
 });

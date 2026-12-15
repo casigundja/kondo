@@ -1364,7 +1364,6 @@ export function DesktopView({ v }) {
                 <a href="#marketplace">Marketplace</a>
                 <a href="#desafios">Um só KONDO</a>
                 <a href="#numeros">Resultados</a>
-                <a href="/demo">Ver apresentação</a>
               </nav>
             </div>
 
@@ -1374,7 +1373,7 @@ export function DesktopView({ v }) {
                 KONDO — Gestão Inteligente de Comunidades. Plataforma multiempresa com Admin, Síndico, Morador, Pay, Access e Services.
               </p>
               <a href="#" onClick={v.openModal} className="lk" style={{ marginTop: '18px' }}>
-                Agendar demonstração em Luanda
+                Agendar demonstração
                 <svg className="ic" width="18" height="18" viewBox="0 0 24 24" style={{ strokeWidth: '1.75' }} aria-hidden="true">
                   <path d="M7 7h10v10" /><path d="M7 17 17 7" />
                 </svg>
