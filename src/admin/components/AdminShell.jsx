@@ -33,6 +33,7 @@ import { getInitials } from '../auth/accounts';
 import { useKondoStore } from '../store/useKondoStore';
 
 const VIEW_META = {
+  organizations: { title: 'Administradoras (Tenants)', subtitle: 'GundjaTech Super Admin • Gestão Multi-Empresa' },
   dashboard: { title: 'Visão Geral Executiva', subtitle: 'Monitorização em tempo real' },
   condominiums: { title: 'Carteira de Condomínios', subtitle: 'KONDO Admin • Arquitetura Multiempresa' },
   team: { title: 'Equipa & Acessos', subtitle: 'KONDO Admin • Síndicos, Portaria & Perfis' },
@@ -81,6 +82,7 @@ function getPrimaryAction(roleId, activeTab) {
   }
 
   const adminMap = {
+    organizations: null,
     dashboard: { label: 'Nova Cobrança Kz', modal: 'invoice' },
     condominiums: { label: 'Novo Condomínio', modal: 'condo' },
     team: { label: 'Novo Síndico / Equipa', modal: 'team_user' },
@@ -607,8 +609,23 @@ export function AdminShell({
               {(canSee('dashboard') || canSee('condominiums')) && (
                 <div className="ka-nav-sec">
                   <span className="ka-nav-title">
-                    {activeRole === 'TENANT_ADMIN' ? 'KONDO Admin' : 'KONDO Síndico'}
+                    {activeRole === 'SUPER_ADMIN'
+                      ? 'GundjaTech • Super Admin'
+                      : activeRole === 'TENANT_ADMIN'
+                      ? 'KONDO Admin'
+                      : 'KONDO Síndico'}
                   </span>
+                  {canSee('organizations') && (
+                    <button
+                      type="button"
+                      className={`ka-nav-btn${activeTab === 'organizations' ? ' active' : ''}`}
+                      onClick={() => handleNav('organizations')}
+                    >
+                      <Globe size={17} />
+                      <span>Administradoras</span>
+                      <span className="ka-nav-pill">{organizations.length}</span>
+                    </button>
+                  )}
                   {canSee('dashboard') && (
                     <button
                       type="button"
@@ -905,8 +922,8 @@ export function AdminShell({
         </header>
 
         <main className="ka-content">
-          {activeCondo ? (
-            <div key={`${activeTab}-${activeCondo.id}`} className="ka-view-stage">
+          {activeCondo || activeTab === 'organizations' || activeTab === 'leads' ? (
+            <div key={`${activeTab}-${activeCondo?.id || activeOrg?.id || 'global'}`} className="ka-view-stage">
               {children}
             </div>
           ) : (

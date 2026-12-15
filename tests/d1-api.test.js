@@ -1301,4 +1301,102 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       if (createdLeadId) await pool.query('DELETE FROM leads WHERE id = $1', [createdLeadId]).catch(() => {});
     }
   });
+
+  it('permite apenas SUPER_ADMIN (GundjaTech) gerir Administradoras (Tenants) e bloqueia TENANT_ADMIN com 403', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+    let createdOrgId = null;
+
+    try {
+      // 1. TENANT_ADMIN NAO pode criar nova Administradora (403)
+      const tenantLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+        tenantLogin
+      );
+      const tenantCookie = String(tenantLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const forbiddenOrg = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/organizations',
+          headers: { cookie: tenantCookie },
+          body: { name: 'Tentativa Invalida', nif: '5499999999', email: 'inv@test.ao' },
+        }),
+        forbiddenOrg
+      );
+      assert.equal(forbiddenOrg.statusCode, 403);
+
+      // 2. SUPER_ADMIN autentica e ve TODAS as organizacoes no /bootstrap
+      const superLogin = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'superadmin@kondo.co.ao', password: 'kondo123' } }),
+        superLogin
+      );
+      assert.equal(superLogin.statusCode, 200);
+      assert.equal(superLogin.json.user.role, 'SUPER_ADMIN');
+      const superCookie = String(superLogin.headers['set-cookie'] || '').split(';')[0];
+
+      const superBoot = mockRes();
+      await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie: superCookie } }), superBoot);
+      assert.equal(superBoot.statusCode, 200);
+      assert.ok(superBoot.json.organizations.length >= 2, 'Super Admin deve ver todas as administradoras');
+
+      // 3. SUPER_ADMIN cria nova Administradora + 1o Condominio + 1o Admin
+      const ts = Date.now();
+      const createOrg = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/organizations',
+          headers: { cookie: superCookie },
+          body: {
+            name: `Benguela Gestão Teste ${ts}`,
+            nif: `548${String(ts).slice(-7)}`,
+            city: 'Benguela',
+            email: `gestao_${ts}@benguela.co.ao`,
+            phone: '+244 923 700 800',
+            plan: 'KONDO Pro Multi-Condomínio',
+            firstCondoName: 'Residencial Lobito Sul',
+            firstCondoCode: 'RLS-01',
+            adminEmail: `admin_${ts}@benguela.co.ao`,
+            adminPassword: 'senha123',
+          },
+        }),
+        createOrg
+      );
+      assert.equal(createOrg.statusCode, 201);
+      createdOrgId = createOrg.json.organization.id;
+      assert.ok(createOrg.json.condominium?.id);
+      assert.equal(createOrg.json.adminUser?.role, 'TENANT_ADMIN');
+
+      // 4. SUPER_ADMIN edita o plano da Administradora
+      const patchOrg = mockRes();
+      await mw(
+        mockReq({
+          method: 'PATCH',
+          url: `/organizations/${createdOrgId}`,
+          headers: { cookie: superCookie },
+          body: {
+            name: createOrg.json.organization.name,
+            nif: createOrg.json.organization.nif,
+            city: 'Lobito',
+            email: createOrg.json.organization.email,
+            phone: '+244 923 700 800',
+            plan: 'KONDO Enterprise Multi-Condomínio',
+          },
+        }),
+        patchOrg
+      );
+      assert.equal(patchOrg.statusCode, 200);
+      assert.equal(patchOrg.json.organization.city, 'Lobito');
+      assert.equal(patchOrg.json.organization.plan, 'KONDO Enterprise Multi-Condomínio');
+    } finally {
+      if (createdOrgId) {
+        await pool.query('DELETE FROM audit_logs WHERE entity_id = $1', [createdOrgId]).catch(() => {});
+        await pool.query('DELETE FROM organizations WHERE id = $1', [createdOrgId]).catch(() => {});
+      }
+    }
+  });
 });

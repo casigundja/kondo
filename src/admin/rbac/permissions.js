@@ -33,6 +33,8 @@ export function canPerformAction(roleId, action, context = {}) {
   const cfg = getRoleConfig(roleId);
 
   switch (action) {
+    case 'manage_tenants':
+      return Boolean(cfg.canManageTenants);
     case 'switch_org':
       return cfg.canSwitchOrg;
     case 'switch_condo':
@@ -62,11 +64,11 @@ export function canPerformAction(roleId, action, context = {}) {
     case 'emit_batch_billing':
       return cfg.canEmitBatchBilling;
     case 'create_invoice':
-      return roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
+      return roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
     case 'refund_invoice':
       return cfg.canRefundInvoice;
     case 'pay_invoice': {
-      if (roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER') return true;
+      if (roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER') return true;
       if (roleId === 'RESIDENT_OWNER') {
         const { invoice, activeResident } = context;
         if (!invoice || !activeResident) return false;
@@ -88,7 +90,7 @@ export function canPerformAction(roleId, action, context = {}) {
     case 'create_announcement':
       return cfg.canCreateAnnouncement;
     case 'request_service':
-      return roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
+      return roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
     case 'cycle_ticket':
       return roleId !== 'RESIDENT_OWNER';
     case 'create_ticket':

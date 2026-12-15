@@ -4,6 +4,30 @@
  */
 
 export const KONDO_ROLES = {
+  SUPER_ADMIN: {
+    id: 'SUPER_ADMIN',
+    product: 'GundjaTech • KONDO',
+    label: 'Super Admin da Plataforma (GundjaTech)',
+    shortLabel: 'SUPER ADMIN',
+    badgeColor: '#142B4A',
+    accentColor: '#42B8A5',
+    description: 'Controlo total do ecossistema KONDO: regista novas Administradoras (Tenants), gere planos, solicitações e acede a qualquer carteira.',
+    canManageTenants: true,
+    canSwitchOrg: true,
+    canSwitchCondo: true,
+    canCreateCondo: true,
+    canToggleModules: true,
+    canManageTeam: true,
+    canViewAudit: true,
+    canEmitBatchBilling: true,
+    canRefundInvoice: true,
+    canApproveReservations: true,
+    canCreateAnnouncement: true,
+    canManageBiometrics: true,
+    canOperateGate: true,
+    defaultTab: 'organizations',
+    allowedTabs: ['organizations', 'leads', 'dashboard', 'condominiums', 'team', 'residents', 'finance', 'access', 'operations', 'community_hub', 'services', 'audit'],
+  },
   TENANT_ADMIN: {
     id: 'TENANT_ADMIN',
     product: 'KONDO Admin',

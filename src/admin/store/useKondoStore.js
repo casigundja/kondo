@@ -482,6 +482,85 @@ export function KondoStoreProvider({ children }) {
     return { ok: true };
   }, [dbMode, state.activeRole, notify]);
 
+  const addOrganization = useCallback(
+    async (payload) => {
+      if (!canPerformAction(state.activeRole, 'manage_tenants')) {
+        return { ok: false, error: 'Apenas o Super Admin KONDO (GundjaTech) pode criar administradoras.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createOrganization(payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao registar administradora.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const { organization, condominium, adminUser } = res.data;
+        setState((cur) => ({
+          ...cur,
+          organizations: [organization, ...cur.organizations],
+          condominiums: condominium ? [...cur.condominiums, condominium] : cur.condominiums,
+          teamUsers: adminUser ? [adminUser, ...cur.teamUsers] : cur.teamUsers,
+          activeOrgId: organization.id,
+          activeCondoId: condominium?.id || cur.activeCondoId,
+        }));
+        notify(
+          `Administradora "${organization.name}" criada no Cloudflare D1${adminUser ? ` com login ${adminUser.email}` : ''}.`
+        );
+        return { ok: true, organization, condominium, adminUser };
+      }
+      const newOrg = {
+        id: `org_${Date.now()}`,
+        slug: String(payload.name || 'tenant').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        name: payload.name.trim(),
+        nif: payload.nif.trim(),
+        city: payload.city?.trim() || 'Luanda',
+        email: payload.email.trim().toLowerCase(),
+        phone: payload.phone?.trim() || '+244 923 000 000',
+        plan: payload.plan || 'KONDO Enterprise Multi-Condomínio',
+      };
+      setState((cur) => ({
+        ...cur,
+        organizations: [newOrg, ...cur.organizations],
+        activeOrgId: newOrg.id,
+      }));
+      notify(`Administradora "${newOrg.name}" criada.`);
+      return { ok: true, organization: newOrg };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const updateOrganization = useCallback(
+    async (orgId, payload) => {
+      if (!canPerformAction(state.activeRole, 'manage_tenants')) {
+        return { ok: false, error: 'Apenas o Super Admin KONDO (GundjaTech) pode editar administradoras.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.updateOrganization(orgId, payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao atualizar administradora.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
+        }
+        const updated = res.data.organization;
+        setState((cur) => ({
+          ...cur,
+          organizations: cur.organizations.map((o) => (o.id === orgId ? updated : o)),
+        }));
+        notify(`Administradora "${updated.name}" atualizada no Cloudflare D1.`);
+        return { ok: true, organization: updated };
+      }
+      setState((cur) => ({
+        ...cur,
+        organizations: cur.organizations.map((o) =>
+          o.id === orgId ? { ...o, ...payload } : o
+        ),
+      }));
+      notify('Administradora atualizada.');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
   const refreshLeads = useCallback(async () => {
     if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
     if (dbMode === 'd1') {
@@ -2111,6 +2190,8 @@ export function KondoStoreProvider({ children }) {
       deleteCondominium,
       toggleCondoModule,
       refreshAuditLogs,
+      addOrganization,
+      updateOrganization,
       refreshLeads,
       updateLeadStatus,
       deleteLead,
@@ -2189,6 +2270,8 @@ export function KondoStoreProvider({ children }) {
       deleteCondominium,
       toggleCondoModule,
       refreshAuditLogs,
+      addOrganization,
+      updateOrganization,
       refreshLeads,
       updateLeadStatus,
       deleteLead,

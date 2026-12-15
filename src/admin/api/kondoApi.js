@@ -79,6 +79,10 @@ export const kondoApi = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   bootstrap: () => request('/bootstrap'),
 
+  createOrganization: (payload) => request('/organizations', { method: 'POST', body: payload }),
+  updateOrganization: (orgId, payload) =>
+    request(`/organizations/${encodeURIComponent(orgId)}`, { method: 'PATCH', body: payload }),
+
   createCondominium: (payload) => request('/condominiums', { method: 'POST', body: payload }),
   updateCondominium: (condoId, payload, activeCondoId = '') =>
     request(`/condominiums/${encodeURIComponent(condoId)}`, { method: 'PATCH', body: payload, activeCondoId }),

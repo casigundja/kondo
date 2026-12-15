@@ -524,17 +524,20 @@ async function verifyCondoScope(client, session, condoId, { allowArchived = fals
     err.statusCode = 400;
     throw err;
   }
-  const condoRes = await client.query(
-    'SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2',
-    [condoId, session.organization_id]
-  );
+  const condoRes =
+    session.role === 'SUPER_ADMIN'
+      ? await client.query('SELECT * FROM condominiums WHERE id = $1', [condoId])
+      : await client.query('SELECT * FROM condominiums WHERE id = $1 AND organization_id = $2', [
+          condoId,
+          session.organization_id,
+        ]);
   const condo = condoRes.rows[0];
   if (!condo) {
     const err = new Error('Condomínio não encontrado nesta administradora.');
     err.statusCode = 404;
     throw err;
   }
-  if (session.role !== 'TENANT_ADMIN' && condo.id !== session.condominium_id) {
+  if (session.role !== 'SUPER_ADMIN' && session.role !== 'TENANT_ADMIN' && condo.id !== session.condominium_id) {
     const err = new Error('Sem permissão para operar neste condomínio.');
     err.statusCode = 403;
     throw err;
@@ -899,15 +902,20 @@ export function createKondoApiMiddleware({
       if (method === 'GET' && pathname === '/bootstrap') {
 
         const data = await withRlsTransaction(session, async (client) => {
-          const isAdmin = session.role === 'TENANT_ADMIN';
+          const isSuperAdmin = session.role === 'SUPER_ADMIN';
+          const isAdmin = isSuperAdmin || session.role === 'TENANT_ADMIN';
           const isResident = session.role === 'RESIDENT_OWNER';
           const isConcierge = session.role === 'STAFF_CONCIERGE';
 
-          const orgsRes = await client.query('SELECT * FROM organizations WHERE id = $1 ORDER BY name', [
-            session.organization_id,
-          ]);
+          const orgsRes = isSuperAdmin
+            ? await client.query('SELECT * FROM organizations ORDER BY created_at DESC')
+            : await client.query('SELECT * FROM organizations WHERE id = $1 ORDER BY name', [
+                session.organization_id,
+              ]);
 
-          const condosRes = isAdmin
+          const condosRes = isSuperAdmin
+            ? await client.query('SELECT * FROM condominiums ORDER BY created_at ASC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM condominiums WHERE organization_id = $1 ORDER BY created_at ASC',
                 [session.organization_id]
@@ -917,7 +925,9 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
-          const residentsRes = isAdmin
+          const residentsRes = isSuperAdmin
+            ? await client.query('SELECT * FROM residents ORDER BY created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM residents WHERE organization_id = $1 ORDER BY created_at DESC',
                 [session.organization_id]
@@ -934,6 +944,8 @@ export function createKondoApiMiddleware({
 
           const invoicesRes = isConcierge
             ? { rows: [] }
+            : isSuperAdmin
+            ? await client.query('SELECT * FROM invoices ORDER BY due_date DESC, created_at DESC')
             : isAdmin
             ? await client.query(
                 'SELECT * FROM invoices WHERE organization_id = $1 ORDER BY due_date DESC, created_at DESC',
@@ -949,7 +961,9 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
-          const accessRes = isAdmin
+          const accessRes = isSuperAdmin
+            ? await client.query('SELECT * FROM access_logs ORDER BY created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM access_logs WHERE organization_id = $1 ORDER BY created_at DESC',
                 [session.organization_id]
@@ -1140,6 +1154,166 @@ export function createKondoApiMiddleware({
         }, pool);
 
         writeJson(res, 200, data);
+        return;
+      }
+
+      // 7b. Super Admin (GundjaTech): Create & Edit Administradoras (Tenants)
+      if (method === 'POST' && pathname === '/organizations') {
+        if (!canPerformAction(session.role, 'manage_tenants')) {
+          writeJson(res, 403, { error: 'Apenas o Super Admin KONDO (GundjaTech) pode registar novas administradoras.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim().slice(0, 120);
+        const nif = String(body.nif || '').trim().slice(0, 40);
+        const city = String(body.city || 'Luanda').trim().slice(0, 80);
+        const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
+        const phone = String(body.phone || '').trim().slice(0, 40);
+        const plan = String(body.plan || 'KONDO Enterprise Multi-Condomínio').trim().slice(0, 80);
+
+        if (name.length < 2 || nif.length < 6 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          writeJson(res, 400, { error: 'Nome da administradora, NIF válido e e-mail institucional são obrigatórios.' });
+          return;
+        }
+
+        const adminEmail = String(body.adminEmail || '').trim().toLowerCase();
+        const adminPassword = String(body.adminPassword || '').trim();
+        const adminName = String(body.adminName || '').trim() || `Admin • ${name}`;
+        if (adminEmail && adminPassword.length < 6) {
+          writeJson(res, 400, { error: 'A palavra-passe inicial do Admin da administradora deve ter pelo menos 6 caracteres.' });
+          return;
+        }
+
+        const baseSlug = name
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 40) || 'administradora';
+        const slug = `${baseSlug}-${String(Date.now()).slice(-4)}`;
+
+        const created = await withRlsTransaction(session, async (client) => {
+          const dup = await client.query('SELECT id FROM organizations WHERE nif = $1', [nif]);
+          if (dup.rows[0]) {
+            const err = new Error(`Já existe uma administradora registada com o NIF "${nif}".`);
+            err.statusCode = 409;
+            throw err;
+          }
+
+          const orgIns = await client.query(
+            `INSERT INTO organizations (slug, name, nif, city, email, phone, plan)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [slug, name, nif, city, email, phone || '+244 923 000 000', plan]
+          );
+          const org = mapOrg(orgIns.rows[0]);
+
+          let firstCondo = null;
+          if (body.firstCondoName && String(body.firstCondoName).trim().length >= 2) {
+            const cName = String(body.firstCondoName).trim().slice(0, 120);
+            const cCode = String(body.firstCondoCode || 'KND-01').trim().toUpperCase().slice(0, 16);
+            const cLoc = String(body.firstCondoLocation || `${city} — Angola`).trim().slice(0, 120);
+            const cUnits = Math.max(1, Number(body.firstCondoUnits) || 60);
+            const cFee = Math.max(0, Number(body.firstCondoFeeKz) || 75000);
+            const cIns = await client.query(
+              `INSERT INTO condominiums (
+                organization_id, code, name, location, nif, total_units, occupied_units,
+                monthly_fee_kz, syndic_name, syndic_phone, multicaixa_entity
+              ) VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, $9, $10) RETURNING *`,
+              [
+                org.id,
+                cCode,
+                cName,
+                cLoc,
+                nif,
+                cUnits,
+                cFee,
+                adminName,
+                phone || '+244 923 000 000',
+                String(body.firstCondoEntity || '00500').replace(/\D/g, '').slice(0, 5) || '00500',
+              ]
+            );
+            firstCondo = mapCondo(cIns.rows[0]);
+          }
+
+          let adminUser = null;
+          if (adminEmail && adminPassword.length >= 6) {
+            const dupEmail = await client.query('SELECT id FROM user_profiles WHERE lower(email) = lower($1)', [adminEmail]);
+            if (dupEmail.rows[0]) {
+              const err = new Error(`O e-mail "${adminEmail}" já está em uso na plataforma.`);
+              err.statusCode = 409;
+              throw err;
+            }
+            const uIns = await client.query(
+              `INSERT INTO user_profiles (
+                organization_id, condominium_id, role, full_name, email, phone, job_title, password_hash, is_active
+              ) VALUES ($1, $2, 'TENANT_ADMIN', $3, $4, $5, $6, $7, 1) RETURNING *`,
+              [
+                org.id,
+                firstCondo?.id || null,
+                adminName,
+                adminEmail,
+                phone || '+244 923 000 000',
+                `Diretor • ${name}`,
+                hashPasswordScrypt(adminPassword),
+              ]
+            );
+            adminUser = mapTeamUser(uIns.rows[0]);
+          }
+
+          await writeAuditLog(client, session, 'CREATE_ORGANIZATION', 'organizations', org.id, {
+            name: org.name,
+            nif: org.nif,
+            plan: org.plan,
+            withCondo: Boolean(firstCondo),
+            withAdmin: Boolean(adminUser),
+          });
+          return { organization: org, condominium: firstCondo, adminUser };
+        }, pool);
+
+        writeJson(res, 201, created);
+        return;
+      }
+
+      const orgItemMatch = pathname.match(/^\/organizations\/([^/]+)$/);
+      if (method === 'PATCH' && orgItemMatch) {
+        if (!canPerformAction(session.role, 'manage_tenants')) {
+          writeJson(res, 403, { error: 'Apenas o Super Admin KONDO (GundjaTech) pode editar administradoras.' });
+          return;
+        }
+        const orgId = orgItemMatch[1];
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim().slice(0, 120);
+        const nif = String(body.nif || '').trim().slice(0, 40);
+        const city = String(body.city || 'Luanda').trim().slice(0, 80);
+        const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
+        const phone = String(body.phone || '').trim().slice(0, 40);
+        const plan = String(body.plan || 'KONDO Enterprise Multi-Condomínio').trim().slice(0, 80);
+
+        if (name.length < 2 || nif.length < 6 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          writeJson(res, 400, { error: 'Nome, NIF válido e e-mail institucional são obrigatórios.' });
+          return;
+        }
+
+        const updated = await withRlsTransaction(session, async (client) => {
+          const upd = await client.query(
+            `UPDATE organizations
+                SET name = $1, nif = $2, city = $3, email = $4, phone = $5, plan = $6, updated_at = datetime('now')
+              WHERE id = $7
+              RETURNING *`,
+            [name, nif, city, email, phone, plan, orgId]
+          );
+          if (!upd.rows[0]) return null;
+          await writeAuditLog(client, session, 'UPDATE_ORGANIZATION', 'organizations', orgId, { name, plan });
+          return mapOrg(upd.rows[0]);
+        }, pool);
+
+        if (!updated) {
+          writeJson(res, 404, { error: 'Administradora não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { organization: updated });
         return;
       }
 

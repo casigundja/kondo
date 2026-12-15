@@ -9,6 +9,17 @@ const DEMO_PASSWORD = 'kondo123';
 
 const SEED_STAFF_USERS = [
   {
+    id: '55555555-5555-4555-8555-555555555500',
+    org: '11111111-1111-4111-8111-111111111101',
+    condo: null,
+    res: null,
+    role: 'SUPER_ADMIN',
+    name: 'Casimiro Gundja (GundjaTech)',
+    email: 'superadmin@kondo.co.ao',
+    phone: '+244 923 410 001',
+    title: 'Super Admin KONDO • Dono da Plataforma',
+  },
+  {
     id: '55555555-5555-4555-8555-555555555501',
     org: '11111111-1111-4111-8111-111111111101',
     condo: '22222222-2222-4222-8222-222222222201',

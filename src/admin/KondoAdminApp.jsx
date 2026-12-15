@@ -10,6 +10,7 @@ import { DashboardView } from './views/DashboardView';
 import { FinancePayView } from './views/FinancePayView';
 import { LeadsRequestsView } from './views/LeadsRequestsView';
 import { OperationsView } from './views/OperationsView';
+import { OrganizationsView } from './views/OrganizationsView';
 import { ResidentPortalView } from './views/ResidentPortalView';
 import { ResidentsView } from './views/ResidentsView';
 import { ServicesView } from './views/ServicesView';
@@ -98,6 +99,9 @@ export function KondoAdminApp({ onLogout }) {
 
     return (
       <>
+        {activeTab === 'organizations' && (
+          <OrganizationsView searchQuery={searchQuery} onNavigate={setSelectedTab} />
+        )}
         {activeTab === 'dashboard' && (
           <DashboardView onNavigate={setSelectedTab} onOpenModal={openModal} />
         )}
