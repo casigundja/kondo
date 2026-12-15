@@ -222,10 +222,97 @@ function AppRouter() {
   );
 }
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err) {
+    const msg = String(err?.message || '');
+    const isChunkErr =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('Loading chunk');
+    if (isChunkErr && typeof window !== 'undefined') {
+      try {
+        const key = 'kondo_chunk_reload_once';
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, '1');
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '14px',
+            padding: '24px',
+            background: '#F4F7FA',
+            color: '#142B4A',
+            fontFamily: '"Manrope", system-ui, sans-serif',
+            textAlign: 'center',
+          }}
+        >
+          <strong style={{ fontSize: '18px' }}>A plataforma KONDO foi atualizada</strong>
+          <p style={{ fontSize: '14px', color: '#536379', maxWidth: '380px', margin: 0 }}>
+            Recarregue a página para carregar a versão mais recente com segurança.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{
+              height: '42px',
+              padding: '0 20px',
+              borderRadius: '10px',
+              border: 0,
+              background: '#167C80',
+              color: '#FFFFFF',
+              fontFamily: 'inherit',
+              fontSize: '13.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Recarregar KONDO
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
+  useEffect(() => {
+    const onPreloadErr = (e) => {
+      e.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener('vite:preloadError', onPreloadErr);
+    return () => window.removeEventListener('vite:preloadError', onPreloadErr);
+  }, []);
+
   return (
-    <KondoStoreProvider>
-      <AppRouter />
-    </KondoStoreProvider>
+    <AppErrorBoundary>
+      <KondoStoreProvider>
+        <AppRouter />
+      </KondoStoreProvider>
+    </AppErrorBoundary>
   );
 }
