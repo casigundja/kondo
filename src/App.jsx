@@ -165,6 +165,7 @@ function AppRouter() {
       )}
       {!embedded && effectiveRoute !== 'demo' && (
         <KondoAiChatWidget
+          key={sessionUser?.id || 'guest'}
           route={effectiveRoute}
           onOpenAdmin={sessionUser ? openAdmin : openLogin}
           onOpenSite={openSite}

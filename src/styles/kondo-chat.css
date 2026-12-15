@@ -672,14 +672,31 @@
   color: #f1f6fc;
 }
 
-[data-kondo-theme="dark"] .kc-msgs {
+[data-kondo-theme="dark"] .kc-grid-btn {
+  background: #162842;
+  border-color: #2b486f;
+  color: #d2deec;
+}
+
+[data-kondo-theme="dark"] .kc-grid-btn:hover {
+  background: #1e3554;
+  border-color: #42b8a5;
+  color: #42b8a5;
+}
+
+[data-kondo-theme="dark"] .kc-messages {
   background: #0b1729;
 }
 
-[data-kondo-theme="dark"] .kc-bubble.bot {
+[data-kondo-theme="dark"] .kc-msg-row.ai .kc-bubble,
+[data-kondo-theme="dark"] .kc-typing {
   background: #162842;
   border-color: #264268;
   color: #e4eef9;
+}
+
+[data-kondo-theme="dark"] .kc-msg-row.ai .kc-msg-time {
+  color: #98afc9;
 }
 
 [data-kondo-theme="dark"] .kc-thread:hover,
@@ -697,23 +714,23 @@
   color: #98afc9;
 }
 
-[data-kondo-theme="dark"] .kc-input {
+[data-kondo-theme="dark"] .kc-composer input {
   background: #162842;
   border-color: #2b486f;
   color: #f1f6fc;
 }
 
-[data-kondo-theme="dark"] .kc-input::placeholder {
+[data-kondo-theme="dark"] .kc-composer input::placeholder {
   color: #748ca8;
 }
 
-[data-kondo-theme="dark"] .kc-quick-chip {
-  background: #162842;
-  border-color: #264268;
+[data-kondo-theme="dark"] .kc-action-btn {
+  background: rgba(66, 184, 165, 0.16);
+  border-color: rgba(66, 184, 165, 0.45);
   color: #5fd3c3;
 }
 
-[data-kondo-theme="dark"] .kc-quick-chip:hover {
-  background: #1e3554;
-  border-color: #42b8a5;
+[data-kondo-theme="dark"] .kc-action-btn:hover {
+  background: #167c80;
+  color: #ffffff;
 }

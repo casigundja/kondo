@@ -6,25 +6,6 @@
  */
 
 const ADMIN_STORAGE_KEY = 'kondo_admin_state_v2';
-const SESSION_KEY_STORAGE = 'kondo_ai_runtime_key';
-
-export function getRuntimeApiKey() {
-  try {
-    return window.sessionStorage.getItem(SESSION_KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setRuntimeApiKey(key) {
-  try {
-    const clean = String(key || '').trim();
-    if (clean) window.sessionStorage.setItem(SESSION_KEY_STORAGE, clean);
-    else window.sessionStorage.removeItem(SESSION_KEY_STORAGE);
-  } catch {
-    // ignore storage errors
-  }
-}
 
 /**
  * Função pura e testável que gera apenas o snapshot autorizado para o perfil autenticado.
@@ -325,29 +306,31 @@ export function buildLiveConversationalFallback(userMessage, history, route, sna
 
 export async function sendLiveMessageToKondoAi(userMessage, history, route) {
   const snapshot = readLiveCondoSnapshot(route);
-  const runtimeKey = getRuntimeApiKey();
 
   const wireMessages = [
     ...history.map((m) => ({ sender: m.sender, text: m.text })),
     { sender: 'user', text: userMessage },
   ];
 
-  // 1. Call local Vite / backend endpoint (/api/kondo-ai) for live Gemini / OpenAI LLM
+  // 1. Call backend endpoint (/api/kondo-ai) for live Gemini / OpenAI LLM
   try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (runtimeKey) {
-      headers['x-kondo-ai-key'] = runtimeKey;
-      headers['x-kondo-ai-provider'] = runtimeKey.startsWith('sk-') ? 'openai' : 'gemini';
-    }
-
     const res = await fetch('/api/kondo-ai', {
       method: 'POST',
-      headers,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: wireMessages,
         context: { route, snapshot },
       }),
     });
+
+    if (res.status === 429) {
+      const data = await res.json().catch(() => ({}));
+      return {
+        text: data?.error || 'Enviou demasiadas mensagens em pouco tempo. Aguarde alguns segundos e tente novamente.',
+        provider: 'local',
+        action: null,
+      };
+    }
 
     if (res.ok) {
       const data = await res.json();

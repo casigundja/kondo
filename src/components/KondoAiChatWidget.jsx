@@ -135,6 +135,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
   const [streamingText, setStreamingText] = useState('');
+  const [busyThreadId, setBusyThreadId] = useState(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [dockPos, setDockPos] = useState(loadDockPos);
   const [isDragging, setIsDragging] = useState(false);
@@ -328,9 +329,9 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
 
     const msgs = activeThread.messages || [];
     const last = msgs[msgs.length - 1];
-    // Fire check-in once after visitor interacted at least once OR opened the chat and went idle
-    if (!last || last.sender !== 'ai' || activeThread.checkedIn) return undefined;
-    if (!open && msgs.length <= 1) return undefined;
+    // Only fire inactivity check-in if the visitor has already sent at least one message
+    const hasUserInteracted = msgs.some((m) => m.sender === 'user');
+    if (!last || last.sender !== 'ai' || activeThread.checkedIn || !hasUserInteracted) return undefined;
 
     const targetId = activeThread.id;
     idleTimerRef.current = setTimeout(() => {
@@ -485,19 +486,25 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
       )
     );
     setNowTick(now);
+    setBusyThreadId(targetId);
     setTyping(true);
 
-    const [reply] = await Promise.all([
-      sendLiveMessageToKondoAi(text, historySnapshot, route),
-      new Promise((resolve) => setTimeout(resolve, 420)),
-    ]);
+    try {
+      const [reply] = await Promise.all([
+        sendLiveMessageToKondoAi(text, historySnapshot, route),
+        new Promise((resolve) => setTimeout(resolve, 420)),
+      ]);
 
-    if (reply.provider === 'gemini' || reply.provider === 'openai') {
-      setLiveProvider(reply.provider);
+      if (reply.provider === 'gemini' || reply.provider === 'openai') {
+        setLiveProvider(reply.provider);
+      }
+
+      setTyping(false);
+      await streamIntoThread(targetId, reply);
+    } finally {
+      setTyping(false);
+      setBusyThreadId(null);
     }
-
-    setTyping(false);
-    await streamIntoThread(targetId, reply);
   };
 
   const handleBubbleAction = (action) => {
@@ -600,10 +607,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
                 <button
                   type="button"
                   className="kc-icon-btn"
-                  onClick={() => {
-                    setKeyConfigOpen(false);
-                    setScreen('list');
-                  }}
+                  onClick={() => setScreen('list')}
                   aria-label="Voltar para Seus chats"
                   title="Seus chats"
                 >
@@ -739,7 +743,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
                   </div>
                 ))}
 
-                {typing && (
+                {typing && busyThreadId === activeThread.id && (
                   <div className="kc-msg-row ai">
                     <span className="kc-avatar kc-avatar-sm">
                       <KondoAvatarSvg size={17} />
@@ -752,7 +756,7 @@ export function KondoAiChatWidget({ route = 'site', onOpenAdmin, onOpenSite }) {
                   </div>
                 )}
 
-                {streamingText && (
+                {streamingText && busyThreadId === activeThread.id && (
                   <div className="kc-msg-row ai">
                     <span className="kc-avatar kc-avatar-sm">
                       <KondoAvatarSvg size={17} />
