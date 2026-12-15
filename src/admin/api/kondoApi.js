@@ -5,6 +5,11 @@
  */
 
 const NATIVE_TOKEN_KEY = 'kondo_native_token_v1';
+let activeOrgHeader = '';
+
+export function setApiActiveOrg(orgId) {
+  activeOrgHeader = String(orgId || '').trim();
+}
 
 export function getApiBaseUrl() {
   const configured =
@@ -44,6 +49,9 @@ async function request(path, { method = 'GET', body, activeCondoId = '' } = {}) 
   };
   if (activeCondoId) {
     opts.headers['X-Kondo-Active-Condo'] = String(activeCondoId);
+  }
+  if (activeOrgHeader) {
+    opts.headers['X-Kondo-Active-Org'] = activeOrgHeader;
   }
   if (nativeMode) {
     opts.headers['X-Kondo-Client'] = 'native';

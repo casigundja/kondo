@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { kondoApi } from '../api/kondoApi.js';
+import { kondoApi, setApiActiveOrg } from '../api/kondoApi.js';
 import {
   DEMO_PASSWORD,
   hashPasswordSync,
@@ -130,9 +130,14 @@ export function KondoStoreProvider({ children }) {
       providers: d.providers?.length ? d.providers : cur.providers,
       sessionUser: d.sessionUser || null,
       activeRole: d.sessionUser?.role || cur.activeRole,
-      activeOrgId: d.sessionUser?.organization_id || d.organizations?.[0]?.id || cur.activeOrgId,
+      activeOrgId:
+        d.sessionUser?.role === 'SUPER_ADMIN' &&
+        d.organizations?.some((o) => o.id === cur.activeOrgId)
+          ? cur.activeOrgId
+          : d.sessionUser?.organization_id || d.organizations?.[0]?.id || cur.activeOrgId,
       activeCondoId:
-        d.condominiums?.some((c) => c.id === cur.activeCondoId) && d.sessionUser?.role === 'TENANT_ADMIN'
+        d.condominiums?.some((c) => c.id === cur.activeCondoId) &&
+        (d.sessionUser?.role === 'TENANT_ADMIN' || d.sessionUser?.role === 'SUPER_ADMIN')
           ? cur.activeCondoId
           : d.sessionUser?.condominium_id || d.condominiums?.[0]?.id || cur.activeCondoId,
       activeResidentId: d.sessionUser?.resident_id || d.residents?.[0]?.id || cur.activeResidentId,
@@ -196,6 +201,11 @@ export function KondoStoreProvider({ children }) {
     () => state.organizations.find((o) => o.id === state.activeOrgId) || state.organizations[0],
     [state.organizations, state.activeOrgId]
   );
+
+  // Sincroniza cabeçalho X-Kondo-Active-Org para SUPER_ADMIN operar em qualquer Administradora
+  useEffect(() => {
+    setApiActiveOrg(state.activeRole === 'SUPER_ADMIN' ? activeOrg?.id || '' : '');
+  }, [state.activeRole, activeOrg?.id]);
 
   const orgCondominiums = useMemo(
     () => state.condominiums.filter((c) => c.organization_id === activeOrg.id),
@@ -318,10 +328,29 @@ export function KondoStoreProvider({ children }) {
     [state.documents, activeOrg.id, activeCondo]
   );
 
+  const scopedTeamUsers = useMemo(
+    () =>
+      activeOrg
+        ? (state.teamUsers || []).filter((u) => !u.organization_id || u.organization_id === activeOrg.id)
+        : [],
+    [state.teamUsers, activeOrg]
+  );
+
+  const scopedAuditLogs = useMemo(
+    () =>
+      activeOrg
+        ? (state.auditLogs || []).filter((a) => !a.organization_id || a.organization_id === activeOrg.id)
+        : [],
+    [state.auditLogs, activeOrg]
+  );
+
   // Context switchers (Admin only)
   const switchOrganization = useCallback(
     (orgId) => {
       if (!canPerformAction(state.activeRole, 'switch_org')) return;
+      if (state.activeRole === 'SUPER_ADMIN') {
+        setApiActiveOrg(orgId);
+      }
       setState((cur) => {
         const nextCondo = cur.condominiums.find((c) => c.organization_id === orgId);
         return {
@@ -2149,8 +2178,8 @@ export function KondoStoreProvider({ children }) {
       dbMode,
       organizations: state.organizations,
       condominiums: state.condominiums,
-      teamUsers: state.teamUsers,
-      auditLogs: state.auditLogs,
+      teamUsers: scopedTeamUsers,
+      auditLogs: scopedAuditLogs,
       leads: state.leads || [],
       gundjaTechWebhookConfigured: Boolean(state.gundjaTechWebhookConfigured),
       allResidents: state.residents,
@@ -2229,8 +2258,8 @@ export function KondoStoreProvider({ children }) {
       dbMode,
       state.organizations,
       state.condominiums,
-      state.teamUsers,
-      state.auditLogs,
+      scopedTeamUsers,
+      scopedAuditLogs,
       state.leads,
       state.gundjaTechWebhookConfigured,
       state.residents,

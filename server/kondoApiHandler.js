@@ -658,6 +658,10 @@ async function forwardLeadToGundjaTechWebhook(lead, env = {}) {
   }
 }
 
+function isOrgAdminRole(role) {
+  return role === 'SUPER_ADMIN' || role === 'TENANT_ADMIN';
+}
+
 export function createKondoApiMiddleware({
   env = {},
   poolOverride = null,
@@ -888,11 +892,23 @@ export function createKondoApiMiddleware({
       }
 
       const sessionUser = buildPublicUserObject(liveUserRow);
+      let effectiveOrgId = sessionUser.organization_id;
+      if (sessionUser.role === 'SUPER_ADMIN') {
+        const requestedOrg = String(req.headers?.['x-kondo-active-org'] || '').trim();
+        if (requestedOrg && requestedOrg !== effectiveOrgId) {
+          const orgCheck = await pool.query('SELECT id FROM organizations WHERE id = $1 LIMIT 1', [
+            requestedOrg,
+          ]);
+          if (orgCheck.rows[0]?.id) {
+            effectiveOrgId = orgCheck.rows[0].id;
+          }
+        }
+      }
       const session = {
         id: sessionUser.id,
         name: sessionUser.name,
         role: sessionUser.role,
-        organization_id: sessionUser.organization_id,
+        organization_id: effectiveOrgId,
         condominium_id: sessionUser.condominium_id,
         resident_id: sessionUser.resident_id,
         email: sessionUser.email,
@@ -903,7 +919,7 @@ export function createKondoApiMiddleware({
 
         const data = await withRlsTransaction(session, async (client) => {
           const isSuperAdmin = session.role === 'SUPER_ADMIN';
-          const isAdmin = isSuperAdmin || session.role === 'TENANT_ADMIN';
+          const isAdmin = isSuperAdmin || isOrgAdminRole(session.role);
           const isResident = session.role === 'RESIDENT_OWNER';
           const isConcierge = session.role === 'STAFF_CONCIERGE';
 
@@ -978,7 +994,9 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
-          const rsvRes = isAdmin
+          const rsvRes = isSuperAdmin
+            ? await client.query('SELECT * FROM reservations ORDER BY reservation_date DESC, created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM reservations WHERE organization_id = $1 ORDER BY reservation_date DESC, created_at DESC',
                 [session.organization_id]
@@ -993,7 +1011,9 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
-          const ticketsRes = isAdmin
+          const ticketsRes = isSuperAdmin
+            ? await client.query('SELECT * FROM tickets ORDER BY created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM tickets WHERE organization_id = $1 ORDER BY created_at DESC',
                 [session.organization_id]
@@ -1008,7 +1028,9 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
-          const annRes = isAdmin
+          const annRes = isSuperAdmin
+            ? await client.query('SELECT * FROM announcements ORDER BY published_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM announcements WHERE organization_id = $1 ORDER BY published_at DESC',
                 [session.organization_id]
@@ -1022,7 +1044,22 @@ export function createKondoApiMiddleware({
             ? { rows: [] }
             : await client.query('SELECT * FROM service_providers ORDER BY rating DESC, name ASC');
 
-          const teamRes = isAdmin
+          const teamRes = isSuperAdmin
+            ? await client.query(
+                `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
+                   FROM user_profiles up
+                   LEFT JOIN condominiums c ON c.id = up.condominium_id
+                   LEFT JOIN residents r ON r.id = up.resident_id
+                  ORDER BY CASE up.role
+                    WHEN 'SUPER_ADMIN' THEN 0
+                    WHEN 'TENANT_ADMIN' THEN 1
+                    WHEN 'CONDO_MANAGER' THEN 2
+                    WHEN 'STAFF_CONCIERGE' THEN 3
+                    WHEN 'RESIDENT_OWNER' THEN 4
+                    ELSE 5
+                  END, up.created_at DESC`
+              )
+            : isAdmin
             ? await client.query(
                 `SELECT up.*, c.name AS condo_name, r.unit AS resident_unit
                    FROM user_profiles up
@@ -1040,7 +1077,19 @@ export function createKondoApiMiddleware({
               )
             : { rows: [] };
 
-          const auditRes = isAdmin
+          const auditRes = isSuperAdmin
+            ? await client.query(
+                `SELECT al.*,
+                        up.full_name AS actor_name,
+                        up.email AS actor_email,
+                        c.name AS condo_name
+                   FROM audit_logs al
+                   LEFT JOIN user_profiles up ON up.id = al.actor_user_id
+                   LEFT JOIN condominiums c ON c.id = al.condominium_id
+                  ORDER BY al.created_at DESC
+                  LIMIT 150`
+              )
+            : isAdmin
             ? await client.query(
                 `SELECT al.*,
                         up.full_name AS actor_name,
@@ -1063,7 +1112,9 @@ export function createKondoApiMiddleware({
 
           await ensureEcosystemTables(client);
 
-          const parcelsRes = isAdmin
+          const parcelsRes = isSuperAdmin
+            ? await client.query('SELECT * FROM parcels ORDER BY created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM parcels WHERE organization_id = $1 ORDER BY created_at DESC',
                 [session.organization_id]
@@ -1080,6 +1131,8 @@ export function createKondoApiMiddleware({
 
           const assembliesRes = isConcierge
             ? { rows: [] }
+            : isSuperAdmin
+            ? await client.query('SELECT * FROM assemblies ORDER BY meeting_date DESC, created_at DESC')
             : isAdmin
             ? await client.query(
                 'SELECT * FROM assemblies WHERE organization_id = $1 ORDER BY meeting_date DESC, created_at DESC',
@@ -1092,6 +1145,8 @@ export function createKondoApiMiddleware({
 
           const votesRes = isConcierge
             ? { rows: [] }
+            : isSuperAdmin
+            ? await client.query('SELECT * FROM assembly_votes')
             : isAdmin
               ? await client.query(
                   'SELECT * FROM assembly_votes WHERE organization_id = $1',
@@ -1102,7 +1157,9 @@ export function createKondoApiMiddleware({
                   [session.organization_id, session.condominium_id]
                 );
 
-          const docsRes = isAdmin
+          const docsRes = isSuperAdmin
+            ? await client.query('SELECT * FROM condo_documents ORDER BY created_at DESC')
+            : isAdmin
             ? await client.query(
                 'SELECT * FROM condo_documents WHERE organization_id = $1 ORDER BY created_at DESC',
                 [session.organization_id]
@@ -2349,7 +2406,7 @@ export function createKondoApiMiddleware({
           return;
         }
         const body = await readJsonBody(req);
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         if (!body.name?.trim() || !body.unit?.trim()) {
           writeJson(res, 400, { error: 'Nome e fracção obrigatórios.' });
           return;
@@ -2451,11 +2508,11 @@ export function createKondoApiMiddleware({
         const resId = bioMatch[1];
         const updated = await withRlsTransaction(session, async (client) => {
           const scopeClause =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $1 AND organization_id = $2'
               : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
           const params =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [resId, session.organization_id]
               : [resId, session.organization_id, session.condominium_id];
 
@@ -2511,11 +2568,11 @@ export function createKondoApiMiddleware({
 
         const result = await withRlsTransaction(session, async (client) => {
           const scopeClause =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $1 AND organization_id = $2'
               : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
           const scopeParams =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [resId, session.organization_id]
               : [resId, session.organization_id, session.condominium_id];
 
@@ -2636,11 +2693,11 @@ export function createKondoApiMiddleware({
 
         const result = await withRlsTransaction(session, async (client) => {
           const scopeClause =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $1 AND organization_id = $2'
               : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
           const scopeParams =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [resId, session.organization_id]
               : [resId, session.organization_id, session.condominium_id];
 
@@ -2725,7 +2782,7 @@ export function createKondoApiMiddleware({
           return;
         }
         const body = await readJsonBody(req);
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
 
@@ -2893,7 +2950,7 @@ export function createKondoApiMiddleware({
           return;
         }
         const isResident = session.role === 'RESIDENT_OWNER';
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
 
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
@@ -2970,11 +3027,11 @@ export function createKondoApiMiddleware({
         }
         const updated = await withRlsTransaction(session, async (client) => {
           const scopeSql =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $2 AND organization_id = $3'
               : 'id = $2 AND organization_id = $3 AND condominium_id = $4';
           const params =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [body.status, accId, session.organization_id]
               : [body.status, accId, session.organization_id, session.condominium_id];
 
@@ -3009,7 +3066,7 @@ export function createKondoApiMiddleware({
         }
         const body = await readJsonBody(req);
         const isResident = session.role === 'RESIDENT_OWNER';
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
 
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
@@ -3108,11 +3165,11 @@ export function createKondoApiMiddleware({
         }
         const updated = await withRlsTransaction(session, async (client) => {
           const scopeSql =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $2 AND organization_id = $3'
               : 'id = $2 AND organization_id = $3 AND condominium_id = $4';
           const params =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [body.status, rsvId, session.organization_id]
               : [body.status, rsvId, session.organization_id, session.condominium_id];
 
@@ -3144,7 +3201,7 @@ export function createKondoApiMiddleware({
           return;
         }
         const isResident = session.role === 'RESIDENT_OWNER';
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
 
@@ -3193,11 +3250,11 @@ export function createKondoApiMiddleware({
         const tktId = tktMatch[1];
         const updated = await withRlsTransaction(session, async (client) => {
           const scopeSql =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? 'id = $1 AND organization_id = $2'
               : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
           const params =
-            session.role === 'TENANT_ADMIN'
+            isOrgAdminRole(session.role)
               ? [tktId, session.organization_id]
               : [tktId, session.organization_id, session.condominium_id];
 
@@ -3238,7 +3295,7 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'Assunto e mensagem obrigatórios.' });
           return;
         }
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
           const ins = await client.query(
@@ -3270,7 +3327,7 @@ export function createKondoApiMiddleware({
           return;
         }
         const body = await readJsonBody(req);
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const allowedPriorities = ['Alta', 'Média', 'Baixa'];
         const priority = allowedPriorities.includes(body.priority) ? body.priority : 'Média';
         const desc = String(body.description || '').trim();
@@ -3372,7 +3429,7 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'Fracção, destinatário e descrição são obrigatórios.' });
           return;
         }
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const created = await withRlsTransaction(session, async (client) => {
           await ensureEcosystemTables(client);
           const condo = await verifyCondoScope(client, session, condoId);
@@ -3444,7 +3501,7 @@ export function createKondoApiMiddleware({
           await verifyCondoScope(client, session, row.condominium_id);
           const providedPin = String(body.pickupCode || '').trim();
           const expectedPin = String(row.pickup_code || '').trim();
-          if (expectedPin && providedPin !== expectedPin && !(session.role === 'TENANT_ADMIN' && !providedPin)) {
+          if (expectedPin && providedPin !== expectedPin && !(isOrgAdminRole(session.role) && !providedPin)) {
             const err = new Error('Código PIN obrigatório ou incorreto. Confirme o código com o morador.');
             err.statusCode = 400;
             throw err;
@@ -3474,7 +3531,7 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'Título e ordem de trabalhos são obrigatórios.' });
           return;
         }
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const options = Array.isArray(body.options) && body.options.length >= 2
           ? body.options.map((o) => String(o).trim()).filter(Boolean)
           : ['A favor', 'Contra', 'Abstenção'];
@@ -3613,7 +3670,7 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'O título do documento é obrigatório.' });
           return;
         }
-        const condoId = session.role === 'TENANT_ADMIN' ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
         const safeUrl = sanitizeDocUrl(body.fileUrl);
         if (body.fileUrl && !safeUrl) {
           writeJson(res, 400, { error: 'Link inválido. Utilize um endereço https:// ou caminho relativo.' });

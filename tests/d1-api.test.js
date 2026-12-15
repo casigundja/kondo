@@ -1392,6 +1392,49 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       assert.equal(patchOrg.statusCode, 200);
       assert.equal(patchOrg.json.organization.city, 'Lobito');
       assert.equal(patchOrg.json.organization.plan, 'KONDO Enterprise Multi-Condomínio');
+
+      // 5. SUPER_ADMIN opera dentro da 2a Administradora (Kilamba) via X-Kondo-Active-Org
+      const kilambaOrgId = '11111111-1111-4111-8111-111111111102';
+      const kilambaCondoId = '22222222-2222-4222-8222-222222222204';
+      const superTicket = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/tickets',
+          headers: { cookie: superCookie, 'x-kondo-active-org': kilambaOrgId },
+          body: {
+            condominiumId: kilambaCondoId,
+            title: `Inspeção Super Admin ${ts}`,
+            category: 'Infraestrutura',
+            priority: 'Normal',
+          },
+        }),
+        superTicket
+      );
+      assert.equal(superTicket.statusCode, 201);
+      assert.equal(superTicket.json.ticket.organization_id, kilambaOrgId);
+      assert.equal(superTicket.json.ticket.condominium_id, kilambaCondoId);
+      await pool.query('DELETE FROM tickets WHERE id = $1', [superTicket.json.ticket.id]).catch(() => {});
+
+      // 6. TENANT_ADMIN da Org 1 tentando forjar X-Kondo-Active-Org para Org 2 e bloqueado (header ignorado -> 403/404)
+      const forgedTicket = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/tickets',
+          headers: { cookie: tenantCookie, 'x-kondo-active-org': kilambaOrgId },
+          body: {
+            condominiumId: kilambaCondoId,
+            title: 'Tentativa Cross-Tenant',
+            category: 'Segurança',
+          },
+        }),
+        forgedTicket
+      );
+      assert.ok(
+        forgedTicket.statusCode === 403 || forgedTicket.statusCode === 404,
+        `TENANT_ADMIN não pode escapar do seu tenant via header (recebido ${forgedTicket.statusCode})`
+      );
     } finally {
       if (createdOrgId) {
         await pool.query('DELETE FROM audit_logs WHERE entity_id = $1', [createdOrgId]).catch(() => {});
