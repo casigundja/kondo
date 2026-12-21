@@ -189,4 +189,17 @@ export const kondoApi = {
   createDocument: (payload) => request('/documents', { method: 'POST', body: payload }),
   deleteDocument: (docId) =>
     request(`/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' }),
+
+  initiateGpoPayment: (payload) => request('/payments/gpo/initiate', { method: 'POST', body: payload }),
+  reviewPaymentTransaction: (txId, decision) =>
+    request(`/payments/transactions/${encodeURIComponent(txId)}/review`, {
+      method: 'POST',
+      body: { decision },
+    }),
+
+  sendWhatsAppAuto: (payload) => request('/notifications/whatsapp', { method: 'POST', body: payload }),
+
+  createAccessTerminal: (payload) => request('/access-terminals', { method: 'POST', body: payload }),
+  pingAccessTerminal: (termId) =>
+    request(`/access-terminals/${encodeURIComponent(termId)}/ping`, { method: 'POST' }),
 };

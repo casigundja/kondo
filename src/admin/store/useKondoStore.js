@@ -119,9 +119,11 @@ export function KondoStoreProvider({ children }) {
       auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : cur.auditLogs,
       leads: Array.isArray(d.leads) ? d.leads : cur.leads || [],
       gundjaTechWebhookConfigured: Boolean(d.gundjaTechWebhookConfigured),
+      integrationsStatus: d.integrationsStatus || cur.integrationsStatus || {},
       residents: d.residents || [],
       invoices: d.invoices || [],
       accessLogs: d.accessLogs || [],
+      accessTerminals: Array.isArray(d.accessTerminals) ? d.accessTerminals : cur.accessTerminals || [],
       reservations: d.reservations || [],
       tickets: d.tickets || [],
       announcements: d.announcements || [],
@@ -267,6 +269,16 @@ export function KondoStoreProvider({ children }) {
           )
         : [],
     [state.accessLogs, activeOrg.id, activeCondo]
+  );
+
+  const scopedAccessTerminals = useMemo(
+    () =>
+      activeCondo
+        ? (state.accessTerminals || []).filter(
+            (t) => t.organization_id === activeOrg.id && t.condominium_id === activeCondo.id
+          )
+        : [],
+    [state.accessTerminals, activeOrg.id, activeCondo]
   );
 
   const scopedReservations = useMemo(
@@ -2004,8 +2016,13 @@ export function KondoStoreProvider({ children }) {
           return { ok: false, error: res.data?.error };
         }
         setState((cur) => ({ ...cur, parcels: [res.data.parcel, ...(cur.parcels || [])] }));
-        notify(`Encomenda registada! Código PIN: ${res.data.parcel.pickupCode}`, 'success');
-        return { ok: true, parcel: res.data.parcel };
+        notify(
+          res.data.whatsappAutoSent
+            ? `Encomenda registada (PIN: ${res.data.parcel.pickupCode}) e enviada automaticamente via WhatsApp!`
+            : `Encomenda registada! Código PIN: ${res.data.parcel.pickupCode}`,
+          'success'
+        );
+        return { ok: true, parcel: res.data.parcel, whatsappAutoSent: Boolean(res.data.whatsappAutoSent) };
       }
       const localParcel = {
         id: `pcl_${Date.now()}`,
@@ -2209,6 +2226,150 @@ export function KondoStoreProvider({ children }) {
     [dbMode, notify]
   );
 
+  const initiateGpoPayment = useCallback(
+    async (payload) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.initiateGpoPayment(payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao iniciar pagamento Multicaixa Express.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        const tx = res.data.transaction || null;
+        if (tx) {
+          setState((cur) => ({
+            ...cur,
+            invoices: cur.invoices.map((inv) =>
+              inv.id === tx.invoice_id ? { ...inv, pendingTransaction: tx } : inv
+            ),
+          }));
+        }
+        notify(
+          res.data.mode === 'emis_gpo'
+            ? 'Pedido Multicaixa Express (EMIS GPO) iniciado com sucesso.'
+            : 'Comprovativo submetido para validação da Administração/Síndico.',
+          'success'
+        );
+        return { ok: true, ...res.data };
+      }
+      const localTx = {
+        id: `tx_${Date.now()}`,
+        invoice_id: payload.invoiceId,
+        provider: 'MANUAL_PROOF',
+        paymentMethod: payload.paymentMethod || 'Multicaixa Express',
+        externalReference: `KND-LOCAL-${Date.now().toString().slice(-4)}`,
+        phone: payload.phone || '',
+        proofNote: payload.proofNote || '',
+        status: 'Em validação',
+        createdAt: new Date().toISOString(),
+      };
+      setState((cur) => ({
+        ...cur,
+        invoices: cur.invoices.map((inv) =>
+          inv.id === payload.invoiceId ? { ...inv, pendingTransaction: localTx } : inv
+        ),
+      }));
+      notify('Comprovativo submetido para validação da Administração.', 'success');
+      return { ok: true, mode: 'manual_validation', transaction: localTx };
+    },
+    [dbMode, notify]
+  );
+
+  const reviewPaymentTransaction = useCallback(
+    async (txId, decision) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.reviewPaymentTransaction(txId, decision);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao rever comprovativo.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        const updatedInv = res.data.invoice || null;
+        if (updatedInv) {
+          setState((cur) => {
+            const nextInvoices = cur.invoices.map((inv) => (inv.id === updatedInv.id ? updatedInv : inv));
+            return {
+              ...cur,
+              invoices: nextInvoices,
+              residents: reconcileResidentsFinancialStatus(cur.residents, nextInvoices),
+            };
+          });
+        }
+        notify(
+          decision === 'approve'
+            ? 'Pagamento validado e reconciliado no Cloudflare D1!'
+            : 'Comprovativo rejeitado — a fatura permanece em aberto.',
+          decision === 'approve' ? 'success' : 'info'
+        );
+        return { ok: true, invoice: updatedInv };
+      }
+      return { ok: false };
+    },
+    [dbMode, notify]
+  );
+
+  const sendWhatsAppAuto = useCallback(
+    async (payload) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.sendWhatsAppAuto(payload);
+        if (res.ok && res.data?.sent) {
+          notify('Mensagem enviada automaticamente via WhatsApp Business API.', 'success');
+          return { ok: true, ...res.data };
+        }
+        if (res.ok && res.data?.fallbackUrl) {
+          return { ok: true, ...res.data };
+        }
+      }
+      const fallbackUrl = `https://wa.me/?text=${encodeURIComponent(String(payload?.text || ''))}`;
+      return { ok: true, sent: false, mode: 'fallback_link', fallbackUrl };
+    },
+    [dbMode, notify]
+  );
+
+  const addAccessTerminal = useCallback(
+    async (payload) => {
+      if (!activeCondo) return { ok: false, error: 'Nenhum condomínio ativo.' };
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createAccessTerminal({ ...payload, condominiumId: activeCondo.id });
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao registar terminal.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        setState((cur) => ({
+          ...cur,
+          accessTerminals: [...(cur.accessTerminals || []), res.data.terminal],
+        }));
+        notify(`Terminal "${res.data.terminal.name}" registado no Cloudflare D1.`, 'success');
+        return { ok: true, terminal: res.data.terminal };
+      }
+      return { ok: false };
+    },
+    [activeCondo, dbMode, notify]
+  );
+
+  const pingAccessTerminal = useCallback(
+    async (termId) => {
+      if (dbMode === 'd1') {
+        const res = await kondoApi.pingAccessTerminal(termId);
+        if (!res.ok) {
+          notify(res.data?.error || 'Falha ao testar terminal.', 'error');
+          return { ok: false };
+        }
+        setState((cur) => ({
+          ...cur,
+          accessTerminals: (cur.accessTerminals || []).map((t) =>
+            t.id === termId ? res.data.terminal : t
+          ),
+        }));
+        notify(`Sinal verificado: ${res.data.terminal.name} (${res.data.terminal.latencyMs} ms).`, 'success');
+        return { ok: true, terminal: res.data.terminal };
+      }
+      return { ok: false };
+    },
+    [dbMode, notify]
+  );
+
   const value = useMemo(
     () => ({
       dbMode,
@@ -2218,6 +2379,7 @@ export function KondoStoreProvider({ children }) {
       auditLogs: scopedAuditLogs,
       leads: state.leads || [],
       gundjaTechWebhookConfigured: Boolean(state.gundjaTechWebhookConfigured),
+      integrationsStatus: state.integrationsStatus || {},
       allResidents: state.residents,
       sessionUser: state.sessionUser,
       activeOrg,
@@ -2231,6 +2393,7 @@ export function KondoStoreProvider({ children }) {
       residents: scopedResidents,
       invoices: scopedInvoices,
       accessLogs: scopedAccessLogs,
+      accessTerminals: scopedAccessTerminals,
       reservations: scopedReservations,
       tickets: scopedTickets,
       announcements: scopedAnnouncements,
@@ -2286,6 +2449,11 @@ export function KondoStoreProvider({ children }) {
       closeAssembly,
       addDocument,
       deleteDocument,
+      initiateGpoPayment,
+      reviewPaymentTransaction,
+      sendWhatsAppAuto,
+      addAccessTerminal,
+      pingAccessTerminal,
       requestProviderOrder,
       updateServiceProvider,
       resetDemoData,
@@ -2298,6 +2466,7 @@ export function KondoStoreProvider({ children }) {
       scopedAuditLogs,
       state.leads,
       state.gundjaTechWebhookConfigured,
+      state.integrationsStatus,
       state.residents,
       state.sessionUser,
       state.activeRole,
@@ -2312,6 +2481,7 @@ export function KondoStoreProvider({ children }) {
       scopedResidents,
       scopedInvoices,
       scopedAccessLogs,
+      scopedAccessTerminals,
       scopedReservations,
       scopedTickets,
       scopedAnnouncements,
@@ -2366,6 +2536,11 @@ export function KondoStoreProvider({ children }) {
       closeAssembly,
       addDocument,
       deleteDocument,
+      initiateGpoPayment,
+      reviewPaymentTransaction,
+      sendWhatsAppAuto,
+      addAccessTerminal,
+      pingAccessTerminal,
       requestProviderOrder,
       updateServiceProvider,
       resetDemoData,

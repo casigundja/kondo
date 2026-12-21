@@ -20,10 +20,18 @@ import { useKondoStore } from '../store/useKondoStore';
 import { formatAngolaDateTime, formatAngolaTime } from '../utils/angolaTime';
 
 export function AccessView({ searchQuery, onOpenModal }) {
-  const { activeCondo, accessLogs, updateAccessStatus, notify } = useKondoStore();
+  const {
+    activeCondo,
+    accessLogs,
+    accessTerminals = [],
+    updateAccessStatus,
+    pingAccessTerminal,
+    notify,
+  } = useKondoStore();
   const [selectedId, setSelectedId] = useState(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [zoomPass, setZoomPass] = useState(null);
+  const [pingingId, setPingingId] = useState(null);
 
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
@@ -41,11 +49,24 @@ export function AccessView({ searchQuery, onOpenModal }) {
 
   const activePass = filtered.find((a) => a.id === selectedId) || pagination.paginatedItems[0] || filtered[0] || null;
 
-  const terminals = [
-    { name: 'Portaria Principal • Facial Hikvision', status: 'Online', latency: '24 ms' },
-    { name: 'Portaria Pedonal • Leitor QR KONDO', status: 'Online', latency: '18 ms' },
-    { name: 'Cancela Garagem • Leitura Matrícula', status: 'Sincronizado', latency: '31 ms' },
-  ];
+  const terminals =
+    accessTerminals.length > 0
+      ? accessTerminals
+      : [
+          { id: 'def_1', name: 'Portaria Principal • Facial Hikvision', status: 'Aguardando Bridge', latencyMs: null, lastHeartbeatAt: null },
+          { id: 'def_2', name: 'Portaria Pedonal • Leitor QR KONDO', status: 'Aguardando Bridge', latencyMs: null, lastHeartbeatAt: null },
+          { id: 'def_3', name: 'Cancela Garagem • Leitura Matrícula', status: 'Aguardando Bridge', latencyMs: null, lastHeartbeatAt: null },
+        ];
+
+  const handlePingTerminal = async (termId) => {
+    if (!termId || String(termId).startsWith('def_') || pingingId) return;
+    setPingingId(termId);
+    try {
+      await pingAccessTerminal(termId);
+    } finally {
+      setPingingId(null);
+    }
+  };
 
   const getPassCreatedLabel = (pass) => {
     if (!pass) return '—';
@@ -87,20 +108,36 @@ export function AccessView({ searchQuery, onOpenModal }) {
         </div>
       </div>
 
-      {/* Hardware Terminals Strip */}
+      {/* Hardware Terminals Strip (Cloudflare D1 + Bridge Telemetry) */}
       <div className="ka-kpi-grid ka-kpi-grid-3">
-        {terminals.map((t) => (
-          <KpiCard
-            key={t.name}
-            label={t.name}
-            value={t.status}
-            icon={<Wifi />}
-            tone="teal"
-            badge={t.latency}
-            badgeTone="ok"
-            meta="Nuvem + Servidor Local ativo"
-          />
-        ))}
+        {terminals.map((t) => {
+          const isOnline = t.status === 'Online';
+          const isOffline = t.status === 'Offline';
+          const badgeText = isOnline && t.latencyMs ? `${t.latencyMs} ms` : isOffline ? 'Sem sinal' : 'Bridge LAN';
+          const metaText = t.lastHeartbeatAt
+            ? `Último sinal: ${formatAngolaTime(t.lastHeartbeatAt)} WAT`
+            : 'Conecte scripts/kondo-hardware-bridge.mjs';
+          return (
+            <KpiCard
+              key={t.id || t.name}
+              label={t.name}
+              value={t.status}
+              icon={<Wifi />}
+              tone={isOnline ? 'teal' : isOffline ? 'danger' : 'navy'}
+              badge={badgeText}
+              badgeTone={isOnline ? 'ok' : isOffline ? 'err' : 'warn'}
+              meta={metaText}
+              actionLabel={
+                !String(t.id || '').startsWith('def_')
+                  ? pingingId === t.id
+                    ? 'A testar…'
+                    : 'Testar sinal →'
+                  : undefined
+              }
+              onAction={!String(t.id || '').startsWith('def_') ? () => handlePingTerminal(t.id) : undefined}
+            />
+          );
+        })}
       </div>
 
       <div className="ka-grid-2">

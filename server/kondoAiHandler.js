@@ -248,6 +248,36 @@ export function createKondoAiMiddleware({
       }
     }
 
+    // 3. Try Cloudflare Workers AI (native edge binding, zero external API key required)
+    if (env.AI && typeof env.AI.run === 'function') {
+      try {
+        const cfMessages = [
+          { role: 'system', content: systemPrompt },
+          ...messages.map((m) => ({
+            role: m.sender === 'user' ? 'user' : 'assistant',
+            content: m.text,
+          })),
+        ];
+        const model = env.WORKERS_AI_MODEL || '@cf/meta/llama-3.1-8b-instruct';
+        const cfResult = await env.AI.run(model, {
+          messages: cfMessages,
+          temperature: 0.65,
+          max_tokens: 420,
+        });
+        const reply = String(
+          cfResult?.response ||
+            cfResult?.choices?.[0]?.message?.content ||
+            ''
+        ).trim();
+        if (reply) {
+          writeJson(res, 200, { reply, provider: 'cloudflare-ai', model });
+          return;
+        }
+      } catch {
+        // Fall through to local live fallback
+      }
+    }
+
     writeJson(res, 200, { reply: null, provider: 'local' });
   };
 }

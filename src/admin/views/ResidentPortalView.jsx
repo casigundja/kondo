@@ -55,6 +55,9 @@ function getTodayAngolaIso() {
 function getEffectiveInvoiceStatus(inv, todayIso) {
   if (!inv) return 'Pendente';
   if (inv.status === 'Pago') return 'Pago';
+  if (inv.pendingTransaction?.status === 'Em validação' || inv.pendingTransaction?.status === 'Pendente GPO') {
+    return inv.pendingTransaction.status;
+  }
   if (inv.status === 'Em atraso') return 'Em atraso';
   if (inv.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate) && inv.dueDate < todayIso) {
     return 'Em atraso';
@@ -74,7 +77,9 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     parcels = [],
     assemblies = [],
     providers,
+    integrationsStatus = {},
     markInvoiceStatus,
+    initiateGpoPayment,
     notify,
   } = useKondoStore();
 
@@ -84,8 +89,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [payMethod, setPayMethod] = useState('Multicaixa Express');
   const [payPhone, setPayPhone] = useState('');
+  const [payProofNote, setPayProofNote] = useState('');
   const [payBusy, setPayBusy] = useState(false);
   const [paidReceipt, setPaidReceipt] = useState(null);
+  const [submittedValidation, setSubmittedValidation] = useState(null);
   const [qrParcel, setQrParcel] = useState(null);
 
   const todayAngolaIso = getTodayAngolaIso();
@@ -190,8 +197,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   const openPayModal = (inv) => {
     setPaidReceipt(null);
+    setSubmittedValidation(null);
     setPayMethod('Multicaixa Express');
     setPayPhone(activeResident?.phone || '+244 923 000 000');
+    setPayProofNote('');
     setPayingInvoice(inv);
   };
 
@@ -199,16 +208,22 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     if (!payingInvoice || payBusy) return;
     setPayBusy(true);
     try {
-      const res = await markInvoiceStatus(payingInvoice.id, 'Pago', payMethod);
-      if (res?.ok !== false) {
-        setPaidReceipt(
-          res?.invoice || {
-            ...payingInvoice,
-            status: 'Pago',
-            method: payMethod,
-            paidAt: todayAngolaIso,
-          }
-        );
+      const res = await initiateGpoPayment({
+        invoiceId: payingInvoice.id,
+        paymentMethod: payMethod,
+        phone: payPhone,
+        proofNote: payProofNote,
+      });
+      if (res?.ok) {
+        if (res.mode === 'emis_gpo' && res.frameUrl) {
+          window.open(res.frameUrl, '_blank', 'noopener,noreferrer');
+        }
+        setSubmittedValidation({
+          mode: res.mode,
+          frameUrl: res.frameUrl || '',
+          transaction: res.transaction,
+          invoice: payingInvoice,
+        });
       }
     } finally {
       setPayBusy(false);
@@ -619,6 +634,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                             className={`ka-badge ${
                               effStatus === 'Pago'
                                 ? 'ka-badge-ok'
+                                : effStatus === 'Em validação' || effStatus === 'Pendente GPO'
+                                ? 'ka-badge-teal'
                                 : effStatus === 'Em atraso'
                                 ? 'ka-badge-err'
                                 : 'ka-badge-warn'
@@ -635,7 +652,11 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                         <strong className="ka-tabular" style={{ color: '#142B4A', fontSize: '14px' }}>
                           {formatKz(inv.amountKz)}
                         </strong>
-                        {effStatus !== 'Pago' ? (
+                        {effStatus === 'Em validação' || effStatus === 'Pendente GPO' ? (
+                          <span style={{ fontSize: '12px', color: '#167C80', fontWeight: 700 }}>
+                            Aguardando validação
+                          </span>
+                        ) : effStatus !== 'Pago' ? (
                           <>
                             <button
                               type="button"
@@ -917,6 +938,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                             className={`ka-badge ${
                               effStatus === 'Pago'
                                 ? 'ka-badge-ok'
+                                : effStatus === 'Em validação' || effStatus === 'Pendente GPO'
+                                ? 'ka-badge-teal'
                                 : effStatus === 'Em atraso'
                                 ? 'ka-badge-err'
                                 : 'ka-badge-warn'
@@ -926,7 +949,11 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                           </span>
                         </td>
                         <td>
-                          {effStatus !== 'Pago' ? (
+                          {effStatus === 'Em validação' || effStatus === 'Pendente GPO' ? (
+                            <span style={{ fontSize: '12px', color: '#167C80', fontWeight: 700 }}>
+                              Aguardando validação
+                            </span>
+                          ) : effStatus !== 'Pago' ? (
                             <button
                               type="button"
                               className="ka-btn ka-btn-sm ka-btn-mint"
@@ -1416,7 +1443,64 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </div>
 
             <div className="ka-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {paidReceipt ? (
+              {submittedValidation ? (
+                <>
+                  <div
+                    style={{
+                      padding: '18px',
+                      borderRadius: '14px',
+                      background: '#EDF9F6',
+                      border: '1px solid #B8E5DD',
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <CheckCircle2 size={32} color="#167C80" />
+                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#142B4A' }}>
+                      {submittedValidation.mode === 'emis_gpo'
+                        ? 'Pedido EMIS Multicaixa Express Iniciado'
+                        : 'Pagamento Enviado para Validação'}
+                    </div>
+                    <div className="ka-tabular" style={{ fontSize: '20px', fontWeight: 800, color: '#167C80' }}>
+                      {formatKz(submittedValidation.invoice.amountKz)}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#424F60', lineHeight: 1.45 }}>
+                      {submittedValidation.mode === 'emis_gpo'
+                        ? 'Conclua o pagamento no ecrã seguro da EMIS. Assim que o banco confirmar, a quota muda automaticamente para Pago.'
+                        : 'O seu comprovativo foi registado com o estado "Em validação". Assim que o Síndico ou a Administração confirmar a entrada bancária, o Recibo PDF ficará disponível aqui.'}
+                    </div>
+                    {submittedValidation.transaction?.externalReference && (
+                      <div className="ka-tabular" style={{ fontSize: '11.5px', fontWeight: 700, color: '#142B4A' }}>
+                        Protocolo: {submittedValidation.transaction.externalReference}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {submittedValidation.frameUrl && (
+                      <a
+                        href={submittedValidation.frameUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ka-btn ka-btn-teal"
+                        style={{ flex: 1, textDecoration: 'none' }}
+                      >
+                        Abrir Ecrã EMIS GPO
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-outline"
+                      style={{ flex: 1 }}
+                      onClick={() => setPayingInvoice(null)}
+                    >
+                      Fechar
+                    </button>
+                  </div>
+                </>
+              ) : paidReceipt ? (
                 <>
                   <div
                     style={{
@@ -1546,6 +1630,16 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     </div>
                   )}
 
+                  <div className="ka-field">
+                    <label>Nº Comprovativo / Nota Bancária (opcional)</label>
+                    <input
+                      className="ka-input"
+                      value={payProofNote}
+                      onChange={(e) => setPayProofNote(e.target.value)}
+                      placeholder="Ex.: Transação MCX #884120 ou IBAN"
+                    />
+                  </div>
+
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                     <button
                       type="button"
@@ -1563,7 +1657,11 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       onClick={handleConfirmPayment}
                     >
                       <CheckCircle2 size={15} />
-                      {payBusy ? 'A confirmar pagamento…' : `Confirmar Pagamento (${formatKz(payingInvoice.amountKz)})`}
+                      {payBusy
+                        ? 'A processar…'
+                        : integrationsStatus?.emisGpo
+                        ? `Pagar via EMIS GPO (${formatKz(payingInvoice.amountKz)})`
+                        : `Submeter para Validação (${formatKz(payingInvoice.amountKz)})`}
                     </button>
                   </div>
                 </>

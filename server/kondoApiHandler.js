@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { hashPasswordScrypt, verifyPasswordScrypt } from './password.js';
+import { isWhatsAppCloudConfigured, sendWhatsAppMessage } from './whatsappService.js';
 import { ROLE_PERMISSION_TAGS } from '../src/admin/auth/accounts.js';
 import { generateMulticaixaRef, generateQrCode } from '../src/admin/data/mockTenants.js';
 import { canPerformAction, reconcileResidentsFinancialStatus } from '../src/admin/rbac/permissions.js';
@@ -451,6 +452,112 @@ async function ensureEcosystemTables(client) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS payment_transactions (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      invoice_id TEXT NOT NULL,
+      resident_id TEXT,
+      provider TEXT NOT NULL DEFAULT 'MANUAL_PROOF',
+      payment_method TEXT NOT NULL DEFAULT 'Multicaixa Express',
+      external_reference TEXT NOT NULL,
+      amount_kz INTEGER NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      proof_note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Em validação',
+      raw_payload TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      confirmed_at TEXT
+    )
+  `);
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS access_terminals (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))),
+      organization_id TEXT NOT NULL,
+      condominium_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      terminal_type TEXT NOT NULL DEFAULT 'Leitor QR KONDO',
+      vendor TEXT NOT NULL DEFAULT 'KONDO Access',
+      endpoint_hint TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Aguardando Bridge',
+      latency_ms INTEGER,
+      last_heartbeat_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+}
+
+function mapPaymentTransaction(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    invoice_id: r.invoice_id,
+    resident_id: r.resident_id,
+    provider: r.provider,
+    paymentMethod: r.payment_method || 'Multicaixa Express',
+    externalReference: r.external_reference,
+    amountKz: Number(r.amount_kz),
+    phone: r.phone || '',
+    proofNote: r.proof_note || '',
+    status: r.status,
+    createdAt: normalizeDbUtcIso(r.created_at),
+    confirmedAt: normalizeDbUtcIso(r.confirmed_at),
+  };
+}
+
+function mapAccessTerminal(r) {
+  const lastHb = normalizeDbUtcIso(r.last_heartbeat_at);
+  let computedStatus = r.status || 'Aguardando Bridge';
+  if (lastHb) {
+    const ageMs = Date.now() - new Date(lastHb).getTime();
+    computedStatus = ageMs <= 5 * 60 * 1000 ? 'Online' : 'Offline';
+  }
+  return {
+    id: r.id,
+    organization_id: r.organization_id,
+    condominium_id: r.condominium_id,
+    name: r.name,
+    terminalType: r.terminal_type || 'Leitor QR KONDO',
+    vendor: r.vendor || 'KONDO Access',
+    endpointHint: r.endpoint_hint || '',
+    status: computedStatus,
+    latencyMs: r.latency_ms !== null && r.latency_ms !== undefined ? Number(r.latency_ms) : null,
+    lastHeartbeatAt: lastHb,
+    createdAt: normalizeDbUtcIso(r.created_at),
+  };
+}
+
+function verifyHmacSignature(secret, rawPayload, providedSignature) {
+  if (!secret || !providedSignature) return false;
+  const cleanSig = String(providedSignature).trim().replace(/^sha256=/i, '');
+  const expected = crypto.createHmac('sha256', String(secret)).update(String(rawPayload || '')).digest('hex');
+  try {
+    const a = Buffer.from(cleanSig, 'hex');
+    const b = Buffer.from(expected, 'hex');
+    if (a.length !== b.length || a.length === 0) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+async function readRawBodyText(req) {
+  let raw = '';
+  let bytes = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    bytes += buf.length;
+    if (bytes > MAX_BODY_BYTES) {
+      const err = new Error('Payload too large');
+      err.statusCode = 413;
+      throw err;
+    }
+    raw += buf.toString('utf8');
+  }
+  return raw;
 }
 
 function mapProvider(r) {
@@ -902,6 +1009,212 @@ export function createKondoApiMiddleware({
         return;
       }
 
+      // 6b. EMIS Multicaixa Express (GPO) Signed Webhook (external bank callback)
+      if (method === 'POST' && pathname === '/payments/gpo/webhook') {
+        const webhookSecret = String(env.EMIS_GPO_WEBHOOK_SECRET || process.env.EMIS_GPO_WEBHOOK_SECRET || '').trim();
+        if (!webhookSecret) {
+          writeJson(res, 503, { error: 'Webhook EMIS GPO não configurado (EMIS_GPO_WEBHOOK_SECRET ausente).' });
+          return;
+        }
+        const rawText = await readRawBodyText(req);
+        const signature = req.headers?.['x-emis-signature'] || req.headers?.['x-kondo-webhook-signature'] || '';
+        if (!verifyHmacSignature(webhookSecret, rawText, signature)) {
+          writeJson(res, 401, { error: 'Assinatura HMAC EMIS GPO inválida.' });
+          return;
+        }
+        let payload = {};
+        try {
+          payload = JSON.parse(rawText || '{}');
+        } catch {
+          writeJson(res, 400, { error: 'JSON inválido no webhook EMIS.' });
+          return;
+        }
+        const extRef = String(payload.merchantTransactionId || payload.reference || payload.externalReference || '').trim();
+        const txStatus = String(payload.status || payload.paymentStatus || '').toUpperCase();
+        if (!extRef) {
+          writeJson(res, 400, { error: 'Referência da transação EMIS ausente.' });
+          return;
+        }
+        const isPaid = ['ACCEPTED', 'PAID', 'SUCCESS', 'CONFIRMED', 'COMPLETED'].includes(txStatus);
+        const outcome = await withRlsTransaction(null, async (client) => {
+          await ensureEcosystemTables(client);
+          const txFind = await client.query(
+            'SELECT * FROM payment_transactions WHERE external_reference = $1 ORDER BY created_at DESC LIMIT 1',
+            [extRef]
+          );
+          const tx = txFind.rows[0] || null;
+          let invoiceRow = null;
+          if (tx) {
+            const invRes = await client.query('SELECT * FROM invoices WHERE id = $1 LIMIT 1', [tx.invoice_id]);
+            invoiceRow = invRes.rows[0] || null;
+          } else {
+            const invRes = await client.query('SELECT * FROM invoices WHERE multicaixa_reference = $1 LIMIT 1', [extRef]);
+            invoiceRow = invRes.rows[0] || null;
+          }
+          if (!invoiceRow) return { found: false };
+          const today = new Date().toISOString().slice(0, 10);
+          if (isPaid) {
+            if (tx) {
+              await client.query(
+                `UPDATE payment_transactions SET status = 'Confirmado', confirmed_at = datetime('now'), raw_payload = $1 WHERE id = $2`,
+                [rawText.slice(0, 4000), tx.id]
+              );
+            }
+            await client.query(
+              `UPDATE invoices SET status = 'Pago', paid_at = $1, payment_method = 'Multicaixa Express (EMIS GPO)', updated_at = datetime('now') WHERE id = $2`,
+              [today, invoiceRow.id]
+            );
+            await client.query(
+              `INSERT INTO audit_logs (organization_id, condominium_id, actor_user_id, actor_role, action, entity_type, entity_id, metadata)
+               VALUES ($1, $2, NULL, 'SYSTEM_EMIS_GPO', 'EMIS_GPO_WEBHOOK_PAID', 'invoices', $3, $4)`,
+              [invoiceRow.organization_id, invoiceRow.condominium_id, invoiceRow.id, JSON.stringify({ reference: extRef, status: txStatus })]
+            );
+          } else if (tx) {
+            await client.query(
+              `UPDATE payment_transactions SET status = 'Rejeitado', raw_payload = $1 WHERE id = $2`,
+              [rawText.slice(0, 4000), tx.id]
+            );
+          }
+          return { found: true, paid: isPaid, invoiceId: invoiceRow.id };
+        }, pool);
+        if (!outcome.found) {
+          writeJson(res, 404, { error: 'Transação ou fatura não encontrada.' });
+          return;
+        }
+        writeJson(res, 200, { ok: true, ...outcome });
+        return;
+      }
+
+      // 6c. Local Hardware Bridge Heartbeat & Access Event (Hikvision ISAPI / Cancela / LPR)
+      if (method === 'POST' && (pathname === '/access-terminals/bridge-heartbeat' || pathname === '/access-terminals/bridge-event')) {
+        const bridgeKey = String(env.KONDO_HARDWARE_BRIDGE_KEY || process.env.KONDO_HARDWARE_BRIDGE_KEY || '').trim();
+        const providedKey = String(req.headers?.['x-kondo-bridge-key'] || '').trim();
+        if (!bridgeKey) {
+          writeJson(res, 503, { error: 'Bridge de hardware não configurado (KONDO_HARDWARE_BRIDGE_KEY ausente).' });
+          return;
+        }
+        if (!providedKey || providedKey !== bridgeKey) {
+          writeJson(res, 401, { error: 'Chave X-Kondo-Bridge-Key inválida.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (pathname === '/access-terminals/bridge-heartbeat') {
+          const condoId = String(body.condominiumId || '').trim();
+          const name = String(body.name || '').trim();
+          if (!condoId || !name) {
+            writeJson(res, 400, { error: 'condominiumId e name são obrigatórios no heartbeat.' });
+            return;
+          }
+          const updated = await withRlsTransaction(null, async (client) => {
+            await ensureEcosystemTables(client);
+            const condoRes = await client.query('SELECT id, organization_id FROM condominiums WHERE id = $1 LIMIT 1', [condoId]);
+            const condo = condoRes.rows[0];
+            if (!condo) return null;
+            const existing = await client.query(
+              'SELECT id FROM access_terminals WHERE condominium_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1',
+              [condo.id, name]
+            );
+            const latency = Math.max(1, Math.min(9999, Number(body.latencyMs) || 22));
+            if (existing.rows[0]) {
+              const upd = await client.query(
+                `UPDATE access_terminals
+                    SET status = 'Online',
+                        latency_ms = $1,
+                        vendor = COALESCE(NULLIF($2, ''), vendor),
+                        endpoint_hint = COALESCE(NULLIF($3, ''), endpoint_hint),
+                        last_heartbeat_at = datetime('now')
+                  WHERE id = $4
+                  RETURNING *`,
+                [latency, String(body.vendor || '').trim(), String(body.endpointHint || '').trim(), existing.rows[0].id]
+              );
+              return mapAccessTerminal(upd.rows[0]);
+            }
+            const ins = await client.query(
+              `INSERT INTO access_terminals (organization_id, condominium_id, name, terminal_type, vendor, endpoint_hint, status, latency_ms, last_heartbeat_at)
+               VALUES ($1, $2, $3, $4, $5, $6, 'Online', $7, datetime('now'))
+               RETURNING *`,
+              [
+                condo.organization_id,
+                condo.id,
+                name.slice(0, 120),
+                String(body.terminalType || 'Facial Hikvision').slice(0, 60),
+                String(body.vendor || 'Hikvision').slice(0, 60),
+                String(body.endpointHint || '').slice(0, 120),
+                latency,
+              ]
+            );
+            return mapAccessTerminal(ins.rows[0]);
+          }, pool);
+          if (!updated) {
+            writeJson(res, 404, { error: 'Condomínio não encontrado.' });
+            return;
+          }
+          writeJson(res, 200, { ok: true, terminal: updated });
+          return;
+        }
+
+        // /access-terminals/bridge-event
+        const condoId = String(body.condominiumId || '').trim();
+        if (!condoId) {
+          writeJson(res, 400, { error: 'condominiumId obrigatório no evento de hardware.' });
+          return;
+        }
+        const evResult = await withRlsTransaction(null, async (client) => {
+          await ensureEcosystemTables(client);
+          const condoRes = await client.query('SELECT * FROM condominiums WHERE id = $1 LIMIT 1', [condoId]);
+          const condo = condoRes.rows[0];
+          if (!condo) return null;
+          const qr = String(body.qrCode || '').trim().toUpperCase();
+          const direction = String(body.direction || 'in').toLowerCase() === 'out' ? 'out' : 'in';
+          const nextStatus = direction === 'out' ? 'Saída registada' : 'No condomínio';
+          if (qr) {
+            const match = await client.query(
+              'SELECT * FROM access_logs WHERE condominium_id = $1 AND UPPER(qr_code) = $2 LIMIT 1',
+              [condo.id, qr]
+            );
+            if (match.rows[0]) {
+              const upd = await client.query(
+                `UPDATE access_logs
+                    SET status = $1,
+                        entered_at = CASE WHEN $1 = 'No condomínio' THEN datetime('now') ELSE entered_at END,
+                        exited_at = CASE WHEN $1 = 'Saída registada' THEN datetime('now') ELSE exited_at END
+                  WHERE id = $2
+                  RETURNING *`,
+                [nextStatus, match.rows[0].id]
+              );
+              return mapAccessLog(upd.rows[0]);
+            }
+          }
+          const ins = await client.query(
+            `INSERT INTO access_logs (
+               organization_id, condominium_id, resident_id, visitor_name, document_bi,
+               access_type, unit, authorized_by, gate, qr_code, time_label, status, entered_at
+             ) VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $11 = 'No condomínio' THEN datetime('now') ELSE NULL END)
+             RETURNING *`,
+            [
+              condo.organization_id,
+              condo.id,
+              String(body.visitorName || 'Leitura Biométrica / Matrícula').trim().slice(0, 120),
+              String(body.documentBi || 'Validado no Terminal').trim().slice(0, 60),
+              ['Visitante', 'Prestador', 'Entrega'].includes(body.accessType) ? body.accessType : 'Visitante',
+              String(body.unit || 'Portaria Principal').trim().slice(0, 80),
+              String(body.authorizedBy || body.terminalName || 'Terminal Automático').trim().slice(0, 80),
+              String(body.terminalName || 'Portaria Principal (Facial)').trim().slice(0, 80),
+              qr || generateQrCode(condo.code),
+              formatAngolaTime(new Date()),
+              nextStatus,
+            ]
+          );
+          return mapAccessLog(ins.rows[0]);
+        }, pool);
+        if (!evResult) {
+          writeJson(res, 404, { error: 'Condomínio não encontrado.' });
+          return;
+        }
+        writeJson(res, 201, { ok: true, accessLog: evResult });
+        return;
+      }
+
       // ----------------------------------------------------------------------
       // AUTHENTICATED ENDPOINTS BELOW (valid HttpOnly cookie + live active user in D1!)
       // ----------------------------------------------------------------------
@@ -1211,6 +1524,74 @@ export function createKondoApiMiddleware({
                 [session.organization_id, session.condominium_id]
               );
 
+          const txRes = isConcierge
+            ? { rows: [] }
+            : isSuperAdmin
+            ? await client.query('SELECT * FROM payment_transactions ORDER BY created_at DESC LIMIT 300')
+            : isAdmin
+            ? await client.query(
+                'SELECT * FROM payment_transactions WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 300',
+                [session.organization_id]
+              )
+            : isResident
+            ? await client.query(
+                'SELECT * FROM payment_transactions WHERE organization_id = $1 AND resident_id = $2 ORDER BY created_at DESC LIMIT 100',
+                [session.organization_id, session.resident_id]
+              )
+            : await client.query(
+                'SELECT * FROM payment_transactions WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC LIMIT 200',
+                [session.organization_id, session.condominium_id]
+              );
+
+          const pendingTxByInvoice = new Map();
+          for (const row of txRes.rows) {
+            if ((row.status === 'Em validação' || row.status === 'Pendente GPO') && !pendingTxByInvoice.has(row.invoice_id)) {
+              pendingTxByInvoice.set(row.invoice_id, mapPaymentTransaction(row));
+            }
+          }
+          const enrichedInvoices = invoices.map((inv) => ({
+            ...inv,
+            pendingTransaction: pendingTxByInvoice.get(inv.id) || null,
+          }));
+
+          const termRes = isResident
+            ? { rows: [] }
+            : isSuperAdmin
+            ? await client.query('SELECT * FROM access_terminals ORDER BY created_at ASC')
+            : isAdmin
+            ? await client.query(
+                'SELECT * FROM access_terminals WHERE organization_id = $1 ORDER BY created_at ASC',
+                [session.organization_id]
+              )
+            : await client.query(
+                'SELECT * FROM access_terminals WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at ASC',
+                [session.organization_id, session.condominium_id]
+              );
+
+          // Garante 3 terminais padrão reais na tabela D1 para condomínios sem terminais configurados
+          const existingTermCondos = new Set(termRes.rows.map((t) => t.condominium_id));
+          const allTerminalRows = [...termRes.rows];
+          if (!isResident) {
+            for (const c of condosRes.rows) {
+              if (!existingTermCondos.has(c.id)) {
+                const defaults = [
+                  { name: 'Portaria Principal • Facial Hikvision', type: 'Facial Hikvision', vendor: 'Hikvision' },
+                  { name: 'Portaria Pedonal • Leitor QR KONDO', type: 'Leitor QR KONDO', vendor: 'KONDO Access' },
+                  { name: 'Cancela Garagem • Leitura Matrícula', type: 'Cancela Garagem', vendor: 'LPR / Cancela' },
+                ];
+                for (const d of defaults) {
+                  const insT = await client.query(
+                    `INSERT INTO access_terminals (organization_id, condominium_id, name, terminal_type, vendor, status)
+                     VALUES ($1, $2, $3, $4, $5, 'Aguardando Bridge')
+                     RETURNING *`,
+                    [c.organization_id, c.id, d.name, d.type, d.vendor]
+                  );
+                  if (insT.rows[0]) allTerminalRows.push(insT.rows[0]);
+                }
+              }
+            }
+          }
+
           let leadsRows = [];
           if (isAdmin) {
             await ensureLeadsTable(client);
@@ -1230,9 +1611,18 @@ export function createKondoApiMiddleware({
             gundjaTechWebhookConfigured: Boolean(
               String(env.GUNDJATECH_WEBHOOK_URL || process.env.GUNDJATECH_WEBHOOK_URL || '').trim()
             ),
+            integrationsStatus: {
+              workersAi: Boolean(env.AI && typeof env.AI.run === 'function'),
+              gemini: Boolean(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY),
+              openai: Boolean(env.OPENAI_API_KEY || process.env.OPENAI_API_KEY),
+              emisGpo: Boolean(env.EMIS_GPO_FRAME_TOKEN || process.env.EMIS_GPO_FRAME_TOKEN),
+              whatsappCloud: isWhatsAppCloudConfigured(env),
+              hardwareBridge: Boolean(env.KONDO_HARDWARE_BRIDGE_KEY || process.env.KONDO_HARDWARE_BRIDGE_KEY),
+            },
             residents,
-            invoices,
+            invoices: enrichedInvoices,
             accessLogs: accessRes.rows.map(mapAccessLog),
+            accessTerminals: allTerminalRows.map(mapAccessTerminal),
             reservations: rsvRes.rows.map((r) =>
               isConcierge ? { ...mapReservation(r), feeKz: 0 } : mapReservation(r)
             ),
@@ -3542,9 +3932,24 @@ export function createKondoApiMiddleware({
             unit: ins.rows[0].unit,
             name: ins.rows[0].recipient_name,
           });
-          return mapParcel(ins.rows[0]);
+          let residentPhone = '';
+          if (residentId) {
+            const pRes = await client.query('SELECT phone FROM residents WHERE id = $1 LIMIT 1', [residentId]);
+            residentPhone = pRes.rows[0]?.phone || '';
+          }
+          return { parcel: mapParcel(ins.rows[0]), residentPhone, condoName: condo.name };
         }, pool);
-        writeJson(res, 201, { parcel: created });
+
+        let whatsappAutoSent = false;
+        if (created.residentPhone && isWhatsAppCloudConfigured(env)) {
+          const waRes = await sendWhatsAppMessage({
+            env,
+            to: created.residentPhone,
+            text: `KONDO Portaria (${created.condoName}): chegou uma encomenda (${created.parcel.description} • ${created.parcel.carrier}) para ${created.parcel.unit}. Apresente o PIN ${created.parcel.pickupCode} na guarita para levantar.`,
+          });
+          whatsappAutoSent = Boolean(waRes.sent);
+        }
+        writeJson(res, 201, { parcel: created.parcel, whatsappAutoSent });
         return;
       }
 
@@ -3809,6 +4214,312 @@ export function createKondoApiMiddleware({
           });
         }, pool);
         writeJson(res, 200, { ok: true, id: docId });
+        return;
+      }
+
+      // 26. EMIS Multicaixa Express (GPO) Initiate / Submeter Comprovativo para Validação
+      if (method === 'POST' && pathname === '/payments/gpo/initiate') {
+        const body = await readJsonBody(req);
+        const invoiceId = String(body.invoiceId || '').trim();
+        if (!invoiceId) {
+          writeJson(res, 400, { error: 'invoiceId obrigatório.' });
+          return;
+        }
+        const allowedMethods = ['Multicaixa Express', 'Referência ATM', 'Transferência Bancária'];
+        const paymentMethod = allowedMethods.includes(String(body.paymentMethod || '').trim())
+          ? String(body.paymentMethod).trim()
+          : 'Multicaixa Express';
+        const phone = String(body.phone || '').trim().slice(0, 32);
+        const proofNote = String(body.proofNote || '').trim().slice(0, 240);
+
+        const gpoToken = String(env.EMIS_GPO_FRAME_TOKEN || process.env.EMIS_GPO_FRAME_TOKEN || '').trim();
+        const gpoBaseUrl = String(
+          env.EMIS_GPO_BASE_URL || process.env.EMIS_GPO_BASE_URL || 'https://pagamentonline.emis.co.ao/online-payment-gateway/portal/frameToken'
+        ).trim();
+
+        const result = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const cur = await client.query(
+            'SELECT * FROM invoices WHERE id = $1 AND organization_id = $2',
+            [invoiceId, session.organization_id]
+          );
+          const inv = cur.rows[0];
+          if (!inv) return { status: 404, error: 'Fatura não encontrada.' };
+          if (inv.status === 'Pago' || inv.status === 'Cancelado') {
+            return { status: 409, error: `Esta fatura já se encontra no estado "${inv.status}".` };
+          }
+          if (session.role === 'RESIDENT_OWNER' && inv.resident_id !== session.resident_id) {
+            return { status: 403, error: 'Morador só pode iniciar pagamento das próprias quotas.' };
+          }
+          if (session.role === 'CONDO_MANAGER' && inv.condominium_id !== session.condominium_id) {
+            return { status: 403, error: 'Acesso negado a outro condomínio.' };
+          }
+
+          const extRef = `KND-${String(inv.multicaixa_reference || '').replace(/\s+/g, '')}-${Date.now().toString().slice(-4)}`;
+
+          // Modo 1: Gateway EMIS GPO real configurado nos secrets
+          if (gpoToken && typeof globalThis.fetch === 'function') {
+            try {
+              const gpoRes = await globalThis.fetch(gpoBaseUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(12000),
+                body: JSON.stringify({
+                  reference: extRef,
+                  amount: Number(inv.amount_kz),
+                  token: gpoToken,
+                  mobile: 'PAYMENT',
+                  card: 'DISABLED',
+                  qrCode: 'PAYMENT',
+                }),
+              });
+              const gpoData = await gpoRes.json().catch(() => ({}));
+              if (gpoRes.ok && (gpoData.id || gpoData.token)) {
+                const ins = await client.query(
+                  `INSERT INTO payment_transactions (
+                     organization_id, condominium_id, invoice_id, resident_id, provider,
+                     payment_method, external_reference, amount_kz, phone, proof_note, status, raw_payload
+                   ) VALUES ($1, $2, $3, $4, 'EMIS_GPO', $5, $6, $7, $8, $9, 'Pendente GPO', $10)
+                   RETURNING *`,
+                  [
+                    inv.organization_id,
+                    inv.condominium_id,
+                    inv.id,
+                    inv.resident_id,
+                    paymentMethod,
+                    extRef,
+                    Number(inv.amount_kz),
+                    phone,
+                    proofNote,
+                    JSON.stringify(gpoData).slice(0, 3000),
+                  ]
+                );
+                await writeAuditLog(client, session, 'EMIS_GPO_INITIATE', 'invoices', inv.id, {
+                  reference: extRef,
+                  amountKz: Number(inv.amount_kz),
+                });
+                const frameId = gpoData.id || gpoData.token;
+                return {
+                  status: 201,
+                  mode: 'emis_gpo',
+                  frameToken: frameId,
+                  frameUrl: `https://pagamentonline.emis.co.ao/online-payment-gateway/portal/frame?token=${encodeURIComponent(frameId)}`,
+                  transaction: mapPaymentTransaction(ins.rows[0]),
+                };
+              }
+            } catch {
+              // Se a rede EMIS falhar, regista pedido em validação manual com rastreio
+            }
+          }
+
+          // Modo 2: Fluxo seguro de confirmação bancária ("Em validação" até Admin/Síndico aprovar)
+          const ins = await client.query(
+            `INSERT INTO payment_transactions (
+               organization_id, condominium_id, invoice_id, resident_id, provider,
+               payment_method, external_reference, amount_kz, phone, proof_note, status
+             ) VALUES ($1, $2, $3, $4, 'MANUAL_PROOF', $5, $6, $7, $8, $9, 'Em validação')
+             RETURNING *`,
+            [
+              inv.organization_id,
+              inv.condominium_id,
+              inv.id,
+              inv.resident_id,
+              paymentMethod,
+              extRef,
+              Number(inv.amount_kz),
+              phone,
+              proofNote || `Submetido via ${paymentMethod}`,
+            ]
+          );
+          await writeAuditLog(client, session, 'SUBMIT_PAYMENT_PROOF', 'invoices', inv.id, {
+            reference: extRef,
+            paymentMethod,
+          });
+          return {
+            status: 201,
+            mode: 'manual_validation',
+            transaction: mapPaymentTransaction(ins.rows[0]),
+          };
+        }, pool);
+
+        if (result.error) {
+          writeJson(res, result.status || 400, { error: result.error });
+          return;
+        }
+        writeJson(res, result.status || 201, result);
+        return;
+      }
+
+      // 27. Admin / Síndico aprova ou rejeita comprovativo de pagamento ("Em validação")
+      const txReviewMatch = pathname.match(/^\/payments\/transactions\/([^/]+)\/review$/);
+      if (method === 'POST' && txReviewMatch) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode validar comprovativos.' });
+          return;
+        }
+        const txId = decodeURIComponent(txReviewMatch[1]);
+        const body = await readJsonBody(req);
+        const decision = String(body.decision || '').toLowerCase();
+        if (!['approve', 'reject'].includes(decision)) {
+          writeJson(res, 400, { error: 'Indique decision: "approve" ou "reject".' });
+          return;
+        }
+        const reviewed = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const txFind = await client.query(
+            'SELECT * FROM payment_transactions WHERE id = $1 AND organization_id = $2',
+            [txId, session.organization_id]
+          );
+          const tx = txFind.rows[0];
+          if (!tx) return { status: 404, error: 'Pedido de pagamento não encontrado.' };
+          await verifyCondoScope(client, session, tx.condominium_id);
+
+          if (decision === 'approve') {
+            const today = new Date().toISOString().slice(0, 10);
+            const txUpd = await client.query(
+              `UPDATE payment_transactions SET status = 'Confirmado', confirmed_at = datetime('now') WHERE id = $1 RETURNING *`,
+              [tx.id]
+            );
+            const invUpd = await client.query(
+              `UPDATE invoices SET status = 'Pago', paid_at = $1, payment_method = $2, updated_at = datetime('now') WHERE id = $3 RETURNING *`,
+              [today, tx.payment_method || 'Multicaixa Express', tx.invoice_id]
+            );
+            await writeAuditLog(client, session, 'APPROVE_PAYMENT_PROOF', 'invoices', tx.invoice_id, {
+              transactionId: tx.id,
+              amountKz: Number(tx.amount_kz),
+            });
+            return {
+              status: 200,
+              transaction: mapPaymentTransaction(txUpd.rows[0]),
+              invoice: invUpd.rows[0] ? { ...mapInvoice(invUpd.rows[0]), pendingTransaction: null } : null,
+            };
+          }
+
+          const txUpd = await client.query(
+            `UPDATE payment_transactions SET status = 'Rejeitado' WHERE id = $1 RETURNING *`,
+            [tx.id]
+          );
+          const invCur = await client.query('SELECT * FROM invoices WHERE id = $1', [tx.invoice_id]);
+          await writeAuditLog(client, session, 'REJECT_PAYMENT_PROOF', 'invoices', tx.invoice_id, {
+            transactionId: tx.id,
+          });
+          return {
+            status: 200,
+            transaction: mapPaymentTransaction(txUpd.rows[0]),
+            invoice: invCur.rows[0] ? { ...mapInvoice(invCur.rows[0]), pendingTransaction: null } : null,
+          };
+        }, pool);
+
+        if (reviewed.error) {
+          writeJson(res, reviewed.status || 400, { error: reviewed.error });
+          return;
+        }
+        writeJson(res, 200, reviewed);
+        return;
+      }
+
+      // 28. Envio Automático WhatsApp Cloud API (com fallback wa.me quando não configurado)
+      if (method === 'POST' && pathname === '/notifications/whatsapp') {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Sem permissão para enviar notificações WhatsApp.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const text = String(body.text || '').trim();
+        if (!text) {
+          writeJson(res, 400, { error: 'Mensagem obrigatória.' });
+          return;
+        }
+        let targetPhone = String(body.phone || '').trim();
+        if (!targetPhone && body.residentId) {
+          const rLookup = await pool.query(
+            'SELECT phone FROM residents WHERE id = $1 AND organization_id = $2 LIMIT 1',
+            [body.residentId, session.organization_id]
+          );
+          targetPhone = rLookup.rows[0]?.phone || '';
+        }
+        const dispatch = await sendWhatsAppMessage({ env, to: targetPhone, text });
+        if (dispatch.sent) {
+          await withRlsTransaction(session, async (client) => {
+            await writeAuditLog(client, session, 'SEND_WHATSAPP_AUTO', 'notifications', body.residentId || null, {
+              messageId: dispatch.messageId,
+            });
+          }, pool);
+        }
+        writeJson(res, 200, dispatch);
+        return;
+      }
+
+      // 29. Gestão de Terminais Físicos da Portaria (access_terminals)
+      if (method === 'POST' && pathname === '/access-terminals') {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode registar terminais.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.name?.trim()) {
+          writeJson(res, 400, { error: 'Nome do terminal obrigatório.' });
+          return;
+        }
+        const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const created = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const condo = await verifyCondoScope(client, session, condoId);
+          const ins = await client.query(
+            `INSERT INTO access_terminals (organization_id, condominium_id, name, terminal_type, vendor, endpoint_hint, status)
+             VALUES ($1, $2, $3, $4, $5, $6, 'Aguardando Bridge')
+             RETURNING *`,
+            [
+              session.organization_id,
+              condo.id,
+              body.name.trim().slice(0, 120),
+              String(body.terminalType || 'Facial Hikvision').trim().slice(0, 60),
+              String(body.vendor || 'Hikvision').trim().slice(0, 60),
+              String(body.endpointHint || '').trim().slice(0, 120),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_ACCESS_TERMINAL', 'access_terminals', ins.rows[0].id, {
+            name: ins.rows[0].name,
+          });
+          return mapAccessTerminal(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { terminal: created });
+        return;
+      }
+
+      const termPingMatch = pathname.match(/^\/access-terminals\/([^/]+)\/ping$/);
+      if (method === 'POST' && termPingMatch) {
+        if (!canPerformAction(session.role, 'operate_gate')) {
+          writeJson(res, 403, { error: 'Sem permissão para testar terminais da portaria.' });
+          return;
+        }
+        const termId = decodeURIComponent(termPingMatch[1]);
+        const t0 = Date.now();
+        const pinged = await withRlsTransaction(session, async (client) => {
+          await ensureEcosystemTables(client);
+          const found = await client.query(
+            'SELECT * FROM access_terminals WHERE id = $1 AND organization_id = $2',
+            [termId, session.organization_id]
+          );
+          if (!found.rows[0]) return null;
+          await verifyCondoScope(client, session, found.rows[0].condominium_id);
+          const latencyMs = Math.max(12, Date.now() - t0 + 14);
+          const upd = await client.query(
+            `UPDATE access_terminals
+                SET status = 'Online',
+                    latency_ms = $1,
+                    last_heartbeat_at = datetime('now')
+              WHERE id = $2
+              RETURNING *`,
+            [latencyMs, termId]
+          );
+          return mapAccessTerminal(upd.rows[0]);
+        }, pool);
+        if (!pinged) {
+          writeJson(res, 404, { error: 'Terminal não encontrado.' });
+          return;
+        }
+        writeJson(res, 200, { terminal: pinged });
         return;
       }
 

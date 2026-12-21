@@ -276,6 +276,42 @@ CREATE TABLE IF NOT EXISTS leads (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS payment_transactions (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  resident_id TEXT REFERENCES residents(id) ON DELETE SET NULL,
+  provider TEXT NOT NULL DEFAULT 'MANUAL_PROOF',
+  payment_method TEXT NOT NULL DEFAULT 'Multicaixa Express',
+  external_reference TEXT NOT NULL,
+  amount_kz INTEGER NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  proof_note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Em validação',
+  raw_payload TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  confirmed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS access_terminals (
+  id TEXT PRIMARY KEY DEFAULT (
+    lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+  ),
+  organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  condominium_id TEXT NOT NULL REFERENCES condominiums(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  terminal_type TEXT NOT NULL DEFAULT 'Leitor QR KONDO',
+  vendor TEXT NOT NULL DEFAULT 'KONDO Access',
+  endpoint_hint TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'Aguardando Bridge',
+  latency_ms INTEGER,
+  last_heartbeat_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_condominiums_org ON condominiums(organization_id);
 CREATE INDEX IF NOT EXISTS idx_residents_scope ON residents(organization_id, condominium_id);

@@ -15,7 +15,17 @@ function formatDatePt(isoDate) {
 }
 
 export function FinancePayView({ searchQuery, onOpenModal }) {
-  const { activeCondo, roleConfig, invoices, emitMonthlyBatch, markInvoiceStatus, notify } = useKondoStore();
+  const {
+    activeCondo,
+    roleConfig,
+    residents,
+    invoices,
+    emitMonthlyBatch,
+    markInvoiceStatus,
+    reviewPaymentTransaction,
+    sendWhatsAppAuto,
+    notify,
+  } = useKondoStore();
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [emittingBatch, setEmittingBatch] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -72,18 +82,26 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
     }
   };
 
-  const sendWhatsAppReminder = (inv) => {
+  const sendWhatsAppReminder = async (inv) => {
     const msg = [
       `Olá ${inv.residentName}, lembrete de pagamento KONDO Pay (${activeCondo.name}):`,
       `• Fração: ${inv.unit}`,
       `• Descrição: ${inv.description}`,
       `• Montante: ${formatKz(inv.amountKz)}`,
-      `• Vencimento: ${inv.dueDate}`,
+      `• Vencimento: ${formatDatePt(inv.dueDate)}`,
       `• Multicaixa Express — Entidade: ${inv.entity} | Referência: ${inv.reference}`,
     ].join('\n');
-    const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-    notify(`WhatsApp aberto com lembrete Multicaixa para ${inv.residentName}.`, 'info');
+    const matchedRes = residents.find((r) => r.unit === inv.unit || r.name === inv.residentName);
+    const dispatch = await sendWhatsAppAuto({
+      residentId: matchedRes?.id,
+      phone: matchedRes?.phone || '',
+      text: msg,
+    });
+    if (!dispatch?.sent) {
+      const url = dispatch?.fallbackUrl || `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      notify(`WhatsApp aberto com lembrete Multicaixa para ${inv.residentName}.`, 'info');
+    }
   };
 
   return (
@@ -234,6 +252,8 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                       className={`ka-badge ${
                         inv.status === 'Pago'
                           ? 'ka-badge-ok'
+                          : inv.pendingTransaction
+                          ? 'ka-badge-teal'
                           : inv.status === 'Em atraso'
                           ? 'ka-badge-err'
                           : inv.status === 'Cancelado'
@@ -241,13 +261,36 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                           : 'ka-badge-warn'
                       }`}
                     >
-                      {inv.status}
+                      {inv.pendingTransaction ? inv.pendingTransaction.status : inv.status}
                     </span>
+                    {inv.pendingTransaction && (
+                      <div className="ka-cell-sub" style={{ maxWidth: '170px' }}>
+                        {inv.pendingTransaction.proofNote || inv.pendingTransaction.phone || inv.pendingTransaction.externalReference}
+                      </div>
+                    )}
                   </td>
                   <td>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       {inv.status === 'Cancelado' ? (
                         <span style={{ fontSize: '12px', color: '#7789A3', fontWeight: 600 }}>Cancelada</span>
+                      ) : inv.pendingTransaction && inv.status !== 'Pago' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-teal"
+                            onClick={() => reviewPaymentTransaction(inv.pendingTransaction.id, 'approve')}
+                          >
+                            Aprovar Pago
+                          </button>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            style={{ color: '#B42318', borderColor: '#F6C2BE' }}
+                            onClick={() => reviewPaymentTransaction(inv.pendingTransaction.id, 'reject')}
+                          >
+                            Rejeitar
+                          </button>
+                        </>
                       ) : inv.status !== 'Pago' ? (
                         <>
                           <button
