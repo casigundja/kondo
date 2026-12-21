@@ -433,7 +433,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                   {zoomPass.visitorName} • {zoomPass.unit}
                 </div>
               </div>
-              <button type="button" className="ka-icon-btn" onClick={() => setZoomPass(null)} aria-label="Fechar">
+              <button type="button" className="ka-modal-close" onClick={() => setZoomPass(null)} aria-label="Fechar">
                 <X size={16} />
               </button>
             </div>

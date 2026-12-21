@@ -1420,15 +1420,29 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
           aria-modal="true"
           aria-label="Pagamento KONDO Pay Multicaixa Express"
         >
-          <div className="ka-modal" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="ka-modal" style={{ maxWidth: '490px' }} onClick={(e) => e.stopPropagation()}>
             <div className="ka-modal-head">
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CreditCard size={18} color="#167C80" />
-                  KONDO Pay — Multicaixa Express
-                </h3>
-                <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
-                  {activeCondo.name} • {payingInvoice.unit}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    background: '#E8F4F4',
+                    color: '#167C80',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CreditCard size={18} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <h3>KONDO Pay — Multicaixa Express</h3>
+                  <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
+                    {activeCondo.name} • {payingInvoice.unit}
+                  </div>
                 </div>
               </div>
               <button
@@ -1442,7 +1456,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               </button>
             </div>
 
-            <div className="ka-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div className="ka-modal-body">
               {submittedValidation ? (
                 <>
                   <div
@@ -1470,7 +1484,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     <div style={{ fontSize: '12px', color: '#424F60', lineHeight: 1.45 }}>
                       {submittedValidation.mode === 'emis_gpo'
                         ? 'Conclua o pagamento no ecrã seguro da EMIS. Assim que o banco confirmar, a quota muda automaticamente para Pago.'
-                        : 'O seu comprovativo foi registado com o estado "Em validação". Assim que o Síndico ou a Administração confirmar a entrada bancária, o Recibo PDF ficará disponível aqui.'}
+                        : 'O seu comprovativo foi registado como "Em validação". Assim que o Síndico ou a Administração confirmar a entrada bancária, o Recibo PDF ficará disponível.'}
                     </div>
                     {submittedValidation.transaction?.externalReference && (
                       <div className="ka-tabular" style={{ fontSize: '11.5px', fontWeight: 700, color: '#142B4A' }}>
@@ -1478,7 +1492,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       </div>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div className="ka-pay-foot">
                     {submittedValidation.frameUrl && (
                       <a
                         href={submittedValidation.frameUrl}
@@ -1493,7 +1507,6 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     <button
                       type="button"
                       className="ka-btn ka-btn-outline"
-                      style={{ flex: 1 }}
                       onClick={() => setPayingInvoice(null)}
                     >
                       Fechar
@@ -1526,15 +1539,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       {paidReceipt.description} • Ref. {paidReceipt.reference}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      className="ka-btn ka-btn-teal"
-                      style={{ flex: 1 }}
-                      onClick={() => openReceiptPdf(paidReceipt)}
-                    >
-                      <Receipt size={15} /> Emitir Recibo PDF
-                    </button>
+                  <div className="ka-pay-foot">
                     <button
                       type="button"
                       className="ka-btn ka-btn-outline"
@@ -1542,93 +1547,77 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     >
                       Concluir
                     </button>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-teal"
+                      onClick={() => openReceiptPdf(paidReceipt)}
+                    >
+                      <Receipt size={15} /> Emitir Recibo PDF
+                    </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <div
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: '12px',
-                      background: '#142B4A',
-                      color: '#FFFFFF',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '12px',
-                    }}
-                  >
+                  {/* Resumo da Quota */}
+                  <div className="ka-pay-hero">
                     <div>
-                      <div style={{ fontSize: '11px', color: '#42B8A5', fontWeight: 700, textTransform: 'uppercase' }}>
-                        {payingInvoice.description}
-                      </div>
-                      <div className="ka-tabular" style={{ fontSize: '22px', fontWeight: 800, marginTop: '2px' }}>
-                        {formatKz(payingInvoice.amountKz)}
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: '#CBE7E8', marginTop: '2px' }}>
-                        Vencimento: {formatDatePt(payingInvoice.dueDate)}
+                      <div className="ka-pay-hero-label">{payingInvoice.description}</div>
+                      <div className="ka-pay-hero-amount ka-tabular">{formatKz(payingInvoice.amountKz)}</div>
+                      <div className="ka-pay-hero-meta">
+                        Vencimento: <strong className="ka-tabular">{formatDatePt(payingInvoice.dueDate)}</strong>
                       </div>
                     </div>
-                    <ShieldCheck size={28} color="#42B8A5" />
+                    <ShieldCheck size={30} color="#42B8A5" style={{ flexShrink: 0 }} />
                   </div>
 
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '10px',
-                      background: '#F4F7FA',
-                      padding: '12px',
-                      borderRadius: '12px',
-                      border: '1px solid #DCE5EE',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '11px', color: '#637792', fontWeight: 700 }}>Entidade</div>
-                      <div className="ka-tabular" style={{ fontSize: '15px', fontWeight: 800, color: '#142B4A' }}>
-                        {payingInvoice.entity}
+                  {/* Referência Multicaixa + Cópia inline */}
+                  <div className="ka-pay-ref-card">
+                    <div className="ka-pay-ref-items">
+                      <div className="ka-pay-ref-item">
+                        <span>Entidade</span>
+                        <strong className="ka-tabular">{payingInvoice.entity}</strong>
+                      </div>
+                      <div className="ka-pay-ref-item">
+                        <span>Referência Multicaixa</span>
+                        <strong className="ka-tabular is-teal">{payingInvoice.reference}</strong>
                       </div>
                     </div>
-                    <div>
-                      <div style={{ fontSize: '11px', color: '#637792', fontWeight: 700 }}>Referência Multicaixa</div>
-                      <div className="ka-tabular" style={{ fontSize: '15px', fontWeight: 800, color: '#167C80' }}>
-                        {payingInvoice.reference}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="ka-btn ka-btn-outline"
-                    style={{ width: '100%' }}
-                    onClick={() => copyReference(payingInvoice)}
-                  >
-                    <Copy size={14} /> Copiar Entidade &amp; Referência Multicaixa
-                  </button>
-
-                  <div className="ka-field">
-                    <label>Canal de Pagamento</label>
-                    <select
-                      className="ka-select"
-                      value={payMethod}
-                      onChange={(e) => setPayMethod(e.target.value)}
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-sm ka-btn-outline"
+                      onClick={() => copyReference(payingInvoice)}
                     >
-                      <option value="Multicaixa Express">Multicaixa Express (Telemóvel)</option>
-                      <option value="Referência ATM">Multicaixa ATM / Internet Banking</option>
-                    </select>
+                      <Copy size={13} /> Copiar
+                    </button>
                   </div>
 
-                  {payMethod === 'Multicaixa Express' && (
+                  {/* Canal & Telemóvel organizados em grelha limpa */}
+                  <div className={payMethod === 'Multicaixa Express' ? 'ka-pay-grid' : undefined}>
                     <div className="ka-field">
-                      <label>Nº Telemóvel Multicaixa Express (Angola)</label>
-                      <input
-                        className="ka-input ka-tabular"
-                        value={payPhone}
-                        onChange={(e) => setPayPhone(e.target.value)}
-                        placeholder="+244 923 000 000"
-                      />
+                      <label>Canal de Pagamento</label>
+                      <select
+                        className="ka-select"
+                        value={payMethod}
+                        onChange={(e) => setPayMethod(e.target.value)}
+                      >
+                        <option value="Multicaixa Express">Multicaixa Express (Telemóvel)</option>
+                        <option value="Referência ATM">Multicaixa ATM / Internet Banking</option>
+                        <option value="Transferência Bancária">Transferência Bancária (IBAN)</option>
+                      </select>
                     </div>
-                  )}
+
+                    {payMethod === 'Multicaixa Express' && (
+                      <div className="ka-field">
+                        <label>Telemóvel MCX (Angola)</label>
+                        <input
+                          className="ka-input ka-tabular"
+                          value={payPhone}
+                          onChange={(e) => setPayPhone(e.target.value)}
+                          placeholder="+244 923 000 000"
+                        />
+                      </div>
+                    )}
+                  </div>
 
                   <div className="ka-field">
                     <label>Nº Comprovativo / Nota Bancária (opcional)</label>
@@ -1636,11 +1625,11 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       className="ka-input"
                       value={payProofNote}
                       onChange={(e) => setPayProofNote(e.target.value)}
-                      placeholder="Ex.: Transação MCX #884120 ou IBAN"
+                      placeholder="Ex.: Transação MCX #884120 ou referência do talão"
                     />
                   </div>
 
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                  <div className="ka-pay-foot">
                     <button
                       type="button"
                       className="ka-btn ka-btn-outline"
@@ -1660,8 +1649,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       {payBusy
                         ? 'A processar…'
                         : integrationsStatus?.emisGpo
-                        ? `Pagar via EMIS GPO (${formatKz(payingInvoice.amountKz)})`
-                        : `Submeter para Validação (${formatKz(payingInvoice.amountKz)})`}
+                        ? `Pagar via EMIS GPO • ${formatKz(payingInvoice.amountKz)}`
+                        : `Submeter para Validação • ${formatKz(payingInvoice.amountKz)}`}
                     </button>
                   </div>
                 </>

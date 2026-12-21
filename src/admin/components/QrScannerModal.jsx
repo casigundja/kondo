@@ -201,7 +201,7 @@ export function QrScannerModal({
               Aponte a câmara para o Passe QR ou leia com leitor óptico em <strong>{condoName}</strong>
             </div>
           </div>
-          <button type="button" className="ka-icon-btn" onClick={onClose} aria-label="Fechar leitor">
+          <button type="button" className="ka-modal-close" onClick={onClose} aria-label="Fechar leitor">
             <X size={16} />
           </button>
         </div>
