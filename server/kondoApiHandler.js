@@ -2898,7 +2898,7 @@ export function createKondoApiMiddleware({
           const condo = await verifyCondoScope(client, session, condoId);
 
           const dupCheck = await client.query(
-            'SELECT COUNT(*) AS cnt FROM invoices WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(description) = LOWER($3)',
+            `SELECT COUNT(*) AS cnt FROM invoices WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(description) = LOWER($3) AND status <> 'Cancelado'`,
             [session.organization_id, condo.id, batchDesc]
           );
           if (Number(dupCheck.rows[0]?.cnt || 0) > 0) {
@@ -2946,16 +2946,20 @@ export function createKondoApiMiddleware({
         return;
       }
 
-      // 14. Mark Invoice Paid / Refunded (RBAC + Resident Ownership Verified!)
+      // 14. Mark Invoice Paid / Refunded / Cancelled (RBAC + Resident Ownership Verified!)
       const invStatusMatch = pathname.match(/^\/invoices\/([^/]+)\/status$/);
       if (method === 'PATCH' && invStatusMatch) {
         const invId = invStatusMatch[1];
         const body = await readJsonBody(req);
         const nextStatus = body.status;
-        if (!['Pago', 'Pendente', 'Em atraso'].includes(nextStatus)) {
+        if (!['Pago', 'Pendente', 'Em atraso', 'Cancelado'].includes(nextStatus)) {
           writeJson(res, 400, { error: 'Estado de fatura inválido.' });
           return;
         }
+        const allowedMethods = ['Multicaixa Express', 'Referência ATM', 'Referência Multicaixa', 'Transferência Bancária'];
+        const chosenMethod = allowedMethods.includes(String(body.paymentMethod || '').trim())
+          ? String(body.paymentMethod).trim()
+          : 'Multicaixa Express';
         const requiredAction = nextStatus === 'Pago' ? 'pay_invoice' : 'refund_invoice';
 
         const result = await withRlsTransaction(session, async (client) => {
@@ -2983,14 +2987,15 @@ export function createKondoApiMiddleware({
             `UPDATE invoices
                 SET status = $1::invoice_status,
                     paid_at = CASE WHEN $1 = 'Pago' THEN $2::date ELSE NULL END,
-                    payment_method = CASE WHEN $1 = 'Pago' THEN 'Multicaixa Express' ELSE payment_method END,
+                    payment_method = CASE WHEN $1 = 'Pago' THEN $4 ELSE payment_method END,
                     updated_at = now()
               WHERE id = $3
               RETURNING *`,
-            [nextStatus, today, invId]
+            [nextStatus, today, invId, chosenMethod]
           );
           await writeAuditLog(client, session, 'UPDATE_INVOICE_STATUS', 'invoices', invId, {
             status: nextStatus,
+            paymentMethod: nextStatus === 'Pago' ? chosenMethod : undefined,
           });
           return { status: 200, invoice: mapInvoice(upd.rows[0]) };
         }, pool);

@@ -141,10 +141,10 @@ export const kondoApi = {
   createInvoice: (payload) => request('/invoices', { method: 'POST', body: payload }),
   emitMonthlyBatch: (condominiumId, options = {}) =>
     request('/invoices/batch', { method: 'POST', body: { condominiumId, ...options } }),
-  updateInvoiceStatus: (invoiceId, status) =>
+  updateInvoiceStatus: (invoiceId, status, paymentMethod = '') =>
     request(`/invoices/${encodeURIComponent(invoiceId)}/status`, {
       method: 'PATCH',
-      body: { status },
+      body: paymentMethod ? { status, paymentMethod } : { status },
     }),
 
   createAccessPass: (payload) => request('/access-logs', { method: 'POST', body: payload }),

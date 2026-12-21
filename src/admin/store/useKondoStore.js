@@ -1369,7 +1369,7 @@ export function KondoStoreProvider({ children }) {
   }, [dbMode, state.activeRole, activeOrg.id, activeCondo, scopedResidents, notify]);
 
   const markInvoiceStatus = useCallback(
-    async (invoiceId, status) => {
+    async (invoiceId, status, paymentMethod = '') => {
       const targetInvoice = state.invoices.find((i) => i.id === invoiceId);
       if (!targetInvoice) return { ok: false, error: 'Fatura não encontrada.' };
 
@@ -1384,7 +1384,7 @@ export function KondoStoreProvider({ children }) {
       }
 
       if (dbMode === 'd1') {
-        const res = await kondoApi.updateInvoiceStatus(invoiceId, status);
+        const res = await kondoApi.updateInvoiceStatus(invoiceId, status, paymentMethod);
         if (!res.ok) {
           const msg = res.data?.error || 'Erro ao atualizar pagamento.';
           notify(msg, 'info');
@@ -1402,12 +1402,15 @@ export function KondoStoreProvider({ children }) {
         notify(
           status === 'Pago'
             ? 'Pagamento reconciliado no Cloudflare D1 (KONDO Pay).'
+            : status === 'Cancelado'
+            ? 'Cobrança cancelada e removida do saldo em aberto.'
             : `Estado da cobrança atualizado para ${status}.`
         );
         return { ok: true, invoice: updated };
       }
 
       const today = new Date().toISOString().slice(0, 10);
+      const nextMethod = paymentMethod || 'Multicaixa Express';
       setState((cur) => {
         const nextInvoices = cur.invoices.map((inv) =>
           inv.id === invoiceId
@@ -1415,7 +1418,7 @@ export function KondoStoreProvider({ children }) {
                 ...inv,
                 status,
                 paidAt: status === 'Pago' ? today : null,
-                method: status === 'Pago' ? 'Multicaixa Express' : inv.method,
+                method: status === 'Pago' ? nextMethod : inv.method,
               }
             : inv
         );
@@ -1428,6 +1431,8 @@ export function KondoStoreProvider({ children }) {
       notify(
         status === 'Pago'
           ? 'Pagamento reconciliado no KONDO Pay.'
+          : status === 'Cancelado'
+          ? 'Cobrança cancelada e removida do saldo em aberto.'
           : `Estado da cobrança atualizado para ${status}.`
       );
       return { ok: true };

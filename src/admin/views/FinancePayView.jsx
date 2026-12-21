@@ -1,21 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Copy, Layers, Plus, Send } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Clock, Copy, Layers, Plus, Send } from 'lucide-react';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { formatKz } from '../data/mockTenants';
 import { useKondoStore } from '../store/useKondoStore';
 
+function formatDatePt(isoDate) {
+  const raw = String(isoDate || '').trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return raw || '—';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 export function FinancePayView({ searchQuery, onOpenModal }) {
   const { activeCondo, roleConfig, invoices, emitMonthlyBatch, markInvoiceStatus, notify } = useKondoStore();
   const [statusFilter, setStatusFilter] = useState('Todos');
   const [emittingBatch, setEmittingBatch] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const totals = useMemo(() => {
     let paid = 0;
     let pending = 0;
     let overdue = 0;
     invoices.forEach((i) => {
+      if (i.status === 'Cancelado') return;
       if (i.status === 'Pago') paid += i.amountKz;
       else if (i.status === 'Em atraso') overdue += i.amountKz;
       else pending += i.amountKz;
@@ -142,7 +153,7 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
       <section className="ka-card">
         <div className="ka-card-head">
           <div className="ka-tabs" role="tablist">
-            {['Todos', 'Pago', 'Pendente', 'Em atraso'].map((st) => (
+            {['Todos', 'Pago', 'Pendente', 'Em atraso', 'Cancelado'].map((st) => (
               <button
                 key={st}
                 type="button"
@@ -210,7 +221,14 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                   <td className="ka-tabular" style={{ fontWeight: 800, color: '#142B4A' }}>
                     {formatKz(inv.amountKz)}
                   </td>
-                  <td className="ka-tabular">{inv.dueDate}</td>
+                  <td>
+                    <div className="ka-tabular">{formatDatePt(inv.dueDate)}</div>
+                    {inv.status === 'Pago' && inv.paidAt && (
+                      <div className="ka-cell-sub ka-tabular" style={{ color: '#0E8A5F', fontWeight: 700 }}>
+                        Pago em {formatDatePt(inv.paidAt)}
+                      </div>
+                    )}
+                  </td>
                   <td>
                     <span
                       className={`ka-badge ${
@@ -218,6 +236,8 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                           ? 'ka-badge-ok'
                           : inv.status === 'Em atraso'
                           ? 'ka-badge-err'
+                          : inv.status === 'Cancelado'
+                          ? 'ka-badge-navy'
                           : 'ka-badge-warn'
                       }`}
                     >
@@ -226,7 +246,9 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '6px' }}>
-                      {inv.status !== 'Pago' ? (
+                      {inv.status === 'Cancelado' ? (
+                        <span style={{ fontSize: '12px', color: '#7789A3', fontWeight: 600 }}>Cancelada</span>
+                      ) : inv.status !== 'Pago' ? (
                         <>
                           <button
                             type="button"
@@ -243,6 +265,18 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
                           >
                             <Send size={12} />
                           </button>
+                          {roleConfig.canRefundInvoice && (
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-outline"
+                              style={{ color: '#B42318', borderColor: '#F6C2BE' }}
+                              onClick={() => setCancelTarget(inv)}
+                              title="Cancelar cobrança duplicada ou emitida por engano"
+                              aria-label={`Cancelar cobrança ${inv.reference}`}
+                            >
+                              <Ban size={12} />
+                            </button>
+                          )}
                         </>
                       ) : roleConfig.canRefundInvoice ? (
                         <button
@@ -285,6 +319,30 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
           onPageSizeChange={pagination.setPageSize}
         />
       </section>
+
+      <ConfirmDeleteModal
+        open={Boolean(cancelTarget)}
+        title="Cancelar Cobrança"
+        subject={cancelTarget ? `${cancelTarget.description} — ${cancelTarget.unit} (${formatKz(cancelTarget.amountKz)})` : ''}
+        description="Esta cobrança será marcada como Cancelada e removida imediatamente do saldo em aberto do morador, mantendo o registo no histórico de auditoria."
+        rules={[
+          `Referência Multicaixa: ${cancelTarget?.reference || '—'}`,
+          'Ação registada permanentemente em audit_logs.',
+        ]}
+        submitting={cancelling}
+        confirmLabel="Confirmar Cancelamento"
+        onCancel={() => !cancelling && setCancelTarget(null)}
+        onConfirm={async () => {
+          if (!cancelTarget || cancelling) return;
+          setCancelling(true);
+          try {
+            await markInvoiceStatus(cancelTarget.id, 'Cancelado');
+            setCancelTarget(null);
+          } finally {
+            setCancelling(false);
+          }
+        }}
+      />
     </>
   );
 }

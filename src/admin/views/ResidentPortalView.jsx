@@ -11,6 +11,7 @@ import {
   Package,
   Phone,
   Plus,
+  Printer,
   QrCode,
   Receipt,
   Share2,
@@ -79,6 +80,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   const [selectedPassId, setSelectedPassId] = useState(null);
   const [communityTab, setCommunityTab] = useState('reservations');
+  const [payStatusFilter, setPayStatusFilter] = useState('all'); // 'all' | 'open' | 'overdue' | 'paid'
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [payMethod, setPayMethod] = useState('Multicaixa Express');
   const [payPhone, setPayPhone] = useState('');
@@ -91,7 +93,9 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   const myInvoices = useMemo(() => {
     if (!activeResident) return [];
     const list = invoices.filter(
-      (inv) => inv.unit === activeResident.unit || inv.residentName === activeResident.name
+      (inv) =>
+        inv.status !== 'Cancelado' &&
+        (inv.unit === activeResident.unit || inv.residentName === activeResident.name)
     );
     const rank = (inv) => {
       const eff = getEffectiveInvoiceStatus(inv, todayAngolaIso);
@@ -107,6 +111,17 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
       return String(b.paidAt || b.dueDate || '').localeCompare(String(a.paidAt || a.dueDate || ''));
     });
   }, [invoices, activeResident, todayAngolaIso]);
+
+  const filteredMyInvoices = useMemo(() => {
+    if (payStatusFilter === 'all') return myInvoices;
+    return myInvoices.filter((inv) => {
+      const eff = getEffectiveInvoiceStatus(inv, todayAngolaIso);
+      if (payStatusFilter === 'open') return eff !== 'Pago';
+      if (payStatusFilter === 'overdue') return eff === 'Em atraso';
+      if (payStatusFilter === 'paid') return eff === 'Pago';
+      return true;
+    });
+  }, [myInvoices, payStatusFilter, todayAngolaIso]);
 
   const myWaitingParcels = useMemo(() => {
     if (!activeResident) return [];
@@ -147,7 +162,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     );
   }, [tickets, activeResident]);
 
-  const invoicesPg = usePagination(myInvoices, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
+  const invoicesPg = usePagination(filteredMyInvoices, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
   const passesPg = usePagination(myPasses, { defaultPageSize: 6, pageSizeOptions: [5, 6, 12, 25] });
   const reservationsPg = usePagination(myReservations, { defaultPageSize: 6, pageSizeOptions: [5, 6, 12, 25] });
 
@@ -184,7 +199,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     if (!payingInvoice || payBusy) return;
     setPayBusy(true);
     try {
-      const res = await markInvoiceStatus(payingInvoice.id, 'Pago');
+      const res = await markInvoiceStatus(payingInvoice.id, 'Pago', payMethod);
       if (res?.ok !== false) {
         setPaidReceipt(
           res?.invoice || {
@@ -198,6 +213,80 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     } finally {
       setPayBusy(false);
     }
+  };
+
+  const copyEntity = () => {
+    const entity = String(activeCondo?.multicaixaEntity || '').trim();
+    if (!entity) return;
+    try {
+      navigator.clipboard?.writeText(entity);
+    } catch {}
+    notify(`Entidade Multicaixa ${entity} copiada.`, 'info');
+  };
+
+  const openStatementPdf = () => {
+    const win = window.open('', '_blank', 'width=800,height=780');
+    if (!win) {
+      notify('Ative pop-ups no navegador para abrir o extrato imprimível.', 'info');
+      return;
+    }
+    const safe = (v) =>
+      String(v || '').replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+    const rowsHtml = myInvoices
+      .map((inv) => {
+        const eff = getEffectiveInvoiceStatus(inv, todayAngolaIso);
+        const color = eff === 'Pago' ? '#0E8A5F' : eff === 'Em atraso' ? '#B42318' : '#B45309';
+        return `<tr>
+          <td><strong>${safe(inv.description)}</strong><div style="font-size:11px;color:#637792">${safe(inv.method)}</div></td>
+          <td style="font-variant-numeric:tabular-nums">Ent. ${safe(inv.entity)} • ${safe(inv.reference)}</td>
+          <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">${safe(formatKz(inv.amountKz))}</td>
+          <td style="font-variant-numeric:tabular-nums">${safe(formatDatePt(inv.dueDate))}${inv.paidAt ? `<div style="font-size:11px;color:#0E8A5F">Pago: ${safe(formatDatePt(inv.paidAt))}</div>` : ''}</td>
+          <td style="font-weight:700;color:${color}">${safe(eff)}</td>
+        </tr>`;
+      })
+      .join('');
+    win.document.write(`<!doctype html><html lang="pt-AO"><head><meta charset="utf-8" /><title>Extrato KONDO Pay — ${safe(activeResident.unit)}</title>
+      <style>
+        body{font-family:Manrope,system-ui,sans-serif;color:#142B4A;padding:34px;max-width:760px;margin:0 auto;line-height:1.45}
+        .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #167C80;padding-bottom:14px;margin-bottom:20px}
+        .brand{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:#167C80;text-transform:uppercase}
+        h1{margin:4px 0;font-size:21px}
+        .sub{font-size:12.5px;color:#536379}
+        .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+        .kpi{background:#F4F7FA;border:1px solid #DCE5EE;border-radius:10px;padding:12px 14px}
+        .kpi span{font-size:11px;font-weight:700;color:#536379;text-transform:uppercase}
+        .kpi strong{display:block;font-size:18px;margin-top:4px;font-variant-numeric:tabular-nums}
+        table{width:100%;border-collapse:collapse;font-size:12.5px}
+        th,td{padding:10px 8px;border-bottom:1px solid #DCE5EE;text-align:left;vertical-align:top}
+        th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#536379}
+        .foot{margin-top:26px;font-size:11.5px;color:#637792;display:flex;justify-content:space-between;border-top:1px solid #DCE5EE;padding-top:10px}
+      </style></head><body>
+      <div class="head">
+        <div>
+          <div class="brand">KONDO Pay • Extrato Financeiro da Fracção</div>
+          <h1>${safe(activeCondo.name)}</h1>
+          <div class="sub">${safe(activeResident.name)} • ${safe(activeResident.unit)} • BI: ${safe(activeResident.bi)}</div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#536379">
+          <div>Entidade Multicaixa</div>
+          <strong style="font-size:16px;color:#142B4A">${safe(activeCondo.multicaixaEntity)}</strong>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Total em Aberto</span><strong style="color:${openBalanceKz > 0 ? '#B42318' : '#0E8A5F'}">${safe(formatKz(openBalanceKz))}</strong></div>
+        <div class="kpi"><span>Total Liquidado</span><strong style="color:#167C80">${safe(formatKz(paidBalanceKz))}</strong></div>
+        <div class="kpi"><span>Situação</span><strong style="color:${overdueCount > 0 ? '#B42318' : openBalanceKz > 0 ? '#B45309' : '#0E8A5F'}">${overdueCount > 0 ? `${overdueCount} em atraso` : openBalanceKz > 0 ? 'A vencer' : 'Em dia'}</strong></div>
+      </div>
+      <table>
+        <thead><tr><th>Descrição</th><th>Referência Multicaixa</th><th style="text-align:right">Montante</th><th>Vencimento / Pagamento</th><th>Estado</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="foot">
+        <span>Emitido em ${safe(formatAngolaDateTime(new Date().toISOString()))} WAT</span>
+        <span>KONDO — Gestão Inteligente de Comunidades (Angola)</span>
+      </div>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    win.document.close();
   };
 
   const copyParcelPin = (parcel) => {
@@ -680,6 +769,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 <strong>{activeCondo.multicaixaEntity}</strong>
               </p>
             </div>
+            <button type="button" className="ka-btn ka-btn-outline" onClick={openStatementPdf}>
+              <Printer size={15} />
+              Exportar Extrato (PDF)
+            </button>
           </div>
 
           <div className="ka-kpi-grid ka-kpi-grid-3">
@@ -687,10 +780,20 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               label="Total em Aberto"
               value={formatKz(openBalanceKz)}
               icon={<Clock />}
-              tone={openBalanceKz > 0 ? 'warn' : 'ok'}
-              badge={openBalanceKz > 0 ? 'Por pagar' : 'Liquidado'}
-              badgeTone={openBalanceKz > 0 ? 'warn' : 'ok'}
-              meta="Multicaixa Express"
+              tone={overdueCount > 0 ? 'danger' : openBalanceKz > 0 ? 'warn' : 'ok'}
+              badge={
+                overdueCount > 0
+                  ? `${overdueCount} em atraso`
+                  : openBalanceKz > 0
+                  ? 'Por pagar'
+                  : 'Liquidado'
+              }
+              badgeTone={overdueCount > 0 ? 'err' : openBalanceKz > 0 ? 'warn' : 'ok'}
+              meta={
+                unpaidInvoices.length > 0
+                  ? `${pluralize(unpaidInvoices.length, 'referência ativa', 'referências ativas')}`
+                  : 'Sem quotas pendentes'
+              }
             />
 
             <KpiCard
@@ -712,18 +815,44 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               badge="Angola"
               badgeTone="navy"
               meta={activeCondo.name}
+              actionLabel="Copiar Entidade →"
+              onAction={copyEntity}
             />
           </div>
 
           <section className="ka-card">
-            <div className="ka-card-head">
+            <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <div className="ka-card-title">Lançamentos da Fracção {activeResident.unit}</div>
                 <div className="ka-card-sub">
                   Ao pagar aqui, o estado é reconciliado automaticamente no painel do Síndico e da Administradora
                 </div>
               </div>
-              <span className="ka-badge ka-badge-teal">{pluralize(myInvoices.length, 'fatura', 'faturas')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="ka-tabs" style={{ marginBottom: 0 }}>
+                  {[
+                    { id: 'all', label: `Todas (${myInvoices.length})` },
+                    { id: 'open', label: `Em aberto (${unpaidInvoices.length})` },
+                    { id: 'overdue', label: `Em atraso (${overdueCount})` },
+                    { id: 'paid', label: `Pagas (${myInvoices.length - unpaidInvoices.length})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={`ka-tab${payStatusFilter === tab.id ? ' active' : ''}`}
+                      onClick={() => {
+                        setPayStatusFilter(tab.id);
+                        invoicesPg.setPage(1);
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="ka-badge ka-badge-teal">
+                  {pluralize(filteredMyInvoices.length, 'fatura', 'faturas')}
+                </span>
+              </div>
             </div>
             <div className="ka-table-wrap">
               <table className="ka-table">
@@ -732,7 +861,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                     <th>Descrição</th>
                     <th>Referência Multicaixa</th>
                     <th>Montante (Kz)</th>
-                    <th>Vencimento</th>
+                    <th>Vencimento / Pagamento</th>
                     <th>Estado</th>
                     <th>Ação</th>
                   </tr>
@@ -773,7 +902,16 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                         <td className="ka-tabular" style={{ fontWeight: 800, color: '#142B4A' }}>
                           {formatKz(inv.amountKz)}
                         </td>
-                        <td className="ka-tabular">{formatDatePt(inv.dueDate)}</td>
+                        <td>
+                          <div className="ka-tabular" style={{ fontWeight: 600, color: '#142B4A' }}>
+                            {formatDatePt(inv.dueDate)}
+                          </div>
+                          {effStatus === 'Pago' && inv.paidAt && (
+                            <div className="ka-cell-sub ka-tabular" style={{ color: '#0E8A5F', fontWeight: 700 }}>
+                              Pago em {formatDatePt(inv.paidAt)}
+                            </div>
+                          )}
+                        </td>
                         <td>
                           <span
                             className={`ka-badge ${
@@ -809,10 +947,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       </tr>
                     );
                   })}
-                  {myInvoices.length === 0 && (
+                  {filteredMyInvoices.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
-                        Sem cobranças pendentes ou pagas para a sua unidade.
+                        Nenhuma fatura encontrada para o filtro selecionado.
                       </td>
                     </tr>
                   )}
