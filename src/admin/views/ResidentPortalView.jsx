@@ -8,13 +8,16 @@ import {
   Download,
   KeyRound,
   Megaphone,
+  Package,
   Phone,
   Plus,
   QrCode,
   Receipt,
   Share2,
   ShieldCheck,
+  Vote,
   Wrench,
+  X,
 } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
 import { KondoQrCode, downloadQrPassPng } from '../components/KondoQrCode';
@@ -23,6 +26,40 @@ import { formatKz } from '../data/mockTenants';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 import { formatAngolaDateTime, formatAngolaTime } from '../utils/angolaTime';
+
+function pluralize(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function formatDatePt(isoDate) {
+  const raw = String(isoDate || '').trim();
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return raw || '—';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function normalizeUnitKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function getTodayAngolaIso() {
+  const wat = new Date(Date.now() + 60 * 60 * 1000);
+  return `${wat.getUTCFullYear()}-${String(wat.getUTCMonth() + 1).padStart(2, '0')}-${String(wat.getUTCDate()).padStart(2, '0')}`;
+}
+
+function getEffectiveInvoiceStatus(inv, todayIso) {
+  if (!inv) return 'Pendente';
+  if (inv.status === 'Pago') return 'Pago';
+  if (inv.status === 'Em atraso') return 'Em atraso';
+  if (inv.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate) && inv.dueDate < todayIso) {
+    return 'Em atraso';
+  }
+  return inv.status || 'Pendente';
+}
 
 export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   const {
@@ -33,6 +70,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
     reservations,
     tickets,
     announcements,
+    parcels = [],
+    assemblies = [],
     providers,
     markInvoiceStatus,
     notify,
@@ -40,13 +79,49 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   const [selectedPassId, setSelectedPassId] = useState(null);
   const [communityTab, setCommunityTab] = useState('reservations');
+  const [payingInvoice, setPayingInvoice] = useState(null);
+  const [payMethod, setPayMethod] = useState('Multicaixa Express');
+  const [payPhone, setPayPhone] = useState('');
+  const [payBusy, setPayBusy] = useState(false);
+  const [paidReceipt, setPaidReceipt] = useState(null);
+  const [qrParcel, setQrParcel] = useState(null);
+
+  const todayAngolaIso = getTodayAngolaIso();
 
   const myInvoices = useMemo(() => {
     if (!activeResident) return [];
-    return invoices.filter(
+    const list = invoices.filter(
       (inv) => inv.unit === activeResident.unit || inv.residentName === activeResident.name
     );
-  }, [invoices, activeResident]);
+    const rank = (inv) => {
+      const eff = getEffectiveInvoiceStatus(inv, todayAngolaIso);
+      if (eff === 'Em atraso') return 0;
+      if (eff !== 'Pago') return 1;
+      return 2;
+    };
+    return [...list].sort((a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra < 2) return String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
+      return String(b.paidAt || b.dueDate || '').localeCompare(String(a.paidAt || a.dueDate || ''));
+    });
+  }, [invoices, activeResident, todayAngolaIso]);
+
+  const myWaitingParcels = useMemo(() => {
+    if (!activeResident) return [];
+    const myKey = normalizeUnitKey(activeResident.unit);
+    return parcels.filter(
+      (p) =>
+        p.status !== 'Entregue' &&
+        (p.resident_id === activeResident.id || (myKey && normalizeUnitKey(p.unit) === myKey))
+    );
+  }, [parcels, activeResident]);
+
+  const openAssemblies = useMemo(
+    () => assemblies.filter((a) => a.status === 'Aberta'),
+    [assemblies]
+  );
 
   const myPasses = useMemo(() => {
     if (!activeResident) return [];
@@ -87,12 +162,52 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   }
 
   const unpaidInvoices = myInvoices.filter((i) => i.status !== 'Pago');
+  const overdueCount = unpaidInvoices.filter(
+    (i) => getEffectiveInvoiceStatus(i, todayAngolaIso) === 'Em atraso'
+  ).length;
   const openBalanceKz = unpaidInvoices.reduce((sum, i) => sum + i.amountKz, 0);
   const paidBalanceKz = myInvoices
     .filter((i) => i.status === 'Pago')
     .reduce((sum, i) => sum + i.amountKz, 0);
   const activePassesCount = myPasses.filter((p) => p.status !== 'Saída registada').length;
   const activePass = myPasses.find((p) => p.id === selectedPassId) || myPasses[0] || null;
+  const openTicketsCount = myTickets.filter((t) => t.status !== 'Concluída').length;
+
+  const openPayModal = (inv) => {
+    setPaidReceipt(null);
+    setPayMethod('Multicaixa Express');
+    setPayPhone(activeResident?.phone || '+244 923 000 000');
+    setPayingInvoice(inv);
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!payingInvoice || payBusy) return;
+    setPayBusy(true);
+    try {
+      const res = await markInvoiceStatus(payingInvoice.id, 'Pago');
+      if (res?.ok !== false) {
+        setPaidReceipt(
+          res?.invoice || {
+            ...payingInvoice,
+            status: 'Pago',
+            method: payMethod,
+            paidAt: todayAngolaIso,
+          }
+        );
+      }
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
+  const copyParcelPin = (parcel) => {
+    const code = String(parcel?.pickupCode || '').trim();
+    if (!code) return;
+    try {
+      navigator.clipboard?.writeText(code);
+    } catch {}
+    notify(`Código PIN ${code} copiado para apresentar na guarita.`, 'info');
+  };
 
   const copyReference = (inv) => {
     const text = `KONDO Pay • Entidade: ${inv.entity} | Referência: ${inv.reference} | Montante: ${formatKz(inv.amountKz)}`;
@@ -201,10 +316,12 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               label="Minhas Quotas em Aberto"
               value={formatKz(openBalanceKz)}
               icon={<CreditCard />}
-              tone={openBalanceKz > 0 ? 'warn' : 'ok'}
+              tone={overdueCount > 0 ? 'danger' : openBalanceKz > 0 ? 'warn' : 'ok'}
+              badge={overdueCount > 0 ? pluralize(overdueCount, 'em atraso', 'em atraso') : undefined}
+              badgeTone={overdueCount > 0 ? 'err' : undefined}
               meta={
                 unpaidInvoices.length > 0
-                  ? `${unpaidInvoices.length} referência(s) por pagar`
+                  ? `${pluralize(unpaidInvoices.length, 'referência por pagar', 'referências por pagar')}`
                   : 'Todas as quotas em dia'
               }
               actionLabel="Abrir KONDO Pay →"
@@ -213,24 +330,168 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
             <KpiCard
               label="Meus Passes QR (Visitas)"
-              value={`${activePassesCount} ativos`}
+              value={pluralize(activePassesCount, 'ativo', 'ativos')}
               icon={<QrCode />}
               tone="teal"
-              meta={`${myPasses.length} registo(s) na minha fracção`}
+              meta={`${pluralize(myPasses.length, 'registo', 'registos')} na minha fracção`}
               actionLabel="Gerir Passes →"
               onAction={() => onNavigate('resident_access')}
             />
 
             <KpiCard
               label="Reservas & Comunicados"
-              value={`${myReservations.length} reserva(s)`}
+              value={pluralize(myReservations.length, 'reserva', 'reservas')}
               icon={<Calendar />}
               tone="mint"
-              meta={`${announcements.length} avisos oficiais ativos`}
+              meta={`${pluralize(announcements.length, 'aviso oficial ativo', 'avisos oficiais ativos')}`}
               actionLabel="Ver Comunidade →"
               onAction={() => onNavigate('resident_community')}
             />
           </div>
+
+          {/* Actionable Alerts Strip: Encomendas na Portaria & Assembleias Abertas */}
+          {(myWaitingParcels.length > 0 || openAssemblies.length > 0) && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  myWaitingParcels.length > 0 && openAssemblies.length > 0
+                    ? 'repeat(auto-fit, minmax(300px, 1fr))'
+                    : '1fr',
+                gap: '14px',
+              }}
+            >
+              {myWaitingParcels.length > 0 && (
+                <section
+                  className="ka-card"
+                  style={{ borderColor: '#F3D299', background: '#FFFCF5' }}
+                >
+                  <div
+                    className="ka-card-body"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                      padding: '14px 18px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: '38px',
+                          height: '38px',
+                          borderRadius: '10px',
+                          background: '#FEF3C7',
+                          color: '#B45309',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Package size={19} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#142B4A' }}>
+                          {myWaitingParcels.length === 1
+                            ? 'Tem 1 encomenda a aguardar levantamento na Portaria'
+                            : `Tem ${myWaitingParcels.length} encomendas a aguardar na Portaria`}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#536379', marginTop: '2px' }}>
+                          <strong>{myWaitingParcels[0].description}</strong> ({myWaitingParcels[0].carrier}) • PIN:{' '}
+                          <strong className="ka-tabular" style={{ color: '#167C80' }}>
+                            {myWaitingParcels[0].pickupCode}
+                          </strong>
+                          {myWaitingParcels[0].createdAt
+                            ? ` • Chegou ${formatAngolaDateTime(myWaitingParcels[0].createdAt)} WAT`
+                            : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm ka-btn-outline"
+                        onClick={() => copyParcelPin(myWaitingParcels[0])}
+                      >
+                        <Copy size={12} /> Copiar PIN
+                      </button>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm ka-btn-teal"
+                        onClick={() => setQrParcel(myWaitingParcels[0])}
+                      >
+                        <QrCode size={12} /> Ver QR do PIN
+                      </button>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm ka-btn-outline"
+                        onClick={() => onNavigate('community_hub')}
+                      >
+                        Ver todas →
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {openAssemblies.length > 0 && (
+                <section
+                  className="ka-card"
+                  style={{ borderColor: '#B8E5DD', background: '#F3FBF9' }}
+                >
+                  <div
+                    className="ka-card-body"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                      padding: '14px 18px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: '38px',
+                          height: '38px',
+                          borderRadius: '10px',
+                          background: '#D9F5EF',
+                          color: '#0F766E',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Vote size={19} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#142B4A' }}>
+                          Assembleia Digital Aberta — {openAssemblies[0].title}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#536379', marginTop: '2px' }}>
+                          {openAssemblies[0].myVote
+                            ? `O seu voto (${openAssemblies[0].myVote}) já foi registado • Sessão ${formatDatePt(openAssemblies[0].meetingDate)}`
+                            : `Votação aberta até à sessão de ${formatDatePt(openAssemblies[0].meetingDate)} • 1 voto por fracção`}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-sm ka-btn-teal"
+                      onClick={() => onNavigate('community_hub')}
+                    >
+                      {openAssemblies[0].myVote ? 'Ver Resultados →' : 'Votar Agora →'}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
 
           <div className="ka-grid-2">
             {/* Personal Pay Snapshot */}
@@ -245,44 +506,77 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 </button>
               </div>
               <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {myInvoices.slice(0, 3).map((inv) => (
-                  <div
-                    key={inv.id}
-                    style={{
-                      padding: '13px 15px',
-                      borderRadius: '12px',
-                      border: '1px solid #DCE5EE',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div>
-                      <div className="ka-cell-main">{inv.description}</div>
-                      <div className="ka-cell-sub ka-tabular">
-                        Ref. Multicaixa: {inv.reference} • Vence em {inv.dueDate}
+                {myInvoices.slice(0, 3).map((inv) => {
+                  const effStatus = getEffectiveInvoiceStatus(inv, todayAngolaIso);
+                  return (
+                    <div
+                      key={inv.id}
+                      style={{
+                        padding: '13px 15px',
+                        borderRadius: '12px',
+                        border: effStatus === 'Em atraso' ? '1px solid #FECDCA' : '1px solid #DCE5EE',
+                        background: effStatus === 'Em atraso' ? '#FFFBFB' : '#FFFFFF',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span className="ka-cell-main">{inv.description}</span>
+                          <span
+                            className={`ka-badge ${
+                              effStatus === 'Pago'
+                                ? 'ka-badge-ok'
+                                : effStatus === 'Em atraso'
+                                ? 'ka-badge-err'
+                                : 'ka-badge-warn'
+                            }`}
+                          >
+                            {effStatus}
+                          </span>
+                        </div>
+                        <div className="ka-cell-sub ka-tabular" style={{ marginTop: '2px' }}>
+                          Ref. Multicaixa: {inv.reference} • Vence em {formatDatePt(inv.dueDate)}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <strong className="ka-tabular" style={{ color: '#142B4A', fontSize: '14px' }}>
+                          {formatKz(inv.amountKz)}
+                        </strong>
+                        {effStatus !== 'Pago' ? (
+                          <>
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-outline"
+                              onClick={() => copyReference(inv)}
+                              title="Copiar Entidade e Referência Multicaixa"
+                            >
+                              <Copy size={12} /> Ref.
+                            </button>
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-mint"
+                              onClick={() => openPayModal(inv)}
+                            >
+                              Pagar Agora
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => openReceiptPdf(inv)}
+                          >
+                            <Receipt size={12} /> Recibo
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <strong className="ka-tabular" style={{ color: '#142B4A', fontSize: '14px' }}>
-                        {formatKz(inv.amountKz)}
-                      </strong>
-                      {inv.status !== 'Pago' ? (
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-mint"
-                          onClick={() => markInvoiceStatus(inv.id, 'Pago')}
-                        >
-                          Pagar Agora
-                        </button>
-                      ) : (
-                        <span className="ka-badge ka-badge-ok">Pago</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {myInvoices.length === 0 && (
                   <p style={{ fontSize: '13px', color: '#637792' }}>Sem quotas emitidas para a sua fracção.</p>
                 )}
@@ -311,12 +605,56 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
                       <span className="ka-badge ka-badge-teal">{a.channel}</span>
-                      <span style={{ fontSize: '11.5px', color: '#637792', fontWeight: 600 }}>{a.date}</span>
+                      <span className="ka-tabular" style={{ fontSize: '11.5px', color: '#637792', fontWeight: 600 }}>
+                        {formatDatePt(a.date)}
+                      </span>
                     </div>
                     <h3 style={{ fontSize: '13.5px', fontWeight: 800, color: '#142B4A', marginTop: '8px' }}>{a.title}</h3>
                     <p style={{ fontSize: '12.5px', color: '#424F60', lineHeight: 1.5, marginTop: '4px' }}>{a.body}</p>
                   </article>
                 ))}
+                {myTickets.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: '#F4F7FA',
+                      border: '1px solid #DCE5EE',
+                      fontSize: '12px',
+                      color: '#424F60',
+                    }}
+                  >
+                    <span>
+                      Manutenção da fracção:{' '}
+                      <strong style={{ color: '#142B4A' }}>
+                        {pluralize(openTicketsCount, 'ocorrência aberta', 'ocorrências abertas')}
+                      </strong>{' '}
+                      ({pluralize(myTickets.length, 'registo', 'registos')})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCommunityTab('tickets');
+                        onNavigate('resident_community');
+                      }}
+                      style={{
+                        border: 0,
+                        background: 'none',
+                        color: '#167C80',
+                        fontWeight: 800,
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      Acompanhar →
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="ka-btn ka-btn-outline"
@@ -385,7 +723,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   Ao pagar aqui, o estado é reconciliado automaticamente no painel do Síndico e da Administradora
                 </div>
               </div>
-              <span className="ka-badge ka-badge-teal">{myInvoices.length} faturas</span>
+              <span className="ka-badge ka-badge-teal">{pluralize(myInvoices.length, 'fatura', 'faturas')}</span>
             </div>
             <div className="ka-table-wrap">
               <table className="ka-table">
@@ -400,74 +738,77 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {invoicesPg.paginatedItems.map((inv) => (
-                    <tr key={inv.id}>
-                      <td>
-                        <div className="ka-cell-main">{inv.description}</div>
-                        <div className="ka-cell-sub">{inv.method}</div>
-                      </td>
-                      <td>
-                        <div className="ka-tabular" style={{ fontWeight: 700, color: '#142B4A' }}>
-                          Ent. {inv.entity} • {inv.reference}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => copyReference(inv)}
-                          style={{
-                            border: 0,
-                            background: 'none',
-                            padding: 0,
-                            marginTop: '2px',
-                            color: '#167C80',
-                            fontSize: '11.5px',
-                            fontWeight: 700,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Copy size={11} /> Copiar referência
-                        </button>
-                      </td>
-                      <td className="ka-tabular" style={{ fontWeight: 800, color: '#142B4A' }}>
-                        {formatKz(inv.amountKz)}
-                      </td>
-                      <td className="ka-tabular">{inv.dueDate}</td>
-                      <td>
-                        <span
-                          className={`ka-badge ${
-                            inv.status === 'Pago'
-                              ? 'ka-badge-ok'
-                              : inv.status === 'Em atraso'
-                              ? 'ka-badge-err'
-                              : 'ka-badge-warn'
-                          }`}
-                        >
-                          {inv.status}
-                        </span>
-                      </td>
-                      <td>
-                        {inv.status !== 'Pago' ? (
+                  {invoicesPg.paginatedItems.map((inv) => {
+                    const effStatus = getEffectiveInvoiceStatus(inv, todayAngolaIso);
+                    return (
+                      <tr key={inv.id}>
+                        <td>
+                          <div className="ka-cell-main">{inv.description}</div>
+                          <div className="ka-cell-sub">{inv.method}</div>
+                        </td>
+                        <td>
+                          <div className="ka-tabular" style={{ fontWeight: 700, color: '#142B4A' }}>
+                            Ent. {inv.entity} • {inv.reference}
+                          </div>
                           <button
                             type="button"
-                            className="ka-btn ka-btn-sm ka-btn-mint"
-                            onClick={() => markInvoiceStatus(inv.id, 'Pago')}
+                            onClick={() => copyReference(inv)}
+                            style={{
+                              border: 0,
+                              background: 'none',
+                              padding: 0,
+                              marginTop: '2px',
+                              color: '#167C80',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              cursor: 'pointer',
+                            }}
                           >
-                            <CreditCard size={12} /> Pagar Multicaixa Express
+                            <Copy size={11} /> Copiar referência
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="ka-btn ka-btn-sm ka-btn-outline"
-                            onClick={() => openReceiptPdf(inv)}
+                        </td>
+                        <td className="ka-tabular" style={{ fontWeight: 800, color: '#142B4A' }}>
+                          {formatKz(inv.amountKz)}
+                        </td>
+                        <td className="ka-tabular">{formatDatePt(inv.dueDate)}</td>
+                        <td>
+                          <span
+                            className={`ka-badge ${
+                              effStatus === 'Pago'
+                                ? 'ka-badge-ok'
+                                : effStatus === 'Em atraso'
+                                ? 'ka-badge-err'
+                                : 'ka-badge-warn'
+                            }`}
                           >
-                            <Receipt size={12} /> Recibo PDF
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                            {effStatus}
+                          </span>
+                        </td>
+                        <td>
+                          {effStatus !== 'Pago' ? (
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-mint"
+                              onClick={() => openPayModal(inv)}
+                            >
+                              <CreditCard size={12} /> Pagar Multicaixa Express
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-outline"
+                              onClick={() => openReceiptPdf(inv)}
+                            >
+                              <Receipt size={12} /> Recibo PDF
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {myInvoices.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
@@ -517,7 +858,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                   <div className="ka-card-title">Autorizações da Minha Fracção</div>
                   <div className="ka-card-sub">Apresente ou partilhe o QR Code para entrada rápida na portaria</div>
                 </div>
-                <span className="ka-badge ka-badge-mint">{myPasses.length} passes</span>
+                <span className="ka-badge ka-badge-mint">{pluralize(myPasses.length, 'passe', 'passes')}</span>
               </div>
               <div className="ka-table-wrap">
                 <table className="ka-table">
@@ -903,6 +1244,252 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </div>
           )}
         </>
+      )}
+
+      {/* Modal KONDO Pay — Confirmação Multicaixa Express */}
+      {payingInvoice && (
+        <div
+          className="ka-modal-backdrop"
+          onClick={() => !payBusy && setPayingInvoice(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pagamento KONDO Pay Multicaixa Express"
+        >
+          <div className="ka-modal" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="ka-modal-head">
+              <div>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <CreditCard size={18} color="#167C80" />
+                  KONDO Pay — Multicaixa Express
+                </h3>
+                <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
+                  {activeCondo.name} • {payingInvoice.unit}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ka-modal-close"
+                disabled={payBusy}
+                onClick={() => setPayingInvoice(null)}
+                aria-label="Fechar janela de pagamento"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="ka-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {paidReceipt ? (
+                <>
+                  <div
+                    style={{
+                      padding: '18px',
+                      borderRadius: '14px',
+                      background: '#EDF9F6',
+                      border: '1px solid #B8E5DD',
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <CheckCircle2 size={32} color="#0E8A5F" />
+                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#142B4A' }}>
+                      Pagamento Confirmado!
+                    </div>
+                    <div className="ka-tabular" style={{ fontSize: '20px', fontWeight: 800, color: '#167C80' }}>
+                      {formatKz(paidReceipt.amountKz)}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#424F60' }}>
+                      {paidReceipt.description} • Ref. {paidReceipt.reference}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-teal"
+                      style={{ flex: 1 }}
+                      onClick={() => openReceiptPdf(paidReceipt)}
+                    >
+                      <Receipt size={15} /> Emitir Recibo PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-outline"
+                      onClick={() => setPayingInvoice(null)}
+                    >
+                      Concluir
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: '12px',
+                      background: '#142B4A',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '12px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '11px', color: '#42B8A5', fontWeight: 700, textTransform: 'uppercase' }}>
+                        {payingInvoice.description}
+                      </div>
+                      <div className="ka-tabular" style={{ fontSize: '22px', fontWeight: 800, marginTop: '2px' }}>
+                        {formatKz(payingInvoice.amountKz)}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: '#CBE7E8', marginTop: '2px' }}>
+                        Vencimento: {formatDatePt(payingInvoice.dueDate)}
+                      </div>
+                    </div>
+                    <ShieldCheck size={28} color="#42B8A5" />
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '10px',
+                      background: '#F4F7FA',
+                      padding: '12px',
+                      borderRadius: '12px',
+                      border: '1px solid #DCE5EE',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '11px', color: '#637792', fontWeight: 700 }}>Entidade</div>
+                      <div className="ka-tabular" style={{ fontSize: '15px', fontWeight: 800, color: '#142B4A' }}>
+                        {payingInvoice.entity}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', color: '#637792', fontWeight: 700 }}>Referência Multicaixa</div>
+                      <div className="ka-tabular" style={{ fontSize: '15px', fontWeight: 800, color: '#167C80' }}>
+                        {payingInvoice.reference}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="ka-btn ka-btn-outline"
+                    style={{ width: '100%' }}
+                    onClick={() => copyReference(payingInvoice)}
+                  >
+                    <Copy size={14} /> Copiar Entidade &amp; Referência Multicaixa
+                  </button>
+
+                  <div className="ka-field">
+                    <label>Canal de Pagamento</label>
+                    <select
+                      className="ka-select"
+                      value={payMethod}
+                      onChange={(e) => setPayMethod(e.target.value)}
+                    >
+                      <option value="Multicaixa Express">Multicaixa Express (Telemóvel)</option>
+                      <option value="Referência ATM">Multicaixa ATM / Internet Banking</option>
+                    </select>
+                  </div>
+
+                  {payMethod === 'Multicaixa Express' && (
+                    <div className="ka-field">
+                      <label>Nº Telemóvel Multicaixa Express (Angola)</label>
+                      <input
+                        className="ka-input ka-tabular"
+                        value={payPhone}
+                        onChange={(e) => setPayPhone(e.target.value)}
+                        placeholder="+244 923 000 000"
+                      />
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-outline"
+                      disabled={payBusy}
+                      onClick={() => setPayingInvoice(null)}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="ka-btn ka-btn-teal"
+                      style={{ flex: 1 }}
+                      disabled={payBusy}
+                      onClick={handleConfirmPayment}
+                    >
+                      <CheckCircle2 size={15} />
+                      {payBusy ? 'A confirmar pagamento…' : `Confirmar Pagamento (${formatKz(payingInvoice.amountKz)})`}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal QR do PIN da Encomenda (atalho direto do Início) */}
+      {qrParcel && (
+        <div
+          className="ka-modal-backdrop"
+          onClick={() => setQrParcel(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`QR Code de levantamento ${qrParcel.pickupCode}`}
+        >
+          <div className="ka-modal" style={{ maxWidth: '380px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="ka-modal-head">
+              <div>
+                <h3>Encomenda na Portaria — PIN {qrParcel.pickupCode}</h3>
+                <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
+                  {qrParcel.description} • {qrParcel.carrier}
+                </div>
+              </div>
+              <button type="button" className="ka-modal-close" onClick={() => setQrParcel(null)} aria-label="Fechar">
+                <X size={16} />
+              </button>
+            </div>
+            <div
+              className="ka-modal-body"
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}
+            >
+              <div
+                style={{
+                  background: '#FFFFFF',
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: '1px solid #DCE5EE',
+                  boxShadow: '0 8px 24px rgba(20, 43, 74, 0.08)',
+                }}
+              >
+                <KondoQrCode value={qrParcel.pickupCode} size={210} quietZone={4} />
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '11.5px', color: '#637792', fontWeight: 700, textTransform: 'uppercase' }}>
+                  Código PIN de Levantamento
+                </div>
+                <div className="ka-tabular" style={{ fontSize: '26px', fontWeight: 800, color: '#142B4A', letterSpacing: '0.12em' }}>
+                  {qrParcel.pickupCode}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ka-btn ka-btn-teal"
+                style={{ width: '100%' }}
+                onClick={() => copyParcelPin(qrParcel)}
+              >
+                <Copy size={15} /> Copiar Código PIN
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

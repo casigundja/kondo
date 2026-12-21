@@ -2825,12 +2825,31 @@ export function createKondoApiMiddleware({
         }
         const body = await readJsonBody(req);
         const condoId = isOrgAdminRole(session.role) ? body.condominiumId || session.condominium_id : session.condominium_id;
+        const unitLabel = String(body.unit || 'Bloco A • Apt 101').trim();
+        const descLabel = String(body.description || 'Quota Ordinária Mensal').trim();
         const created = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
 
+          const dupInv = await client.query(
+            `SELECT id
+               FROM invoices
+              WHERE organization_id = $1
+                AND condominium_id = $2
+                AND LOWER(unit) = LOWER($3)
+                AND LOWER(description) = LOWER($4)
+                AND status <> 'Cancelado'
+              LIMIT 1`,
+            [session.organization_id, condo.id, unitLabel, descLabel]
+          );
+          if (dupInv.rows.length > 0) {
+            const err = new Error(`Já existe uma cobrança "${descLabel}" emitida para a fracção ${unitLabel}.`);
+            err.statusCode = 409;
+            throw err;
+          }
+
           const matchedRes = await client.query(
             'SELECT id FROM residents WHERE condominium_id = $1 AND (unit = $2 OR name = $3) LIMIT 1',
-            [condo.id, String(body.unit || '').trim(), String(body.residentName || '').trim()]
+            [condo.id, unitLabel, String(body.residentName || '').trim()]
           );
 
           const ins = await client.query(
@@ -2843,9 +2862,9 @@ export function createKondoApiMiddleware({
               session.organization_id,
               condo.id,
               matchedRes.rows[0]?.id || null,
-              String(body.unit || 'Bloco A • Apt 101').trim(),
+              unitLabel,
               String(body.residentName || 'Condómino').trim(),
-              String(body.description || 'Quota Ordinária Mensal').trim(),
+              descLabel,
               Math.max(100, Number(body.amountKz) || Number(condo.monthly_fee_kz)),
               body.dueDate || '2026-12-28',
               condo.multicaixa_entity,

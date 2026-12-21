@@ -1371,7 +1371,7 @@ export function KondoStoreProvider({ children }) {
   const markInvoiceStatus = useCallback(
     async (invoiceId, status) => {
       const targetInvoice = state.invoices.find((i) => i.id === invoiceId);
-      if (!targetInvoice) return;
+      if (!targetInvoice) return { ok: false, error: 'Fatura não encontrada.' };
 
       const requiredAction = status === 'Pago' ? 'pay_invoice' : 'refund_invoice';
       if (
@@ -1380,14 +1380,15 @@ export function KondoStoreProvider({ children }) {
           activeResident,
         })
       ) {
-        return;
+        return { ok: false, error: 'Sem permissão para alterar esta fatura.' };
       }
 
       if (dbMode === 'd1') {
         const res = await kondoApi.updateInvoiceStatus(invoiceId, status);
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao atualizar pagamento.', 'info');
-          return;
+          const msg = res.data?.error || 'Erro ao atualizar pagamento.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const updated = res.data.invoice;
         setState((cur) => {
@@ -1403,7 +1404,7 @@ export function KondoStoreProvider({ children }) {
             ? 'Pagamento reconciliado no Cloudflare D1 (KONDO Pay).'
             : `Estado da cobrança atualizado para ${status}.`
         );
-        return;
+        return { ok: true, invoice: updated };
       }
 
       const today = new Date().toISOString().slice(0, 10);
@@ -1429,6 +1430,7 @@ export function KondoStoreProvider({ children }) {
           ? 'Pagamento reconciliado no KONDO Pay.'
           : `Estado da cobrança atualizado para ${status}.`
       );
+      return { ok: true };
     },
     [dbMode, state.invoices, state.activeRole, activeResident, notify]
   );
