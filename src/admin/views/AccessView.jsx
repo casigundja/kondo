@@ -1,13 +1,29 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, LogIn, LogOut, Plus, QrCode, Wifi } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  LogIn,
+  LogOut,
+  Maximize2,
+  Plus,
+  QrCode,
+  ScanLine,
+  Wifi,
+  X,
+} from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
+import { KondoQrCode, downloadQrPassPng } from '../components/KondoQrCode';
 import { Pagination } from '../components/Pagination';
+import { QrScannerModal } from '../components/QrScannerModal';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
+import { formatAngolaDateTime, formatAngolaTime } from '../utils/angolaTime';
 
 export function AccessView({ searchQuery, onOpenModal }) {
-  const { activeCondo, accessLogs, updateAccessStatus } = useKondoStore();
+  const { activeCondo, accessLogs, updateAccessStatus, notify } = useKondoStore();
   const [selectedId, setSelectedId] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [zoomPass, setZoomPass] = useState(null);
 
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
@@ -31,6 +47,24 @@ export function AccessView({ searchQuery, onOpenModal }) {
     { name: 'Cancela Garagem • Leitura Matrícula', status: 'Sincronizado', latency: '31 ms' },
   ];
 
+  const getPassCreatedLabel = (pass) => {
+    if (!pass) return '—';
+    return pass.createdAt ? formatAngolaTime(pass.createdAt) : pass.time || '—';
+  };
+
+  const getPassDisplayTime = (pass) => {
+    if (!pass) return '—';
+    if (pass.status === 'Saída registada' && pass.exitedAt) return formatAngolaTime(pass.exitedAt);
+    if (pass.status === 'No condomínio' && pass.enteredAt) return formatAngolaTime(pass.enteredAt);
+    return getPassCreatedLabel(pass);
+  };
+
+  const handleDownloadQr = (pass) => {
+    if (downloadQrPassPng(pass, activeCondo?.name)) {
+      notify?.(`Passe QR ${pass.qrCode} descarregado em PNG.`, 'info');
+    }
+  };
+
   return (
     <>
       <div className="ka-page-head">
@@ -41,10 +75,16 @@ export function AccessView({ searchQuery, onOpenModal }) {
             <strong>{activeCondo.name}</strong>.
           </p>
         </div>
-        <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('access')}>
-          <Plus size={16} />
-          Gerar Passe QR Temporário
-        </button>
+        <div className="ka-actions-row">
+          <button type="button" className="ka-btn ka-btn-navy" onClick={() => setScannerOpen(true)}>
+            <ScanLine size={16} />
+            Ler QR na Guarita
+          </button>
+          <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('access')}>
+            <Plus size={16} />
+            Gerar Passe QR Temporário
+          </button>
+        </div>
       </div>
 
       {/* Hardware Terminals Strip */}
@@ -68,7 +108,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
           <div className="ka-card-head">
             <div>
               <div className="ka-card-title">Movimentação de Visitantes, Prestadores &amp; Entregas</div>
-              <div className="ka-card-sub">Registo auditável em tempo real da guarita</div>
+              <div className="ka-card-sub">Registo auditável em tempo real da guarita (Hora de Angola • WAT)</div>
             </div>
             <span className="ka-badge ka-badge-mint">{filtered.length} acessos</span>
           </div>
@@ -104,8 +144,11 @@ export function AccessView({ searchQuery, onOpenModal }) {
                       <div className="ka-cell-main" style={{ fontSize: '12.5px' }}>{item.unit}</div>
                       <div className="ka-cell-sub">Por: {item.authorizedBy}</div>
                     </td>
-                    <td className="ka-tabular" style={{ fontWeight: 800, color: '#167C80', fontSize: '12px' }}>
-                      {item.qrCode}
+                    <td>
+                      <div className="ka-tabular" style={{ fontWeight: 800, color: '#167C80', fontSize: '12px' }}>
+                        {item.qrCode}
+                      </div>
+                      <div className="ka-cell-sub ka-tabular">{getPassDisplayTime(item)} WAT</div>
                     </td>
                     <td>
                       <span
@@ -175,43 +218,60 @@ export function AccessView({ searchQuery, onOpenModal }) {
           <div className="ka-card-head">
             <div>
               <div className="ka-card-title">Cartão de Passe QR — KONDO Access</div>
-              <div className="ka-card-sub">Clique num registo da lista para validar na guarita</div>
+              <div className="ka-card-sub">QR Code real escaneável • clique no QR para ampliar</div>
             </div>
             <QrCode size={18} color="#167C80" />
           </div>
-          <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {activePass ? (
               <>
                 <div className="ka-qr-card">
-                  <div className={`ka-qr-box${activePass.status !== 'Saída registada' ? ' scanning' : ''}`} aria-hidden="true">
-                    {activePass.status !== 'Saída registada' && <span className="ka-qr-scan-line" />}
-                    <svg viewBox="0 0 64 64" width="66" height="66" fill="#142B4A">
-                      <rect x="4" y="4" width="18" height="18" rx="3" />
-                      <rect x="8" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                      <rect x="11" y="11" width="4" height="4" fill="#167C80" />
-                      <rect x="42" y="4" width="18" height="18" rx="3" />
-                      <rect x="46" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                      <rect x="49" y="11" width="4" height="4" fill="#167C80" />
-                      <rect x="4" y="42" width="18" height="18" rx="3" />
-                      <rect x="8" y="46" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                      <rect x="11" y="49" width="4" height="4" fill="#42B8A5" />
-                      <rect x="27" y="6" width="5" height="5" />
-                      <rect x="34" y="12" width="5" height="5" fill="#42B8A5" />
-                      <rect x="26" y="25" width="12" height="12" rx="2" fill="#167C80" />
-                      <rect x="44" y="27" width="6" height="6" />
-                      <rect x="53" y="34" width="7" height="7" fill="#42B8A5" />
-                      <rect x="28" y="44" width="6" height="6" />
-                      <rect x="38" y="48" width="8" height="10" fill="#142B4A" />
-                      <rect x="50" y="50" width="10" height="10" rx="2" fill="#42B8A5" />
-                    </svg>
-                  </div>
-                  <div style={{ minWidth: 0 }}>
+                  <button
+                    type="button"
+                    className={`ka-qr-box ka-qr-box-btn${activePass.status !== 'Saída registada' ? ' scanning' : ''}`}
+                    onClick={() => setZoomPass(activePass)}
+                    title="Clique para ampliar o QR Code"
+                  >
+                    <KondoQrCode
+                      value={activePass.qrCode}
+                      size={86}
+                      quietZone={3}
+                      label={`Passe QR ${activePass.qrCode} de ${activePass.visitorName}`}
+                    />
+                  </button>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <span className="ka-badge ka-badge-mint" style={{ marginBottom: '6px' }}>
                       {activePass.qrCode}
                     </span>
                     <div style={{ fontSize: '16px', fontWeight: 800 }}>{activePass.visitorName}</div>
                     <div style={{ fontSize: '12px', color: '#CBE7E8', marginTop: '3px' }}>
                       {activePass.unit} • {activePass.type}
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm"
+                        style={{
+                          background: 'rgba(255,255,255,0.12)',
+                          color: '#FFFFFF',
+                          borderColor: 'rgba(255,255,255,0.22)',
+                        }}
+                        onClick={() => setZoomPass(activePass)}
+                      >
+                        <Maximize2 size={12} /> Ampliar QR
+                      </button>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm"
+                        style={{
+                          background: 'rgba(66,184,165,0.18)',
+                          color: '#FFFFFF',
+                          borderColor: 'rgba(66,184,165,0.38)',
+                        }}
+                        onClick={() => handleDownloadQr(activePass)}
+                      >
+                        <Download size={12} /> Baixar PNG
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -230,10 +290,36 @@ export function AccessView({ searchQuery, onOpenModal }) {
                     <div style={{ fontWeight: 700, color: '#142B4A' }}>{activePass.authorizedBy}</div>
                   </div>
                   <div style={{ background: '#F4F7FA', padding: '10px 12px', borderRadius: '10px' }}>
-                    <div style={{ color: '#637792', fontSize: '11px', fontWeight: 700 }}>Hora / Estado</div>
+                    <div style={{ color: '#637792', fontSize: '11px', fontWeight: 700 }}>Estado Atual</div>
                     <div style={{ fontWeight: 700, color: '#167C80' }}>
-                      {activePass.time} • {activePass.status}
+                      {activePass.status}
                     </div>
+                  </div>
+                </div>
+
+                {/* Linha temporal real (Hora de Angola • WAT UTC+1) */}
+                <div className="ka-qr-timeline">
+                  <div className="ka-qr-timeline-cell">
+                    <span>Criado (WAT)</span>
+                    <strong className="ka-tabular">
+                      {activePass.createdAt ? formatAngolaDateTime(activePass.createdAt) : activePass.time || '—'}
+                    </strong>
+                  </div>
+                  <div className="ka-qr-timeline-cell">
+                    <span>Entrada</span>
+                    <strong className="ka-tabular" style={{ color: activePass.enteredAt ? '#0E8A5F' : '#7789A3' }}>
+                      {activePass.enteredAt
+                        ? formatAngolaTime(activePass.enteredAt)
+                        : activePass.status === 'No condomínio'
+                        ? activePass.time
+                        : '—'}
+                    </strong>
+                  </div>
+                  <div className="ka-qr-timeline-cell">
+                    <span>Saída</span>
+                    <strong className="ka-tabular" style={{ color: activePass.exitedAt ? '#142B4A' : '#7789A3' }}>
+                      {activePass.exitedAt ? formatAngolaTime(activePass.exitedAt) : '—'}
+                    </strong>
                   </div>
                 </div>
 
@@ -271,7 +357,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                         fontWeight: 700,
                       }}
                     >
-                      Visita concluída (saída registada)
+                      Visita concluída (saída registada{activePass.exitedAt ? ` às ${formatAngolaTime(activePass.exitedAt)}` : ''})
                     </div>
                   )}
                 </div>
@@ -282,6 +368,68 @@ export function AccessView({ searchQuery, onOpenModal }) {
           </div>
         </section>
       </div>
+
+      {/* Modal do Leitor QR pela Câmara / Leitor Óptico */}
+      <QrScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        accessLogs={accessLogs}
+        condoName={activeCondo?.name || 'Condomínio'}
+        onSelectPass={(id) => setSelectedId(id)}
+        onUpdateStatus={updateAccessStatus}
+      />
+
+      {/* Modal de Ampliação do QR Code para leitura fácil */}
+      {zoomPass && (
+        <div
+          className="ka-modal-backdrop"
+          onClick={() => setZoomPass(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`QR Code ampliado ${zoomPass.qrCode}`}
+        >
+          <div className="ka-modal" style={{ maxWidth: '380px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="ka-modal-head">
+              <div>
+                <h3>Passe QR — {zoomPass.qrCode}</h3>
+                <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
+                  {zoomPass.visitorName} • {zoomPass.unit}
+                </div>
+              </div>
+              <button type="button" className="ka-icon-btn" onClick={() => setZoomPass(null)} aria-label="Fechar">
+                <X size={16} />
+              </button>
+            </div>
+            <div
+              className="ka-modal-body"
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}
+            >
+              <div
+                style={{
+                  background: '#FFFFFF',
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: '1px solid #DCE5EE',
+                  boxShadow: '0 8px 24px rgba(20, 43, 74, 0.08)',
+                }}
+              >
+                <KondoQrCode value={zoomPass.qrCode} size={232} quietZone={4} />
+              </div>
+              <div style={{ textAlign: 'center', fontSize: '12.5px', color: '#536379' }}>
+                Aponte qualquer câmara ou leitor óptico KONDO Access para validar este passe.
+              </div>
+              <button
+                type="button"
+                className="ka-btn ka-btn-teal"
+                style={{ width: '100%' }}
+                onClick={() => handleDownloadQr(zoomPass)}
+              >
+                <Download size={15} /> Baixar Cartão QR (PNG)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

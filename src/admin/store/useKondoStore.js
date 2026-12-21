@@ -26,6 +26,7 @@ import {
   reconcileResidentsFinancialStatus,
 } from '../rbac/permissions.js';
 import { getRoleConfig } from '../rbac/roles.js';
+import { formatAngolaTime } from '../utils/angolaTime.js';
 
 const STORAGE_KEY = 'kondo_admin_state_v2';
 
@@ -1454,7 +1455,7 @@ export function KondoStoreProvider({ children }) {
       }
 
       const now = new Date();
-      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const time = formatAngolaTime(now);
       const entry = {
         id: `acc_${Date.now()}`,
         organization_id: activeOrg.id,
@@ -1467,6 +1468,9 @@ export function KondoStoreProvider({ children }) {
         gate: payload.gate || 'Portaria Principal (QR)',
         qrCode: generateQrCode(activeCondo.code),
         time,
+        createdAt: now.toISOString(),
+        enteredAt: null,
+        exitedAt: null,
         status: 'Autorizado',
       };
       setState((cur) => ({ ...cur, accessLogs: [entry, ...cur.accessLogs] }));
@@ -1495,9 +1499,19 @@ export function KondoStoreProvider({ children }) {
         return;
       }
 
+      const nowIso = new Date().toISOString();
       setState((cur) => ({
         ...cur,
-        accessLogs: cur.accessLogs.map((a) => (a.id === accessId ? { ...a, status: nextStatus } : a)),
+        accessLogs: cur.accessLogs.map((a) =>
+          a.id === accessId
+            ? {
+                ...a,
+                status: nextStatus,
+                enteredAt: nextStatus === 'No condomínio' ? nowIso : a.enteredAt || null,
+                exitedAt: nextStatus === 'Saída registada' ? nowIso : a.exitedAt || null,
+              }
+            : a
+        ),
       }));
       notify(`Portaria atualizada: ${nextStatus}.`);
     },
@@ -1990,6 +2004,7 @@ export function KondoStoreProvider({ children }) {
         id: `pcl_${Date.now()}`,
         organization_id: activeOrg.id,
         condominium_id: activeCondo.id,
+        resident_id: payload.residentId || null,
         unit: payload.unit,
         recipientName: payload.recipientName,
         carrier: payload.carrier || 'Estafeta / Correios',
@@ -1997,6 +2012,7 @@ export function KondoStoreProvider({ children }) {
         pickupCode: String(Math.floor(100000 + Math.random() * 900000)),
         status: 'Aguardando Levantamento',
         receivedBy: state.sessionUser?.name || 'Portaria',
+        deliveredAt: null,
         createdAt: new Date().toISOString(),
       };
       setState((cur) => ({ ...cur, parcels: [localParcel, ...(cur.parcels || [])] }));
@@ -2021,16 +2037,28 @@ export function KondoStoreProvider({ children }) {
         notify('Encomenda entregue com sucesso.', 'success');
         return { ok: true };
       }
+      const targetParcel = (state.parcels || []).find((p) => p.id === parcelId);
+      const isOrgAdmin = state.activeRole === 'SUPER_ADMIN' || state.activeRole === 'TENANT_ADMIN';
+      const cleanPin = String(pickupCode || '').trim();
+      if (
+        targetParcel?.pickupCode &&
+        cleanPin !== String(targetParcel.pickupCode).trim() &&
+        !(isOrgAdmin && !cleanPin)
+      ) {
+        const msg = 'Código PIN obrigatório ou incorreto. Confirme o código com o morador.';
+        notify(msg, 'error');
+        return { ok: false, error: msg };
+      }
       setState((cur) => ({
         ...cur,
         parcels: (cur.parcels || []).map((p) =>
-          p.id === parcelId ? { ...p, status: 'Entregue', deliveredAt: new Date().toISOString().slice(0, 10) } : p
+          p.id === parcelId ? { ...p, status: 'Entregue', deliveredAt: new Date().toISOString() } : p
         ),
       }));
       notify('Encomenda entregue com sucesso.', 'success');
       return { ok: true };
     },
-    [dbMode, notify]
+    [dbMode, notify, state.parcels, state.activeRole]
   );
 
   const addAssembly = useCallback(
@@ -2159,8 +2187,9 @@ export function KondoStoreProvider({ children }) {
       if (dbMode === 'd1') {
         const res = await kondoApi.deleteDocument(docId);
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao remover documento.', 'error');
-          return { ok: false };
+          const msg = res.data?.error || 'Erro ao remover documento.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
         }
       }
       setState((cur) => ({

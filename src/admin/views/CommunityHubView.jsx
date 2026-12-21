@@ -1,20 +1,47 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileText,
   Package,
   Plus,
+  Printer,
+  QrCode,
   Trash2,
   Vote,
   X,
 } from 'lucide-react';
+import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
+import { KondoQrCode } from '../components/KondoQrCode';
 import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
+import { formatAngolaDateTime } from '../utils/angolaTime';
 
 const DOC_CATEGORIES = ['Regulamento', 'Balancete', 'Ata', 'Contrato', 'Manual'];
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeUnitClient(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function pluralize(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
 export function CommunityHubView({ searchQuery = '' }) {
   const {
@@ -32,18 +59,33 @@ export function CommunityHubView({ searchQuery = '' }) {
     closeAssembly,
     addDocument,
     deleteDocument,
+    notify,
   } = useKondoStore();
 
-  const isManager = activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER';
+  const isManager =
+    activeRole === 'SUPER_ADMIN' ||
+    activeRole === 'TENANT_ADMIN' ||
+    activeRole === 'CONDO_MANAGER';
   const isConcierge = activeRole === 'STAFF_CONCIERGE';
   const isResident = activeRole === 'RESIDENT_OWNER';
 
-  const [subTab, setSubTab] = useState(isConcierge ? 'parcels' : 'parcels');
+  const [subTab, setSubTab] = useState('parcels');
   const [formOpen, setFormOpen] = useState(null); // 'parcel' | 'assembly' | 'document' | null
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Filters
+  const [parcelStatusFilter, setParcelStatusFilter] = useState('all'); // 'all' | 'waiting' | 'delivered'
+  const [docCategoryFilter, setDocCategoryFilter] = useState('all');
+
+  // Modals
+  const [qrParcel, setQrParcel] = useState(null);
+  const [deleteTargetDoc, setDeleteTargetDoc] = useState(null);
+  const [deleteErr, setDeleteErr] = useState('');
+  const [deletingDoc, setDeletingDoc] = useState(false);
+
   // Parcel form
+  const [parcelResidentId, setParcelResidentId] = useState('');
   const [parcelUnit, setParcelUnit] = useState('');
   const [parcelRecipient, setParcelRecipient] = useState('');
   const [parcelCarrier, setParcelCarrier] = useState('DHL / Estafeta');
@@ -67,36 +109,92 @@ export function CommunityHubView({ searchQuery = '' }) {
 
   const q = (searchQuery || '').trim().toLowerCase();
 
+  const residentScopedParcels = useMemo(() => {
+    if (!isResident || !activeResident) return parcels;
+    const myUnitKey = normalizeUnitClient(activeResident.unit);
+    return parcels.filter(
+      (p) =>
+        p.resident_id === activeResident.id ||
+        (myUnitKey && normalizeUnitClient(p.unit) === myUnitKey)
+    );
+  }, [parcels, isResident, activeResident]);
+
   const filteredParcels = useMemo(() => {
-    const base = isResident && activeResident
-      ? parcels.filter((p) => p.unit === activeResident.unit || p.resident_id === activeResident.id)
-      : parcels;
-    if (!q) return base;
-    return base.filter(
+    let list = residentScopedParcels;
+    if (parcelStatusFilter === 'waiting') {
+      list = list.filter((p) => p.status !== 'Entregue');
+    } else if (parcelStatusFilter === 'delivered') {
+      list = list.filter((p) => p.status === 'Entregue');
+    }
+    if (!q) return list;
+    return list.filter(
       (p) =>
         String(p.unit || '').toLowerCase().includes(q) ||
         String(p.recipientName || '').toLowerCase().includes(q) ||
         String(p.description || '').toLowerCase().includes(q) ||
-        String(p.carrier || '').toLowerCase().includes(q)
+        String(p.carrier || '').toLowerCase().includes(q) ||
+        String(p.receivedBy || '').toLowerCase().includes(q)
     );
-  }, [parcels, isResident, activeResident, q]);
+  }, [residentScopedParcels, parcelStatusFilter, q]);
+
+  const filteredAssemblies = useMemo(() => {
+    if (!q) return assemblies;
+    return assemblies.filter(
+      (a) =>
+        String(a.title || '').toLowerCase().includes(q) ||
+        String(a.description || '').toLowerCase().includes(q) ||
+        String(a.status || '').toLowerCase().includes(q) ||
+        (a.options || []).some((opt) => String(opt).toLowerCase().includes(q))
+    );
+  }, [assemblies, q]);
 
   const filteredDocs = useMemo(() => {
-    if (!q) return documents;
-    return documents.filter(
+    let list = documents;
+    if (docCategoryFilter !== 'all') {
+      list = list.filter((d) => d.category === docCategoryFilter);
+    }
+    if (!q) return list;
+    return list.filter(
       (d) =>
         String(d.title || '').toLowerCase().includes(q) ||
         String(d.category || '').toLowerCase().includes(q) ||
-        String(d.summary || '').toLowerCase().includes(q)
+        String(d.summary || '').toLowerCase().includes(q) ||
+        String(d.referencePeriod || '').toLowerCase().includes(q)
     );
-  }, [documents, q]);
+  }, [documents, docCategoryFilter, q]);
 
   const parcelPagination = usePagination(filteredParcels, { defaultPageSize: 8, pageSizeOptions: [5, 8, 15, 30] });
   const docPagination = usePagination(filteredDocs, { defaultPageSize: 8, pageSizeOptions: [5, 8, 15, 30] });
 
-  const waitingParcels = filteredParcels.filter((p) => p.status !== 'Entregue').length;
+  const waitingParcels = residentScopedParcels.filter((p) => p.status !== 'Entregue').length;
   const openAssemblies = assemblies.filter((a) => a.status === 'Aberta').length;
   const totalVotesCast = assemblies.reduce((sum, a) => sum + Number(a.totalVotes || 0), 0);
+  const quorumUniverse = Math.max(
+    Number(activeCondo?.occupiedUnits || 0),
+    residents.length,
+    Number(activeCondo?.totalUnits || 0),
+    1
+  );
+
+  const handleCopyPin = (parcel) => {
+    const code = String(parcel.pickupCode || '').trim();
+    if (!code) return;
+    try {
+      navigator.clipboard?.writeText(code);
+    } catch {}
+    notify?.(`Código PIN ${code} copiado para a área de transferência.`, 'info');
+  };
+
+  const handleDeliverParcel = async (parcelId) => {
+    const res = await deliverParcel(parcelId, pinDrafts[parcelId] || '');
+    if (res?.ok) {
+      setPinDrafts((cur) => {
+        const next = { ...cur };
+        delete next[parcelId];
+        return next;
+      });
+    }
+  };
 
   const handleSubmitParcel = async (e) => {
     e.preventDefault();
@@ -107,6 +205,7 @@ export function CommunityHubView({ searchQuery = '' }) {
     }
     setSubmitting(true);
     const res = await addParcel({
+      residentId: parcelResidentId || undefined,
       unit: parcelUnit.trim(),
       recipientName: parcelRecipient.trim(),
       carrier: parcelCarrier.trim() || 'Estafeta / Correios',
@@ -117,6 +216,7 @@ export function CommunityHubView({ searchQuery = '' }) {
       setFormError(res.error || 'Erro ao registar encomenda.');
       return;
     }
+    setParcelResidentId('');
     setParcelUnit('');
     setParcelRecipient('');
     setParcelDesc('');
@@ -181,12 +281,76 @@ export function CommunityHubView({ searchQuery = '' }) {
     setFormOpen(null);
   };
 
+  const handleConfirmDeleteDoc = async () => {
+    if (!deleteTargetDoc || deletingDoc) return;
+    setDeletingDoc(true);
+    setDeleteErr('');
+    const res = await deleteDocument(deleteTargetDoc.id);
+    setDeletingDoc(false);
+    if (!res?.ok) {
+      setDeleteErr(res?.error || 'Não foi possível remover este documento.');
+      return;
+    }
+    setDeleteTargetDoc(null);
+  };
+
   const handleResidentSelect = (resId) => {
+    setParcelResidentId(resId);
     const match = residents.find((r) => r.id === resId);
     if (match) {
       setParcelUnit(match.unit);
       setParcelRecipient(match.name);
     }
+  };
+
+  const printAssemblyMinutes = (asm) => {
+    const total = Math.max(0, Number(asm.totalVotes || 0));
+    const quorumPct = Math.min(100, Math.round((total / quorumUniverse) * 100));
+    const rowsHtml = (asm.options || [])
+      .map((opt) => {
+        const count = Number(asm.counts?.[opt] || 0);
+        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+        return `<tr><td>${escapeHtml(opt)}</td><td style="text-align:right;font-weight:700">${count}</td><td style="text-align:right;font-weight:700;color:#167C80">${pct}%</td></tr>`;
+      })
+      .join('');
+
+    const w = window.open('', '_blank', 'noopener,noreferrer,width=780,height=680');
+    if (!w) {
+      notify?.('Permita janelas pop-up no navegador para imprimir a ata.', 'info');
+      return;
+    }
+    w.document.write(`<!doctype html>
+<html lang="pt-AO"><head><meta charset="utf-8" /><title>Ata — ${escapeHtml(asm.title)}</title>
+<style>
+  body { font-family: Manrope, system-ui, sans-serif; color: #142B4A; margin: 36px; line-height: 1.5; }
+  .head { border-bottom: 3px solid #167C80; padding-bottom: 14px; margin-bottom: 20px; }
+  .brand { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #167C80; text-transform: uppercase; }
+  h1 { margin: 6px 0 4px; font-size: 22px; }
+  .meta { font-size: 13px; color: #536379; }
+  .box { background: #F4F7FA; border: 1px solid #DCE5EE; border-radius: 10px; padding: 14px 16px; margin: 16px 0; font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid #DCE5EE; text-align: left; font-size: 13.5px; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #536379; }
+  .foot { margin-top: 32px; font-size: 11.5px; color: #637792; display: flex; justify-content: space-between; }
+</style></head><body>
+  <div class="head">
+    <div class="brand">KONDO • Resumo de Ata de Assembleia Digital</div>
+    <h1>${escapeHtml(asm.title)}</h1>
+    <div class="meta">${escapeHtml(activeCondo?.name || '')} • Sessão: ${escapeHtml(asm.meetingDate)} • Estado: ${escapeHtml(asm.status)}</div>
+  </div>
+  <div class="box"><strong>Ordem de Trabalhos:</strong><br/>${escapeHtml(asm.description)}</div>
+  <div class="meta"><strong>Participação / Quórum:</strong> ${total} de ${quorumUniverse} frações (${quorumPct}%)</div>
+  <table>
+    <thead><tr><th>Opção</th><th style="text-align:right">Votos</th><th style="text-align:right">Percentagem</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="foot">
+    <span>Emitido em ${escapeHtml(formatAngolaDateTime(new Date().toISOString()))} WAT</span>
+    <span>Registo auditável KONDO — 1 voto por fracção</span>
+  </div>
+  <script>window.onload = function () { window.print(); };</script>
+</body></html>`);
+    w.document.close();
   };
 
   return (
@@ -255,7 +419,7 @@ export function CommunityHubView({ searchQuery = '' }) {
         />
         <KpiCard
           label="Total de Encomendas"
-          value={filteredParcels.length}
+          value={residentScopedParcels.length}
           icon={<CheckCircle2 />}
           tone="teal"
           meta="Registo auditado na portaria"
@@ -266,7 +430,7 @@ export function CommunityHubView({ searchQuery = '' }) {
             value={openAssemblies}
             icon={<Vote />}
             tone="mint"
-            meta={`${totalVotesCast} voto(s) registado(s)`}
+            meta={`${pluralize(totalVotesCast, 'voto registado', 'votos registados')}`}
           />
         )}
         <KpiCard
@@ -285,7 +449,7 @@ export function CommunityHubView({ searchQuery = '' }) {
           className={`ka-tab${subTab === 'parcels' ? ' active' : ''}`}
           onClick={() => setSubTab('parcels')}
         >
-          Encomendas ({filteredParcels.length})
+          Encomendas ({residentScopedParcels.length})
         </button>
         {!isConcierge && (
           <button
@@ -320,8 +484,12 @@ export function CommunityHubView({ searchQuery = '' }) {
           <form className="ka-card-body" onSubmit={handleSubmitParcel} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {residents.length > 0 && (
               <div className="ka-field">
-                <label>Selecionar morador (opcional — preenche automaticamente)</label>
-                <select className="ka-select" defaultValue="" onChange={(e) => handleResidentSelect(e.target.value)}>
+                <label>Selecionar morador (recomendado — associa automaticamente ao portal do morador)</label>
+                <select
+                  className="ka-select"
+                  value={parcelResidentId}
+                  onChange={(e) => handleResidentSelect(e.target.value)}
+                >
                   <option value="">Escolher da lista de moradores...</option>
                   {residents.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -334,20 +502,46 @@ export function CommunityHubView({ searchQuery = '' }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
               <div className="ka-field">
                 <label>Fracção *</label>
-                <input className="ka-input" value={parcelUnit} onChange={(e) => setParcelUnit(e.target.value)} placeholder="Ex.: Bloco A • Apt 204" required />
+                <input
+                  className="ka-input"
+                  value={parcelUnit}
+                  onChange={(e) => {
+                    setParcelResidentId('');
+                    setParcelUnit(e.target.value);
+                  }}
+                  placeholder="Ex.: Bloco A • Apt 204"
+                  required
+                />
               </div>
               <div className="ka-field">
                 <label>Destinatário *</label>
-                <input className="ka-input" value={parcelRecipient} onChange={(e) => setParcelRecipient(e.target.value)} placeholder="Nome do morador" required />
+                <input
+                  className="ka-input"
+                  value={parcelRecipient}
+                  onChange={(e) => setParcelRecipient(e.target.value)}
+                  placeholder="Nome do morador"
+                  required
+                />
               </div>
               <div className="ka-field">
                 <label>Transportadora</label>
-                <input className="ka-input" value={parcelCarrier} onChange={(e) => setParcelCarrier(e.target.value)} placeholder="DHL, Correios, Tupuca..." />
+                <input
+                  className="ka-input"
+                  value={parcelCarrier}
+                  onChange={(e) => setParcelCarrier(e.target.value)}
+                  placeholder="DHL, Correios, Tupuca..."
+                />
               </div>
             </div>
             <div className="ka-field">
               <label>Descrição da encomenda *</label>
-              <input className="ka-input" value={parcelDesc} onChange={(e) => setParcelDesc(e.target.value)} placeholder="Ex.: Caixa média castanha com documento registado" required />
+              <input
+                className="ka-input"
+                value={parcelDesc}
+                onChange={(e) => setParcelDesc(e.target.value)}
+                placeholder="Ex.: Caixa média castanha com documento registado"
+                required
+              />
             </div>
             {formError && <p style={{ fontSize: '12.5px', color: '#B42318', fontWeight: 700 }}>{formError}</p>}
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
@@ -453,18 +647,45 @@ export function CommunityHubView({ searchQuery = '' }) {
       {/* SUBTAB 1: ENCOMENDAS */}
       {subTab === 'parcels' && (
         <section className="ka-card">
-          <div className="ka-card-head">
+          <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <div className="ka-card-title">
                 {isResident ? 'Minhas Encomendas na Portaria' : 'Registo de Encomendas & Levantamento por PIN'}
               </div>
               <div className="ka-card-sub">
                 {isResident
-                  ? 'Apresente o código PIN de 6 dígitos na guarita para levantar a sua entrega.'
-                  : 'Valide o código PIN do morador ao confirmar a entrega.'}
+                  ? 'Apresente o código PIN de 6 dígitos (ou o QR do PIN) na guarita para levantar a sua entrega.'
+                  : 'Valide o código PIN do morador ao confirmar a entrega (Hora de Angola • WAT).'}
               </div>
             </div>
-            <span className="ka-badge ka-badge-navy">{filteredParcels.length} encomendas</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div className="ka-tabs" style={{ marginBottom: 0 }}>
+                <button
+                  type="button"
+                  className={`ka-tab${parcelStatusFilter === 'all' ? ' active' : ''}`}
+                  onClick={() => setParcelStatusFilter('all')}
+                >
+                  Todas
+                </button>
+                <button
+                  type="button"
+                  className={`ka-tab${parcelStatusFilter === 'waiting' ? ' active' : ''}`}
+                  onClick={() => setParcelStatusFilter('waiting')}
+                >
+                  Por levantar ({waitingParcels})
+                </button>
+                <button
+                  type="button"
+                  className={`ka-tab${parcelStatusFilter === 'delivered' ? ' active' : ''}`}
+                  onClick={() => setParcelStatusFilter('delivered')}
+                >
+                  Entregues
+                </button>
+              </div>
+              <span className="ka-badge ka-badge-navy">
+                {pluralize(filteredParcels.length, 'encomenda', 'encomendas')}
+              </span>
+            </div>
           </div>
 
           <div className="ka-table-wrap">
@@ -473,6 +694,7 @@ export function CommunityHubView({ searchQuery = '' }) {
                 <tr>
                   <th>Fracção &amp; Destinatário</th>
                   <th>Encomenda / Transportadora</th>
+                  <th>Recepção (WAT)</th>
                   <th>Código PIN</th>
                   <th>Estado</th>
                   {!isResident && <th>Ação</th>}
@@ -490,14 +712,57 @@ export function CommunityHubView({ searchQuery = '' }) {
                       <div className="ka-cell-sub">{p.carrier}</div>
                     </td>
                     <td>
-                      <span className="ka-badge ka-badge-teal ka-tabular">
-                        {isResident ? p.pickupCode : '••••••'}
-                      </span>
+                      <div className="ka-cell-main ka-tabular" style={{ fontSize: '12.5px' }}>
+                        {p.createdAt ? formatAngolaDateTime(p.createdAt) : '—'}
+                      </div>
+                      <div className="ka-cell-sub">Por: {p.receivedBy || 'Portaria'}</div>
+                    </td>
+                    <td>
+                      {isResident ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span className="ka-badge ka-badge-teal ka-tabular" style={{ fontSize: '13.5px' }}>
+                            {p.pickupCode}
+                          </span>
+                          {p.status !== 'Entregue' && (
+                            <>
+                              <button
+                                type="button"
+                                className="ka-btn ka-btn-sm ka-btn-outline"
+                                style={{ padding: '4px 7px', height: '26px' }}
+                                onClick={() => handleCopyPin(p)}
+                                title="Copiar código PIN"
+                                aria-label={`Copiar PIN ${p.pickupCode}`}
+                              >
+                                <Copy size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                className="ka-btn ka-btn-sm ka-btn-outline"
+                                style={{ padding: '4px 7px', height: '26px' }}
+                                onClick={() => setQrParcel(p)}
+                                title="Mostrar QR do PIN para a guarita"
+                                aria-label={`Mostrar QR do PIN ${p.pickupCode}`}
+                              >
+                                <QrCode size={12} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="ka-badge ka-badge-teal ka-tabular">
+                          {p.status === 'Entregue' ? 'Validado' : '••••••'}
+                        </span>
+                      )}
                     </td>
                     <td>
                       <span className={`ka-badge ${p.status === 'Entregue' ? 'ka-badge-ok' : 'ka-badge-warn'}`}>
                         {p.status}
                       </span>
+                      {p.status === 'Entregue' && p.deliveredAt && (
+                        <div className="ka-cell-sub ka-tabular" style={{ marginTop: '2px' }}>
+                          {formatAngolaDateTime(p.deliveredAt)} WAT
+                        </div>
+                      )}
                     </td>
                     {!isResident && (
                       <td>
@@ -505,22 +770,29 @@ export function CommunityHubView({ searchQuery = '' }) {
                           <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                             <input
                               className="ka-input ka-tabular"
-                              style={{ width: '92px', height: '32px', fontSize: '12px', padding: '0 8px' }}
-                              placeholder="PIN do morador"
+                              style={{ width: '98px', height: '32px', fontSize: '12px', padding: '0 8px' }}
+                              placeholder="PIN 6 díg."
+                              maxLength={6}
                               value={pinDrafts[p.id] || ''}
                               onChange={(e) => setPinDrafts((cur) => ({ ...cur, [p.id]: e.target.value }))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleDeliverParcel(p.id);
+                                }
+                              }}
                             />
                             <button
                               type="button"
                               className="ka-btn ka-btn-sm ka-btn-teal"
-                              onClick={() => deliverParcel(p.id, pinDrafts[p.id] || '')}
+                              onClick={() => handleDeliverParcel(p.id)}
                             >
                               Entregar
                             </button>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '12px', color: '#637792' }}>
-                            Entregue {p.deliveredAt ? `(${p.deliveredAt})` : ''}
+                          <span style={{ fontSize: '12px', color: '#637792', fontWeight: 600 }}>
+                            Concluída
                           </span>
                         )}
                       </td>
@@ -529,8 +801,8 @@ export function CommunityHubView({ searchQuery = '' }) {
                 ))}
                 {filteredParcels.length === 0 && (
                   <tr>
-                    <td colSpan={isResident ? 4 : 5} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
-                      Nenhuma encomenda registada neste condomínio.
+                    <td colSpan={isResident ? 5 : 6} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
+                      Nenhuma encomenda encontrada para os filtros aplicados.
                     </td>
                   </tr>
                 )}
@@ -556,19 +828,40 @@ export function CommunityHubView({ searchQuery = '' }) {
       {/* SUBTAB 2: ASSEMBLEIAS DIGITAIS */}
       {subTab === 'assemblies' && !isConcierge && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {assemblies.map((asm) => {
+          {filteredAssemblies.map((asm) => {
             const total = Math.max(0, Number(asm.totalVotes || 0));
+            const quorumPct = Math.min(100, Math.round((total / quorumUniverse) * 100));
+            const optionCounts = (asm.options || []).map((opt) => ({
+              opt,
+              count: Number(asm.counts?.[opt] || 0),
+            }));
+            const maxVotes = optionCounts.reduce((m, item) => Math.max(m, item.count), 0);
+            const winners =
+              asm.status === 'Encerrada' && maxVotes > 0
+                ? optionCounts.filter((item) => item.count === maxVotes).map((item) => item.opt)
+                : [];
+
             return (
               <section key={asm.id} className="ka-card">
-                <div className="ka-card-head">
+                <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <span className={`ka-badge ${asm.status === 'Aberta' ? 'ka-badge-ok' : 'ka-badge-navy'}`}>
                         {asm.status}
                       </span>
-                      <span style={{ fontSize: '12px', color: '#637792', fontWeight: 600 }}>
-                        Sessão: {asm.meetingDate} • {total} voto(s)
+                      <span className="ka-tabular" style={{ fontSize: '12px', color: '#637792', fontWeight: 600 }}>
+                        Sessão: {asm.meetingDate} • {pluralize(total, 'voto', 'votos')} • Quórum: {total}/{quorumUniverse} ({quorumPct}%)
                       </span>
+                      {winners.length === 1 && (
+                        <span className="ka-badge ka-badge-ok">
+                          Aprovada: {winners[0]}
+                        </span>
+                      )}
+                      {winners.length > 1 && (
+                        <span className="ka-badge ka-badge-warn">
+                          Empate: {winners.join(' / ')}
+                        </span>
+                      )}
                     </div>
                     <h2 className="ka-card-title" style={{ marginTop: '6px', fontSize: '16px' }}>
                       {asm.title}
@@ -577,27 +870,38 @@ export function CommunityHubView({ searchQuery = '' }) {
                       {asm.description}
                     </div>
                   </div>
-                  {isManager && asm.status === 'Aberta' && (
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button
                       type="button"
                       className="ka-btn ka-btn-sm ka-btn-outline"
-                      onClick={() => closeAssembly(asm.id)}
+                      onClick={() => printAssemblyMinutes(asm)}
                     >
-                      Encerrar Votação
+                      <Printer size={13} /> Resumo de Ata
                     </button>
-                  )}
+                    {isManager && asm.status === 'Aberta' && (
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm ka-btn-outline"
+                        onClick={() => closeAssembly(asm.id)}
+                      >
+                        Encerrar Votação
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {(asm.options || []).map((opt) => {
-                    const count = Number(asm.counts?.[opt] || 0);
+                  {optionCounts.map(({ opt, count }) => {
                     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                     const chosen = asm.myVote === opt;
+                    const isWinner = winners.length === 1 && winners[0] === opt;
                     return (
                       <div key={opt} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '13px', fontWeight: 700, color: '#142B4A' }}>
-                            {opt} {chosen ? '(O seu voto)' : ''}
+                          <span style={{ fontSize: '13px', fontWeight: 700, color: isWinner ? '#0E8A5F' : '#142B4A' }}>
+                            {opt}{' '}
+                            {chosen && <span className="ka-badge ka-badge-teal">(O seu voto)</span>}
+                            {isWinner && !chosen && <span className="ka-badge ka-badge-ok">• Mais votada</span>}
                           </span>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <span className="ka-tabular" style={{ fontSize: '12px', fontWeight: 700, color: '#167C80' }}>
@@ -620,15 +924,22 @@ export function CommunityHubView({ searchQuery = '' }) {
                       </div>
                     );
                   })}
+                  {asm.myVote && (
+                    <div style={{ fontSize: '11.5px', color: '#0E8A5F', fontWeight: 700, marginTop: '4px' }}>
+                      O seu voto ({asm.myVote}) foi registado e auditado com segurança.
+                    </div>
+                  )}
                 </div>
               </section>
             );
           })}
 
-          {assemblies.length === 0 && (
+          {filteredAssemblies.length === 0 && (
             <section className="ka-card">
               <div className="ka-card-body" style={{ textAlign: 'center', padding: '36px', color: '#637792' }}>
-                Nenhuma assembleia digital agendada neste condomínio.
+                {q
+                  ? 'Nenhuma assembleia encontrada para a pesquisa aplicada.'
+                  : 'Nenhuma assembleia digital agendada neste condomínio.'}
               </div>
             </section>
           )}
@@ -638,12 +949,35 @@ export function CommunityHubView({ searchQuery = '' }) {
       {/* SUBTAB 3: DOCUMENTOS & TRANSPARÊNCIA */}
       {subTab === 'documents' && (
         <section className="ka-card">
-          <div className="ka-card-head">
+          <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <div className="ka-card-title">Documentos &amp; Transparência do Condomínio</div>
               <div className="ka-card-sub">Regulamento interno, balancetes mensais, atas e contratos ativos.</div>
             </div>
-            <span className="ka-badge ka-badge-navy">{filteredDocs.length} documentos</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div className="ka-tabs" style={{ marginBottom: 0 }}>
+                <button
+                  type="button"
+                  className={`ka-tab${docCategoryFilter === 'all' ? ' active' : ''}`}
+                  onClick={() => setDocCategoryFilter('all')}
+                >
+                  Todos
+                </button>
+                {DOC_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`ka-tab${docCategoryFilter === cat ? ' active' : ''}`}
+                    onClick={() => setDocCategoryFilter(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <span className="ka-badge ka-badge-navy">
+                {pluralize(filteredDocs.length, 'documento', 'documentos')}
+              </span>
+            </div>
           </div>
 
           <div className="ka-table-wrap">
@@ -652,7 +986,7 @@ export function CommunityHubView({ searchQuery = '' }) {
                 <tr>
                   <th>Documento</th>
                   <th>Categoria</th>
-                  <th>Período</th>
+                  <th>Período / Publicação</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -666,8 +1000,13 @@ export function CommunityHubView({ searchQuery = '' }) {
                     <td>
                       <span className="ka-badge ka-badge-teal">{doc.category}</span>
                     </td>
-                    <td className="ka-tabular" style={{ fontSize: '12.5px', fontWeight: 700, color: '#536379' }}>
-                      {doc.referencePeriod}
+                    <td>
+                      <div className="ka-cell-main ka-tabular" style={{ fontSize: '12.5px' }}>
+                        {doc.referencePeriod}
+                      </div>
+                      {doc.createdAt && (
+                        <div className="ka-cell-sub ka-tabular">Publicado: {doc.createdAt}</div>
+                      )}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -691,9 +1030,8 @@ export function CommunityHubView({ searchQuery = '' }) {
                             className="ka-btn ka-btn-sm ka-btn-outline"
                             style={{ color: '#B42318', borderColor: '#F6C2BE' }}
                             onClick={() => {
-                              if (window.confirm(`Remover o documento "${doc.title}" permanentemente?`)) {
-                                deleteDocument(doc.id);
-                              }
+                              setDeleteErr('');
+                              setDeleteTargetDoc(doc);
                             }}
                             aria-label={`Remover ${doc.title}`}
                           >
@@ -707,7 +1045,7 @@ export function CommunityHubView({ searchQuery = '' }) {
                 {filteredDocs.length === 0 && (
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
-                      Ainda não existem documentos publicados para este condomínio.
+                      Nenhum documento encontrado para os filtros aplicados.
                     </td>
                   </tr>
                 )}
@@ -729,6 +1067,88 @@ export function CommunityHubView({ searchQuery = '' }) {
           />
         </section>
       )}
+
+      {/* Modal de QR Code do PIN da Encomenda (Morador -> Guarita) */}
+      {qrParcel && (
+        <div
+          className="ka-modal-backdrop"
+          onClick={() => setQrParcel(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`QR Code de levantamento ${qrParcel.pickupCode}`}
+        >
+          <div className="ka-modal" style={{ maxWidth: '380px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="ka-modal-head">
+              <div>
+                <h3>Levantar Encomenda — PIN {qrParcel.pickupCode}</h3>
+                <div style={{ fontSize: '12px', color: '#637792', marginTop: '2px' }}>
+                  {qrParcel.description} • {qrParcel.carrier}
+                </div>
+              </div>
+              <button type="button" className="ka-modal-close" onClick={() => setQrParcel(null)} aria-label="Fechar">
+                <X size={16} />
+              </button>
+            </div>
+            <div
+              className="ka-modal-body"
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}
+            >
+              <div
+                style={{
+                  background: '#FFFFFF',
+                  padding: '14px',
+                  borderRadius: '14px',
+                  border: '1px solid #DCE5EE',
+                  boxShadow: '0 8px 24px rgba(20, 43, 74, 0.08)',
+                }}
+              >
+                <KondoQrCode value={qrParcel.pickupCode} size={210} quietZone={4} />
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '11.5px', color: '#637792', fontWeight: 700, textTransform: 'uppercase' }}>
+                  Código PIN de Levantamento
+                </div>
+                <div className="ka-tabular" style={{ fontSize: '26px', fontWeight: 800, color: '#142B4A', letterSpacing: '0.12em' }}>
+                  {qrParcel.pickupCode}
+                </div>
+                <div style={{ fontSize: '12px', color: '#536379', marginTop: '4px' }}>
+                  {qrParcel.unit} • Recebida por {qrParcel.receivedBy || 'Portaria'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="ka-btn ka-btn-teal"
+                style={{ width: '100%' }}
+                onClick={() => handleCopyPin(qrParcel)}
+              >
+                <Copy size={15} /> Copiar Código PIN
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal oficial de confirmação de eliminação de documento */}
+      <ConfirmDeleteModal
+        open={Boolean(deleteTargetDoc)}
+        title="Remover Documento"
+        subject={deleteTargetDoc ? `${deleteTargetDoc.title} (${deleteTargetDoc.category})` : ''}
+        description="Este documento deixará de estar visível na área de Transparência para todos os moradores e síndicos deste condomínio."
+        rules={[
+          'A remoção fica registada no histórico de auditoria (audit_logs).',
+          'Se o ficheiro estiver alojado externamente, apenas a ligação no KONDO é removida.',
+        ]}
+        errorMsg={deleteErr}
+        submitting={deletingDoc}
+        confirmLabel="Remover Documento"
+        onCancel={() => {
+          if (!deletingDoc) {
+            setDeleteTargetDoc(null);
+            setDeleteErr('');
+          }
+        }}
+        onConfirm={handleConfirmDeleteDoc}
+      />
     </>
   );
 }

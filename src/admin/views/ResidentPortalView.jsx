@@ -5,6 +5,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   KeyRound,
   Megaphone,
   Phone,
@@ -16,10 +17,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import { KpiCard } from '../components/KpiCard';
+import { KondoQrCode, downloadQrPassPng } from '../components/KondoQrCode';
 import { Pagination } from '../components/Pagination';
 import { formatKz } from '../data/mockTenants';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
+import { formatAngolaDateTime, formatAngolaTime } from '../utils/angolaTime';
 
 export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   const {
@@ -545,7 +548,9 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                         <td className="ka-tabular" style={{ fontWeight: 800, color: '#167C80', fontSize: '12px' }}>
                           {item.qrCode}
                         </td>
-                        <td className="ka-tabular">{item.time}</td>
+                        <td className="ka-tabular">
+                          {item.createdAt ? formatAngolaTime(item.createdAt) : item.time}
+                        </td>
                         <td>
                           <span
                             className={`ka-badge ${
@@ -593,31 +598,17 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 </div>
                 <QrCode size={18} color="#167C80" />
               </div>
-              <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 {activePass ? (
                   <>
                     <div className="ka-qr-card">
-                      <div className={`ka-qr-box${activePass.status !== 'Saída registada' ? ' scanning' : ''}`} aria-hidden="true">
-                        {activePass.status !== 'Saída registada' && <span className="ka-qr-scan-line" />}
-                        <svg viewBox="0 0 64 64" width="66" height="66" fill="#142B4A">
-                          <rect x="4" y="4" width="18" height="18" rx="3" />
-                          <rect x="8" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                          <rect x="11" y="11" width="4" height="4" fill="#167C80" />
-                          <rect x="42" y="4" width="18" height="18" rx="3" />
-                          <rect x="46" y="8" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                          <rect x="49" y="11" width="4" height="4" fill="#167C80" />
-                          <rect x="4" y="42" width="18" height="18" rx="3" />
-                          <rect x="8" y="46" width="10" height="10" rx="1.5" fill="#FFFFFF" />
-                          <rect x="11" y="49" width="4" height="4" fill="#42B8A5" />
-                          <rect x="27" y="6" width="5" height="5" />
-                          <rect x="34" y="12" width="5" height="5" fill="#42B8A5" />
-                          <rect x="26" y="25" width="12" height="12" rx="2" fill="#167C80" />
-                          <rect x="44" y="27" width="6" height="6" />
-                          <rect x="53" y="34" width="7" height="7" fill="#42B8A5" />
-                          <rect x="28" y="44" width="6" height="6" />
-                          <rect x="38" y="48" width="8" height="10" fill="#142B4A" />
-                          <rect x="50" y="50" width="10" height="10" rx="2" fill="#42B8A5" />
-                        </svg>
+                      <div className={`ka-qr-box${activePass.status !== 'Saída registada' ? ' scanning' : ''}`}>
+                        <KondoQrCode
+                          value={activePass.qrCode}
+                          size={86}
+                          quietZone={3}
+                          label={`Passe QR ${activePass.qrCode} para ${activePass.visitorName}`}
+                        />
                       </div>
                       <div style={{ minWidth: 0 }}>
                         <span className="ka-badge ka-badge-mint" style={{ marginBottom: '6px' }}>
@@ -630,14 +621,48 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      className="ka-btn ka-btn-teal"
-                      style={{ width: '100%' }}
-                      onClick={() => shareQrPass(activePass)}
-                    >
-                      <Share2 size={15} /> Partilhar Passe QR via WhatsApp
-                    </button>
+                    <div className="ka-qr-timeline">
+                      <div className="ka-qr-timeline-cell">
+                        <span>Criado (WAT)</span>
+                        <strong className="ka-tabular">
+                          {activePass.createdAt ? formatAngolaDateTime(activePass.createdAt) : activePass.time || '—'}
+                        </strong>
+                      </div>
+                      <div className="ka-qr-timeline-cell">
+                        <span>Entrada</span>
+                        <strong className="ka-tabular" style={{ color: activePass.enteredAt ? '#0E8A5F' : '#7789A3' }}>
+                          {activePass.enteredAt ? formatAngolaTime(activePass.enteredAt) : '—'}
+                        </strong>
+                      </div>
+                      <div className="ka-qr-timeline-cell">
+                        <span>Saída</span>
+                        <strong className="ka-tabular" style={{ color: activePass.exitedAt ? '#142B4A' : '#7789A3' }}>
+                          {activePass.exitedAt ? formatAngolaTime(activePass.exitedAt) : '—'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-teal"
+                        style={{ flex: 1 }}
+                        onClick={() => shareQrPass(activePass)}
+                      >
+                        <Share2 size={15} /> Partilhar via WhatsApp
+                      </button>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-outline"
+                        onClick={() => {
+                          if (downloadQrPassPng(activePass, activeCondo?.name)) {
+                            notify(`Cartão QR ${activePass.qrCode} guardado em PNG.`, 'info');
+                          }
+                        }}
+                      >
+                        <Download size={15} /> Baixar QR
+                      </button>
+                    </div>
                   </>
                 ) : (
                   <p style={{ color: '#637792', fontSize: '13px' }}>

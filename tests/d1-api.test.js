@@ -1442,4 +1442,153 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       }
     }
   });
+
+  it('suporta SUPER_ADMIN, matching flexível de fracção em encomendas e 409 em voto duplicado de assembleia', async () => {
+    const mw = createTestMiddleware();
+    const pool = getDb();
+    let parcelId = null;
+    let assemblyId = null;
+    let docId = null;
+
+    const superLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'superadmin@kondo.co.ao', password: 'kondo123' } }),
+      superLogin
+    );
+    assert.equal(superLogin.statusCode, 200);
+    const superCookie = String(superLogin.headers['set-cookie'] || '').split(';')[0];
+
+    const resLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@kondo.co.ao', password: 'kondo123' } }),
+      resLogin
+    );
+    assert.equal(resLogin.statusCode, 200);
+    const resCookie = String(resLogin.headers['set-cookie'] || '').split(';')[0];
+
+    try {
+      // 1. SUPER_ADMIN cria encomenda com formatação alternativa da fracção ("Bloco A - Apt 204")
+      const parcelRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/parcels',
+          headers: { cookie: superCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            unit: 'Bloco A - Apt 204',
+            recipientName: 'Nádia Tchissola',
+            carrier: 'DHL',
+            description: 'Caixa teste normalização',
+          },
+        }),
+        parcelRes
+      );
+      assert.equal(parcelRes.statusCode, 201);
+      parcelId = parcelRes.json.parcel.id;
+      assert.equal(parcelRes.json.parcel.resident_id, '33333333-3333-4333-8333-333333333301');
+      assert.ok(String(parcelRes.json.parcel.createdAt || '').endsWith('Z'));
+
+      // 2. Morador vê a encomenda no bootstrap e SUPER_ADMIN entrega com PIN válido
+      const resBoot = mockRes();
+      await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie: resCookie } }), resBoot);
+      assert.equal(resBoot.statusCode, 200);
+      assert.ok(resBoot.json.parcels.some((p) => p.id === parcelId));
+
+      const deliverRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/parcels/${parcelId}/deliver`,
+          headers: { cookie: superCookie },
+          body: { pickupCode: parcelRes.json.parcel.pickupCode },
+        }),
+        deliverRes
+      );
+      assert.equal(deliverRes.statusCode, 200);
+      assert.equal(deliverRes.json.parcel.status, 'Entregue');
+      assert.ok(String(deliverRes.json.parcel.deliveredAt || '').endsWith('Z'));
+
+      // 3. SUPER_ADMIN cria assembleia, morador vota 1x (200) e 2ª tentativa devolve 409 amigável
+      const asmRes = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/assemblies',
+          headers: { cookie: superCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            title: 'Teste Assembleia Super Admin',
+            description: 'Ordem de trabalhos de teste',
+            options: ['A favor', 'Contra'],
+          },
+        }),
+        asmRes
+      );
+      assert.equal(asmRes.statusCode, 201);
+      assemblyId = asmRes.json.assembly.id;
+
+      const vote1 = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/assemblies/${assemblyId}/vote`,
+          headers: { cookie: resCookie },
+          body: { choice: 'A favor' },
+        }),
+        vote1
+      );
+      assert.equal(vote1.statusCode, 200);
+
+      const voteDup = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: `/assemblies/${assemblyId}/vote`,
+          headers: { cookie: resCookie },
+          body: { choice: 'Contra' },
+        }),
+        voteDup
+      );
+      assert.equal(voteDup.statusCode, 409);
+
+      const closeRes = mockRes();
+      await mw(
+        mockReq({ method: 'POST', url: `/assemblies/${assemblyId}/close`, headers: { cookie: superCookie } }),
+        closeRes
+      );
+      assert.equal(closeRes.statusCode, 200);
+      assert.equal(closeRes.json.assembly.status, 'Encerrada');
+
+      // 4. SUPER_ADMIN publica e remove documento
+      const docCreate = mockRes();
+      await mw(
+        mockReq({
+          method: 'POST',
+          url: '/documents',
+          headers: { cookie: superCookie },
+          body: {
+            condominiumId: '22222222-2222-4222-8222-222222222201',
+            title: 'Regulamento Teste Super Admin',
+            category: 'Regulamento',
+          },
+        }),
+        docCreate
+      );
+      assert.equal(docCreate.statusCode, 201);
+      docId = docCreate.json.document.id;
+
+      const docDel = mockRes();
+      await mw(
+        mockReq({ method: 'DELETE', url: `/documents/${docId}`, headers: { cookie: superCookie } }),
+        docDel
+      );
+      assert.equal(docDel.statusCode, 200);
+      docId = null;
+    } finally {
+      if (parcelId) await pool.query('DELETE FROM parcels WHERE id = $1', [parcelId]).catch(() => {});
+      if (assemblyId) await pool.query('DELETE FROM assemblies WHERE id = $1', [assemblyId]).catch(() => {});
+      if (docId) await pool.query('DELETE FROM condo_documents WHERE id = $1', [docId]).catch(() => {});
+    }
+  });
 });

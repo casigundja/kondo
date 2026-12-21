@@ -194,6 +194,26 @@ function mapInvoice(r) {
   };
 }
 
+function normalizeDbUtcIso(value) {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  const raw = String(value).trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(raw)) {
+    const parsed = new Date(`${raw.replace(' ', 'T')}Z`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function formatAngolaTime(value = new Date()) {
+  const iso = normalizeDbUtcIso(value);
+  if (!iso) return '09:00';
+  const wat = new Date(new Date(iso).getTime() + 60 * 60 * 1000);
+  return `${String(wat.getUTCHours()).padStart(2, '0')}:${String(wat.getUTCMinutes()).padStart(2, '0')}`;
+}
+
 function mapAccessLog(r) {
   return {
     id: r.id,
@@ -207,7 +227,10 @@ function mapAccessLog(r) {
     authorizedBy: r.authorized_by,
     gate: r.gate,
     qrCode: r.qr_code,
-    time: r.time_label || '09:00',
+    time: r.time_label || formatAngolaTime(r.created_at),
+    createdAt: normalizeDbUtcIso(r.created_at),
+    enteredAt: normalizeDbUtcIso(r.entered_at),
+    exitedAt: normalizeDbUtcIso(r.exited_at),
     status: r.status,
   };
 }
@@ -258,6 +281,14 @@ function mapAnnouncement(r) {
   };
 }
 
+function normalizeUnitKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
 function mapParcel(r) {
   return {
     id: r.id,
@@ -271,8 +302,8 @@ function mapParcel(r) {
     pickupCode: r.pickup_code,
     status: r.status,
     receivedBy: r.received_by,
-    deliveredAt: formatDateIso(r.delivered_at),
-    createdAt: r.created_at,
+    deliveredAt: normalizeDbUtcIso(r.delivered_at),
+    createdAt: normalizeDbUtcIso(r.created_at),
   };
 }
 
@@ -1120,10 +1151,21 @@ export function createKondoApiMiddleware({
                 [session.organization_id]
               )
             : isResident
-            ? await client.query(
-                'SELECT * FROM parcels WHERE organization_id = $1 AND resident_id = $2 ORDER BY created_at DESC',
-                [session.organization_id, session.resident_id]
-              )
+            ? await (async () => {
+                const resRows = await client.query(
+                  'SELECT * FROM parcels WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
+                  [session.organization_id, session.condominium_id]
+                );
+                const myRes = residentsRes.rows[0];
+                const myUnitKey = myRes ? normalizeUnitKey(myRes.unit) : '';
+                return {
+                  rows: resRows.rows.filter(
+                    (p) =>
+                      (session.resident_id && p.resident_id === session.resident_id) ||
+                      (myUnitKey && normalizeUnitKey(p.unit) === myUnitKey)
+                  ),
+                };
+              })()
             : await client.query(
                 'SELECT * FROM parcels WHERE organization_id = $1 AND condominium_id = $2 ORDER BY created_at DESC',
                 [session.organization_id, session.condominium_id]
@@ -2976,8 +3018,7 @@ export function createKondoApiMiddleware({
             residentId = matchRes.rows[0]?.id || null;
           }
 
-          const now = new Date();
-          const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const timeLabel = formatAngolaTime(new Date());
           const ins = await client.query(
             `INSERT INTO access_logs (
                organization_id, condominium_id, resident_id, visitor_name, document_bi,
@@ -3420,7 +3461,7 @@ export function createKondoApiMiddleware({
 
       // 23. Encomendas na Portaria (Create & Deliver)
       if (method === 'POST' && pathname === '/parcels') {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
           writeJson(res, 403, { error: 'Sem permissão para registar encomendas.' });
           return;
         }
@@ -3445,11 +3486,16 @@ export function createKondoApiMiddleware({
               throw err;
             }
           } else {
-            const resMatch = await client.query(
-              'SELECT id FROM residents WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(unit) = LOWER($3) LIMIT 1',
-              [session.organization_id, condo.id, body.unit.trim()]
+            const condoResidents = await client.query(
+              'SELECT id, unit, name FROM residents WHERE organization_id = $1 AND condominium_id = $2',
+              [session.organization_id, condo.id]
             );
-            residentId = resMatch.rows[0]?.id || null;
+            const targetUnitKey = normalizeUnitKey(body.unit);
+            const targetNameKey = normalizeUnitKey(body.recipientName);
+            const matched =
+              condoResidents.rows.find((r) => targetUnitKey && normalizeUnitKey(r.unit) === targetUnitKey) ||
+              condoResidents.rows.find((r) => targetNameKey && normalizeUnitKey(r.name) === targetNameKey);
+            residentId = matched?.id || null;
           }
           const pickupCode = generatePickupCode();
           const ins = await client.query(
@@ -3480,7 +3526,7 @@ export function createKondoApiMiddleware({
 
       const parcelDeliverMatch = pathname.match(/^\/parcels\/([^/]+)\/deliver$/);
       if (method === 'POST' && parcelDeliverMatch) {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER', 'STAFF_CONCIERGE'].includes(session.role)) {
           writeJson(res, 403, { error: 'Sem permissão para confirmar entrega de encomendas.' });
           return;
         }
@@ -3522,7 +3568,7 @@ export function createKondoApiMiddleware({
 
       // 24. Assembleias Digitais (Create, Vote, Close)
       if (method === 'POST' && pathname === '/assemblies') {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
           writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode criar assembleias.' });
           return;
         }
@@ -3605,6 +3651,15 @@ export function createKondoApiMiddleware({
             ]);
             voterUnit = rRes.rows[0]?.unit || `RES-${session.resident_id}`;
           }
+          const existingVote = await client.query(
+            'SELECT id FROM assembly_votes WHERE assembly_id = $1 AND unit = $2 LIMIT 1',
+            [assemblyId, voterUnit]
+          );
+          if (existingVote.rows.length > 0) {
+            const err = new Error('Esta fracção já registou o seu voto nesta assembleia.');
+            err.statusCode = 409;
+            throw err;
+          }
           await client.query(
             `INSERT INTO assembly_votes (assembly_id, organization_id, condominium_id, resident_id, unit, choice)
              VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -3628,7 +3683,7 @@ export function createKondoApiMiddleware({
 
       const assemblyCloseMatch = pathname.match(/^\/assemblies\/([^/]+)\/close$/);
       if (method === 'POST' && assemblyCloseMatch) {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
           writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode encerrar assembleias.' });
           return;
         }
@@ -3661,7 +3716,7 @@ export function createKondoApiMiddleware({
 
       // 25. Documentos & Transparência (Create & Delete)
       if (method === 'POST' && pathname === '/documents') {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
           writeJson(res, 403, { error: 'Apenas Admin ou Síndico pode publicar documentos.' });
           return;
         }
@@ -3704,7 +3759,7 @@ export function createKondoApiMiddleware({
 
       const docDelMatch = pathname.match(/^\/documents\/([^/]+)$/);
       if (method === 'DELETE' && docDelMatch) {
-        if (!['TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
           writeJson(res, 403, { error: 'Sem permissão para remover documentos.' });
           return;
         }
