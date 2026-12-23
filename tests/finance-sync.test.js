@@ -24,11 +24,28 @@ describe('Integrações Internas — Sincronização Financeira KONDO Pay <-> Mo
     assert.equal(patriciaAfter.financialStatus, 'Em dia');
   });
 
-  it('marca morador como "A vencer" quando possui apenas faturas pendentes (não vencidas)', () => {
-    const synced = reconcileResidentsFinancialStatus(INITIAL_RESIDENTS, INITIAL_INVOICES);
+  it('marca morador como "A vencer" quando possui apenas faturas pendentes (não vencidas) e "Em atraso" quando vencida', () => {
+    const synced = reconcileResidentsFinancialStatus(INITIAL_RESIDENTS, INITIAL_INVOICES, '2026-12-23');
     const nadia = synced.find((r) => r.id === 'res_01');
-    // Nádia tem inv_101 (Pago) + inv_106 (Pendente)
+    // Nádia tem inv_101 (Pago) + inv_106 (Pendente, vence 2027-01-10)
     assert.equal(nadia.financialStatus, 'A vencer');
+
+    const overdueTest = reconcileResidentsFinancialStatus(
+      INITIAL_RESIDENTS,
+      [
+        {
+          id: 'inv_overdue_pending',
+          organization_id: 'org_luanda_prime',
+          condominium_id: 'condo_atlantico',
+          unit: 'Bloco A • Apt 204',
+          residentName: 'Nádia Tchissola',
+          status: 'Pendente',
+          dueDate: '2026-12-10',
+        },
+      ],
+      '2026-12-23'
+    );
+    assert.equal(overdueTest.find((r) => r.id === 'res_01').financialStatus, 'Em atraso');
   });
 
   it('respeita isolamento multi-condomínio ao reconciliar faturas', () => {

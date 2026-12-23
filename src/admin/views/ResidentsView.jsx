@@ -1,23 +1,47 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Car, Clock, Pencil, Plus, ScanFace, Trash2, UserCheck, X } from 'lucide-react';
+import {
+  Car,
+  Clock,
+  Download,
+  MessageCircle,
+  Pencil,
+  Plus,
+  ScanFace,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
+import { formatKz } from '../data/mockTenants';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
+
+function pluralize(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function csvCell(value) {
+  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+}
 
 export function ResidentsView({ searchQuery, onOpenModal }) {
   const {
     activeCondo,
     roleConfig,
     residents,
+    invoices = [],
     toggleResidentBiometric,
     updateResident,
     deleteResident,
+    sendWhatsAppAuto,
+    notify,
   } = useKondoStore();
   const canManage = roleConfig.canManageBiometrics;
   const [roleFilter, setRoleFilter] = useState('Todos');
   const [bioFilter, setBioFilter] = useState('Todos');
+  const [finFilter, setFinFilter] = useState('Todos');
 
   // Edit Resident Modal state
   const [editing, setEditing] = useState(null);
@@ -39,21 +63,47 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
   const [deleteErr, setDeleteErr] = useState('');
   const [deleting, setDeleting] = useState(false);
 
+  const openBalanceByResident = useMemo(() => {
+    const map = new Map();
+    residents.forEach((r) => {
+      const openKz = invoices
+        .filter(
+          (inv) =>
+            inv.status !== 'Pago' &&
+            inv.status !== 'Cancelado' &&
+            (inv.unit === r.unit || inv.residentName === r.name)
+        )
+        .reduce((sum, inv) => sum + Number(inv.amountKz || 0), 0);
+      map.set(r.id, openKz);
+    });
+    return map;
+  }, [residents, invoices]);
+
+  const roleCounts = useMemo(() => {
+    return {
+      Todos: residents.length,
+      Proprietári: residents.filter((r) => r.role.toLowerCase().startsWith('proprietári')).length,
+      Inquilin: residents.filter((r) => r.role.toLowerCase().startsWith('inquilin')).length,
+    };
+  }, [residents]);
+
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
     return residents.filter((r) => {
       if (roleFilter !== 'Todos' && !r.role.toLowerCase().startsWith(roleFilter.toLowerCase())) return false;
       if (bioFilter !== 'Todos' && r.biometricStatus !== bioFilter) return false;
+      if (canManage && finFilter !== 'Todos' && r.financialStatus !== finFilter) return false;
       if (!q) return true;
       return (
         r.name.toLowerCase().includes(q) ||
         r.unit.toLowerCase().includes(q) ||
         r.bi.toLowerCase().includes(q) ||
         r.phone.toLowerCase().includes(q) ||
+        String(r.email || '').toLowerCase().includes(q) ||
         r.vehicle.toLowerCase().includes(q)
       );
     });
-  }, [residents, roleFilter, bioFilter, searchQuery]);
+  }, [residents, roleFilter, bioFilter, finFilter, canManage, searchQuery]);
 
   const pagination = usePagination(filtered, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
 
@@ -112,6 +162,53 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
     }
   };
 
+  const handleWhatsAppContact = async (r) => {
+    const openKz = openBalanceByResident.get(r.id) || 0;
+    const text =
+      openKz > 0
+        ? `Olá ${r.name} (${r.unit} • ${activeCondo.name}). Lembramos que a sua fracção possui ${formatKz(openKz)} em aberto no KONDO Pay (Entidade Multicaixa ${activeCondo.multicaixaEntity}).`
+        : `Olá ${r.name} (${r.unit} • ${activeCondo.name}), aqui é a administração do condomínio via KONDO.`;
+    const dispatch = await sendWhatsAppAuto({
+      residentId: r.id,
+      phone: r.phone || '',
+      text,
+    });
+    if (!dispatch?.sent) {
+      const url = dispatch?.fallbackUrl || `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      notify?.(`WhatsApp aberto para contactar ${r.name}.`, 'info');
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      notify?.('Nenhum morador para exportar no filtro atual.', 'info');
+      return;
+    }
+    const header = ['Nome', 'Fracção', 'Vínculo', 'BI', 'Viatura', 'Telemóvel', 'E-mail', 'Biometria', 'Situação Financeira', 'Saldo em Aberto (Kz)'];
+    const rows = filtered.map((r) => [
+      r.name,
+      r.unit,
+      r.role,
+      r.bi,
+      r.vehicle,
+      r.phone,
+      r.email,
+      r.biometricStatus,
+      r.financialStatus,
+      openBalanceByResident.get(r.id) || 0,
+    ]);
+    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `moradores-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify?.(`${pluralize(filtered.length, 'morador exportado', 'moradores exportados')} em CSV.`, 'info');
+  };
+
   return (
     <>
       <div className="ka-page-head">
@@ -133,10 +230,16 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
           </p>
         </div>
         {canManage && (
-          <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('resident')}>
-            <Plus size={16} />
-            Adicionar Morador / Fracção
-          </button>
+          <div className="ka-actions-row">
+            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportCsv}>
+              <Download size={15} />
+              Exportar CSV
+            </button>
+            <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('resident')}>
+              <Plus size={16} />
+              Adicionar Morador / Fracção
+            </button>
+          </div>
         )}
       </div>
 
@@ -169,7 +272,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
       )}
 
       <section className="ka-card">
-        <div className="ka-card-head">
+        <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div className="ka-filter-bar">
             <div className="ka-tabs" role="tablist">
               {['Todos', 'Proprietári', 'Inquilin'].map((tab) => {
@@ -184,7 +287,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
                       pagination.setPage(1);
                     }}
                   >
-                    {label}
+                    {label} ({roleCounts[tab] || 0})
                   </button>
                 );
               })}
@@ -203,9 +306,30 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
               <option value="Todos">Biometria: Todos</option>
               <option value="Validada">Biometria Validada</option>
               <option value="Pendente">Biometria Pendente</option>
+              <option value="Expirada">Biometria Expirada</option>
             </select>
+
+            {canManage && (
+              <select
+                className="ka-select"
+                style={{ height: '36px', fontSize: '12.5px' }}
+                value={finFilter}
+                onChange={(e) => {
+                  setFinFilter(e.target.value);
+                  pagination.setPage(1);
+                }}
+                aria-label="Filtrar por situação financeira"
+              >
+                <option value="Todos">Finanças: Todas</option>
+                <option value="Em atraso">Em atraso</option>
+                <option value="A vencer">A vencer</option>
+                <option value="Em dia">Em dia</option>
+              </select>
+            )}
           </div>
-          <span className="ka-badge ka-badge-navy">{filtered.length} registos</span>
+          <span className="ka-badge ka-badge-navy">
+            {pluralize(filtered.length, 'registo', 'registos')}
+          </span>
         </div>
 
         <div className="ka-table-wrap">
@@ -221,82 +345,107 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
               </tr>
             </thead>
             <tbody>
-              {pagination.paginatedItems.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <div className="ka-cell-main">{r.name}</div>
-                    <div className="ka-cell-sub">
-                      {r.phone} • {r.email}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="ka-cell-main">{r.unit}</div>
-                    <div className="ka-cell-sub">{r.role}</div>
-                  </td>
-                  <td>
-                    <div className="ka-tabular" style={{ fontWeight: 600, fontSize: '12.5px' }}>
-                      BI: {r.bi}
-                    </div>
-                    <div className="ka-cell-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Car size={11} /> {r.vehicle}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`ka-badge ${r.biometricStatus === 'Validada' ? 'ka-badge-ok' : 'ka-badge-warn'}`}>
-                      {r.biometricStatus}
-                    </span>
-                  </td>
-                  {canManage && (
+              {pagination.paginatedItems.map((r) => {
+                const openKz = openBalanceByResident.get(r.id) || 0;
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      <div className="ka-cell-main">{r.name}</div>
+                      <div className="ka-cell-sub">
+                        {r.phone} • {r.email}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="ka-cell-main">{r.unit}</div>
+                      <div className="ka-cell-sub">{r.role}</div>
+                    </td>
+                    <td>
+                      <div className="ka-tabular" style={{ fontWeight: 600, fontSize: '12.5px' }}>
+                        BI: {r.bi}
+                      </div>
+                      <div className="ka-cell-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Car size={11} /> {r.vehicle}
+                      </div>
+                    </td>
                     <td>
                       <span
                         className={`ka-badge ${
-                          r.financialStatus === 'Em dia'
+                          r.biometricStatus === 'Validada'
                             ? 'ka-badge-ok'
-                            : r.financialStatus === 'Em atraso'
+                            : r.biometricStatus === 'Expirada'
                             ? 'ka-badge-err'
                             : 'ka-badge-warn'
                         }`}
                       >
-                        {r.financialStatus}
+                        {r.biometricStatus}
                       </span>
                     </td>
-                  )}
-                  {canManage && (
-                    <td>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-outline"
-                          onClick={() => toggleResidentBiometric(r.id)}
-                          title="Alternar validação biométrica"
+                    {canManage && (
+                      <td>
+                        <span
+                          className={`ka-badge ${
+                            r.financialStatus === 'Em dia'
+                              ? 'ka-badge-ok'
+                              : r.financialStatus === 'Em atraso'
+                              ? 'ka-badge-err'
+                              : 'ka-badge-warn'
+                          }`}
                         >
-                          {r.biometricStatus === 'Validada' ? <UserCheck size={12} /> : <ScanFace size={12} />}
-                          {r.biometricStatus === 'Validada' ? 'Revalidar' : 'Aprovar'}
-                        </button>
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-outline"
-                          onClick={() => openEditModal(r)}
-                          title={`Editar dados de ${r.name}`}
-                        >
-                          <Pencil size={12} /> Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-danger-outline"
-                          onClick={() => {
-                            setDeleteTarget(r);
-                            setDeleteErr('');
-                          }}
-                          title={`Eliminar morador ${r.name}`}
-                        >
-                          <Trash2 size={12} /> Eliminar
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
+                          {r.financialStatus}
+                        </span>
+                        {openKz > 0 && (
+                          <div className="ka-cell-sub ka-tabular" style={{ fontWeight: 700, color: '#536379' }}>
+                            {formatKz(openKz)} em aberto
+                          </div>
+                        )}
+                      </td>
+                    )}
+                    {canManage && (
+                      <td>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => toggleResidentBiometric(r.id)}
+                            title="Alternar validação biométrica"
+                          >
+                            {r.biometricStatus === 'Validada' ? <UserCheck size={12} /> : <ScanFace size={12} />}
+                            {r.biometricStatus === 'Validada' ? 'Revalidar' : 'Aprovar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => handleWhatsAppContact(r)}
+                            title={`Contactar ${r.name} via WhatsApp`}
+                            aria-label={`Contactar ${r.name} via WhatsApp`}
+                          >
+                            <MessageCircle size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => openEditModal(r)}
+                            title={`Editar dados de ${r.name}`}
+                          >
+                            <Pencil size={12} /> Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-danger-outline"
+                            onClick={() => {
+                              setDeleteTarget(r);
+                              setDeleteErr('');
+                            }}
+                            title={`Eliminar morador ${r.name}`}
+                          >
+                            <Trash2 size={12} /> Eliminar
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={canManage ? 6 : 4} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>

@@ -100,14 +100,20 @@ export function canPerformAction(roleId, action, context = {}) {
   }
 }
 
+function getTodayAngolaIso() {
+  const wat = new Date(Date.now() + 60 * 60 * 1000);
+  return `${wat.getUTCFullYear()}-${String(wat.getUTCMonth() + 1).padStart(2, '0')}-${String(wat.getUTCDate()).padStart(2, '0')}`;
+}
+
 /**
  * Recalcula automaticamente o `financialStatus` de cada morador com base nas faturas reais
- * da sua fracção no respetivo condomínio/organização.
+ * da sua fracção no respetivo condomínio/organização (incluindo vencimento em hora de Angola WAT).
  */
-export function reconcileResidentsFinancialStatus(residents = [], invoices = []) {
+export function reconcileResidentsFinancialStatus(residents = [], invoices = [], todayIso = getTodayAngolaIso()) {
   return residents.map((res) => {
     const unitInvoices = invoices.filter(
       (inv) =>
+        inv.status !== 'Cancelado' &&
         inv.organization_id === res.organization_id &&
         inv.condominium_id === res.condominium_id &&
         (inv.unit === res.unit || inv.residentName === res.name)
@@ -117,8 +123,15 @@ export function reconcileResidentsFinancialStatus(residents = [], invoices = [])
       return res;
     }
 
+    const isOverdue = (inv) =>
+      inv.status === 'Em atraso' ||
+      (inv.status === 'Pendente' &&
+        typeof inv.dueDate === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate) &&
+        inv.dueDate < todayIso);
+
     let nextStatus = 'Em dia';
-    if (unitInvoices.some((inv) => inv.status === 'Em atraso')) {
+    if (unitInvoices.some(isOverdue)) {
       nextStatus = 'Em atraso';
     } else if (unitInvoices.some((inv) => inv.status === 'Pendente')) {
       nextStatus = 'A vencer';
