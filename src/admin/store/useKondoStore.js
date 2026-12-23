@@ -1781,6 +1781,76 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeOrg.id, activeCondo, notify]
   );
 
+  const createServiceProvider = useCallback(
+    async (payload) => {
+      if (state.activeRole !== 'SUPER_ADMIN' && state.activeRole !== 'TENANT_ADMIN') {
+        return { ok: false, error: 'Apenas o KONDO Admin pode adicionar fornecedores.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.createServiceProvider(payload);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao registar fornecedor.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        const created = res.data.provider;
+        setState((cur) => ({
+          ...cur,
+          providers: [created, ...(cur.providers || SERVICE_PROVIDERS)],
+        }));
+        notify(`Fornecedor ${created.name} adicionado ao catálogo KONDO Services.`, 'success');
+        return { ok: true, provider: created };
+      }
+      const created = {
+        id: `srv_${Date.now()}`,
+        name: String(payload.name || '').trim(),
+        category: String(payload.category || '').trim(),
+        city: String(payload.city || 'Luanda').trim(),
+        responseSla: String(payload.responseSla || '24 horas').trim(),
+        priceHint: String(payload.priceHint || 'Sob orçamento').trim(),
+        phone: String(payload.phone || '').trim(),
+        rating: Number(payload.rating) || 4.8,
+        verified: payload.verified !== false,
+      };
+      setState((cur) => ({
+        ...cur,
+        providers: [created, ...(cur.providers || SERVICE_PROVIDERS)],
+      }));
+      notify(`Fornecedor ${created.name} adicionado.`, 'success');
+      return { ok: true, provider: created };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
+  const deleteServiceProvider = useCallback(
+    async (providerId) => {
+      if (state.activeRole !== 'SUPER_ADMIN' && state.activeRole !== 'TENANT_ADMIN') {
+        return { ok: false, error: 'Apenas o KONDO Admin pode remover fornecedores.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.deleteServiceProvider(providerId);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao remover fornecedor.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        setState((cur) => ({
+          ...cur,
+          providers: (cur.providers || SERVICE_PROVIDERS).filter((p) => p.id !== providerId),
+        }));
+        notify('Fornecedor removido do catálogo KONDO Services.', 'info');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        providers: (cur.providers || SERVICE_PROVIDERS).filter((p) => p.id !== providerId),
+      }));
+      notify('Fornecedor removido do catálogo.', 'info');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
   const updateServiceProvider = useCallback(
     async (providerId, payload) => {
       if (!canPerformAction(state.activeRole, 'request_service')) {
@@ -2467,7 +2537,9 @@ export function KondoStoreProvider({ children }) {
       addAccessTerminal,
       pingAccessTerminal,
       requestProviderOrder,
+      createServiceProvider,
       updateServiceProvider,
+      deleteServiceProvider,
       resetDemoData,
     }),
     [
@@ -2554,7 +2626,9 @@ export function KondoStoreProvider({ children }) {
       addAccessTerminal,
       pingAccessTerminal,
       requestProviderOrder,
+      createServiceProvider,
       updateServiceProvider,
+      deleteServiceProvider,
       resetDemoData,
     ]
   );

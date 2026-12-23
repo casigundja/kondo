@@ -3,7 +3,9 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
+  MessageCircle,
   Package,
   Plus,
   Printer,
@@ -19,6 +21,7 @@ import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 import { formatAngolaDateTime } from '../utils/angolaTime';
+import { downloadKondoExcel } from '../utils/kondoExcel';
 
 const DOC_CATEGORIES = ['Regulamento', 'Balancete', 'Ata', 'Contrato', 'Manual'];
 
@@ -59,6 +62,7 @@ export function CommunityHubView({ searchQuery = '' }) {
     closeAssembly,
     addDocument,
     deleteDocument,
+    sendWhatsAppAuto,
     notify,
   } = useKondoStore();
 
@@ -185,6 +189,71 @@ export function CommunityHubView({ searchQuery = '' }) {
       navigator.clipboard?.writeText(code);
     } catch {}
     notify?.(`Código PIN ${code} copiado para a área de transferência.`, 'info');
+  };
+
+  const handleNotifyParcelWhatsApp = async (parcel) => {
+    const matchedRes = residents.find(
+      (r) =>
+        r.id === parcel.resident_id ||
+        normalizeUnitClient(r.unit) === normalizeUnitClient(parcel.unit) ||
+        r.name === parcel.recipientName
+    );
+    const text = [
+      `Olá ${parcel.recipientName} (${parcel.unit} • ${activeCondo?.name || 'Condomínio'}).`,
+      `Chegou uma encomenda na portaria: *${parcel.description}* (${parcel.carrier || 'Portaria'}).`,
+      'Abra a aplicação *KONDO Morador* → Encomendas para consultar o seu código PIN de 6 dígitos e efetuar o levantamento.',
+    ].join('\n');
+    const dispatch = await sendWhatsAppAuto({
+      residentId: matchedRes?.id,
+      phone: matchedRes?.phone || '',
+      text,
+    });
+    if (!dispatch?.sent) {
+      const url = dispatch?.fallbackUrl || `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      notify?.(`WhatsApp aberto para avisar ${parcel.recipientName} sobre a encomenda.`, 'info');
+    }
+  };
+
+  const handleExportParcelsExcel = () => {
+    if (filteredParcels.length === 0) {
+      notify?.('Nenhuma encomenda para exportar no filtro atual.', 'info');
+      return;
+    }
+    const expWaiting = filteredParcels.filter((p) => p.status !== 'Entregue').length;
+    const expDelivered = filteredParcels.filter((p) => p.status === 'Entregue').length;
+    downloadKondoExcel({
+      filename: `kondo-encomendas-${String(activeCondo?.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Encomendas KONDO',
+      title: `Registo de Encomendas — ${activeCondo?.name || 'Condomínio'}`,
+      subtitle: `Filtro: ${parcelStatusFilter === 'waiting' ? 'Por levantar' : parcelStatusFilter === 'delivered' ? 'Entregues' : 'Todas'}`,
+      summary: [
+        { label: 'Encomendas Exportadas', value: filteredParcels.length, tone: 'navy' },
+        { label: 'Por Levantar', value: expWaiting, tone: 'warn' },
+        { label: 'Entregues', value: expDelivered, tone: 'ok' },
+      ],
+      columns: [
+        { header: 'Destinatário', bold: true, minWidth: 22, maxWidth: 28 },
+        { header: 'Fracção', bold: true, minWidth: 18, maxWidth: 24 },
+        { header: 'Descrição', minWidth: 26, maxWidth: 36 },
+        { header: 'Transportadora', minWidth: 18, maxWidth: 24 },
+        { header: 'Recepção (WAT)', align: 'center', minWidth: 18, maxWidth: 22 },
+        { header: 'Recebido por', minWidth: 18, maxWidth: 24 },
+        { header: 'Entrega (WAT)', align: 'center', minWidth: 18, maxWidth: 22 },
+        { header: 'Estado', align: 'center', minWidth: 18, maxWidth: 22 },
+      ],
+      rows: filteredParcels.map((p) => [
+        p.recipientName,
+        p.unit,
+        p.description,
+        p.carrier || '—',
+        p.createdAt ? formatAngolaDateTime(p.createdAt) : '—',
+        p.receivedBy || 'Portaria',
+        p.deliveredAt ? formatAngolaDateTime(p.deliveredAt) : '—',
+        { value: p.status, tone: p.status === 'Entregue' ? 'ok' : 'warn' },
+      ]),
+    });
+    notify?.(`${pluralize(filteredParcels.length, 'encomenda exportada', 'encomendas exportadas')} em Excel (.xlsx).`, 'info');
   };
 
   const handleDeliverParcel = async (parcelId) => {
@@ -359,12 +428,18 @@ export function CommunityHubView({ searchQuery = '' }) {
     <>
       <div className="ka-page-head">
         <div>
-          <h1>Encomendas, Assembleias &amp; Documentos — {activeCondo?.name}</h1>
+          <h1>Encomendas, Assembleias &amp; Documentos</h1>
           <p>
-            Entregas com código PIN na portaria, votações auditáveis em assembleia digital e transparência documental.
+            <strong>{activeCondo?.name}</strong> • Entregas com código PIN na portaria, votações auditáveis em assembleia digital e transparência documental.
           </p>
         </div>
         <div className="ka-actions-row">
+          {!isResident && effectiveSubTab === 'parcels' && (
+            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportParcelsExcel}>
+              <FileSpreadsheet size={15} />
+              Exportar Excel
+            </button>
+          )}
           {(isManager || isConcierge) && (
             <button
               type="button"
@@ -790,6 +865,15 @@ export function CommunityHubView({ searchQuery = '' }) {
                               onClick={() => handleDeliverParcel(p.id)}
                             >
                               Entregar
+                            </button>
+                            <button
+                              type="button"
+                              className="ka-btn ka-btn-sm ka-btn-outline"
+                              onClick={() => handleNotifyParcelWhatsApp(p)}
+                              title={`Avisar ${p.recipientName} pelo WhatsApp (sem expor PIN)`}
+                              aria-label={`Avisar ${p.recipientName} pelo WhatsApp`}
+                            >
+                              <MessageCircle size={12} />
                             </button>
                           </div>
                         ) : (

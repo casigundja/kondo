@@ -3918,10 +3918,49 @@ export function createKondoApiMiddleware({
         return;
       }
 
-      // 22b. Update Service Provider (TENANT_ADMIN only — prevents cross-condo tampering)
+      // 22a. Create Service Provider (SUPER_ADMIN / TENANT_ADMIN)
+      if (method === 'POST' && pathname === '/services') {
+        if (!isOrgAdminRole(session.role)) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode adicionar fornecedores ao catálogo.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.name?.trim() || !body.category?.trim() || !body.phone?.trim()) {
+          writeJson(res, 400, { error: 'Nome, categoria e telefone são obrigatórios.' });
+          return;
+        }
+        const ratingNum = Number(body.rating);
+        const safeRating = Number.isFinite(ratingNum) ? Math.min(5, Math.max(1, ratingNum)) : 4.8;
+        const created = await withRlsTransaction(session, async (client) => {
+          const ins = await client.query(
+            `INSERT INTO service_providers (
+               name, category, city, rating, response_sla, price_hint, verified, phone
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [
+              body.name.trim(),
+              body.category.trim(),
+              String(body.city || 'Luanda').trim(),
+              safeRating,
+              String(body.responseSla || '24 horas').trim(),
+              String(body.priceHint || 'Sob orçamento').trim(),
+              body.verified === false ? 0 : 1,
+              body.phone.trim(),
+            ]
+          );
+          await writeAuditLog(client, session, 'CREATE_SERVICE_PROVIDER', 'service_providers', ins.rows[0].id, {
+            name: ins.rows[0].name,
+          });
+          return mapProvider(ins.rows[0]);
+        }, pool);
+        writeJson(res, 201, { provider: created });
+        return;
+      }
+
+      // 22b. Update Service Provider (SUPER_ADMIN / TENANT_ADMIN)
       const srvUpdateMatch = pathname.match(/^\/services\/([^/]+)$/);
       if (method === 'PATCH' && srvUpdateMatch) {
-        if (session.role !== 'TENANT_ADMIN') {
+        if (!isOrgAdminRole(session.role)) {
           writeJson(res, 403, { error: 'Apenas o KONDO Admin pode editar o catálogo de fornecedores.' });
           return;
         }
@@ -3970,6 +4009,30 @@ export function createKondoApiMiddleware({
           return mapProvider(upd.rows[0]);
         }, pool);
         writeJson(res, 200, { provider: updated });
+        return;
+      }
+
+      // 22c. Delete Service Provider (SUPER_ADMIN / TENANT_ADMIN)
+      if (method === 'DELETE' && srvUpdateMatch) {
+        if (!isOrgAdminRole(session.role)) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode remover fornecedores do catálogo.' });
+          return;
+        }
+        const providerId = decodeURIComponent(srvUpdateMatch[1]);
+        const removed = await withRlsTransaction(session, async (client) => {
+          const exists = await client.query('SELECT * FROM service_providers WHERE id = $1', [providerId]);
+          if (exists.rows.length === 0) {
+            const err = new Error('Fornecedor não encontrado.');
+            err.statusCode = 404;
+            throw err;
+          }
+          await client.query('DELETE FROM service_providers WHERE id = $1', [providerId]);
+          await writeAuditLog(client, session, 'DELETE_SERVICE_PROVIDER', 'service_providers', providerId, {
+            name: exists.rows[0].name,
+          });
+          return { id: providerId, name: exists.rows[0].name };
+        }, pool);
+        writeJson(res, 200, { deleted: removed });
         return;
       }
 

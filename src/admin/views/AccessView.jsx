@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   LogIn,
   LogOut,
   Maximize2,
+  MessageCircle,
   Plus,
   QrCode,
   ScanLine,
@@ -18,6 +20,9 @@ import { QrScannerModal } from '../components/QrScannerModal';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 import { formatAngolaDateTime, formatAngolaTime } from '../utils/angolaTime';
+import { downloadKondoExcel } from '../utils/kondoExcel';
+
+const STATUS_TABS = ['Todos', 'No condomínio', 'Autorizado', 'Saída registada'];
 
 export function AccessView({ searchQuery, onOpenModal }) {
   const {
@@ -29,21 +34,35 @@ export function AccessView({ searchQuery, onOpenModal }) {
     notify,
   } = useKondoStore();
   const [selectedId, setSelectedId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('Todos');
+  const [typeFilter, setTypeFilter] = useState('Todos');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [zoomPass, setZoomPass] = useState(null);
   const [pingingId, setPingingId] = useState(null);
 
+  const statusCounts = useMemo(() => {
+    const map = { Todos: accessLogs.length, 'No condomínio': 0, Autorizado: 0, 'Saída registada': 0 };
+    accessLogs.forEach((a) => {
+      if (map[a.status] !== undefined) map[a.status] += 1;
+    });
+    return map;
+  }, [accessLogs]);
+
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
-    if (!q) return accessLogs;
-    return accessLogs.filter(
-      (a) =>
+    return accessLogs.filter((a) => {
+      if (statusFilter !== 'Todos' && a.status !== statusFilter) return false;
+      if (typeFilter !== 'Todos' && a.type !== typeFilter) return false;
+      if (!q) return true;
+      return (
         a.visitorName.toLowerCase().includes(q) ||
         a.unit.toLowerCase().includes(q) ||
         a.qrCode.toLowerCase().includes(q) ||
-        a.documentBi.toLowerCase().includes(q)
-    );
-  }, [accessLogs, searchQuery]);
+        a.documentBi.toLowerCase().includes(q) ||
+        String(a.authorizedBy || '').toLowerCase().includes(q)
+      );
+    });
+  }, [accessLogs, statusFilter, typeFilter, searchQuery]);
 
   const pagination = usePagination(filtered, { defaultPageSize: 6, pageSizeOptions: [6, 10, 20] });
 
@@ -86,6 +105,69 @@ export function AccessView({ searchQuery, onOpenModal }) {
     }
   };
 
+  const handleShareWhatsApp = (pass) => {
+    if (!pass) return;
+    const text = [
+      `Passe de Acesso *KONDO Access* — ${activeCondo?.name || 'Condomínio'}`,
+      `• Visitante: ${pass.visitorName} (${pass.type})`,
+      `• Destino: ${pass.unit}`,
+      `• Código QR: *${pass.qrCode}*`,
+      `• Autorizado por: ${pass.authorizedBy}`,
+      'Apresente este código na portaria para validação imediata.',
+    ].join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    notify?.(`WhatsApp aberto para partilhar o passe ${pass.qrCode}.`, 'info');
+  };
+
+  const handleExportExcel = () => {
+    if (filtered.length === 0) {
+      notify?.('Nenhum registo de portaria para exportar no filtro atual.', 'info');
+      return;
+    }
+    const insideCount = filtered.filter((a) => a.status === 'No condomínio').length;
+    const authCount = filtered.filter((a) => a.status === 'Autorizado').length;
+    const outCount = filtered.filter((a) => a.status === 'Saída registada').length;
+
+    downloadKondoExcel({
+      filename: `kondo-portaria-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Portaria KONDO',
+      title: `KONDO Access — Registo de Portaria (${activeCondo.name})`,
+      subtitle: `Estado: ${statusFilter}  •  Tipo: ${typeFilter}`,
+      summary: [
+        { label: 'Acessos Exportados', value: filtered.length, tone: 'navy' },
+        { label: 'No Condomínio', value: insideCount, tone: 'teal' },
+        { label: 'Autorizados', value: authCount, tone: 'mint' },
+        { label: 'Saídas Registadas', value: outCount, tone: 'ok' },
+      ],
+      columns: [
+        { header: 'Passe QR', align: 'center', bold: true, minWidth: 16, maxWidth: 20 },
+        { header: 'Visitante / Prestador', bold: true, minWidth: 24, maxWidth: 30 },
+        { header: 'Tipo', align: 'center', minWidth: 13, maxWidth: 16 },
+        { header: 'Documento BI', align: 'center', minWidth: 18, maxWidth: 22 },
+        { header: 'Destino / Fracção', minWidth: 20, maxWidth: 26 },
+        { header: 'Autorizado por', minWidth: 20, maxWidth: 26 },
+        { header: 'Portaria / Terminal', minWidth: 20, maxWidth: 26 },
+        { header: 'Entrada (WAT)', align: 'center', minWidth: 16, maxWidth: 20 },
+        { header: 'Saída (WAT)', align: 'center', minWidth: 16, maxWidth: 20 },
+        { header: 'Estado', align: 'center', minWidth: 16, maxWidth: 20 },
+      ],
+      rows: filtered.map((a) => [
+        a.qrCode,
+        a.visitorName,
+        a.type,
+        a.documentBi || '—',
+        a.unit,
+        a.authorizedBy || '—',
+        a.gate || 'Portaria Principal',
+        a.enteredAt ? formatAngolaDateTime(a.enteredAt) : a.status === 'No condomínio' ? a.time || '—' : '—',
+        a.exitedAt ? formatAngolaDateTime(a.exitedAt) : '—',
+        { value: a.status, tone: a.status === 'No condomínio' ? 'mint' : a.status === 'Autorizado' ? 'teal' : 'navy' },
+      ]),
+    });
+
+    notify?.(`${filtered.length} acesso(s) exportados em Excel (.xlsx).`, 'info');
+  };
+
   return (
     <>
       <div className="ka-page-head">
@@ -97,6 +179,10 @@ export function AccessView({ searchQuery, onOpenModal }) {
           </p>
         </div>
         <div className="ka-actions-row">
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
+            <FileSpreadsheet size={15} />
+            Exportar Excel
+          </button>
           <button type="button" className="ka-btn ka-btn-navy" onClick={() => setScannerOpen(true)}>
             <ScanLine size={16} />
             Ler QR na Guarita
@@ -142,12 +228,55 @@ export function AccessView({ searchQuery, onOpenModal }) {
 
       <div className="ka-grid-2">
         <section className="ka-card">
-          <div className="ka-card-head">
+          <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '10px' }}>
             <div>
               <div className="ka-card-title">Movimentação de Visitantes, Prestadores &amp; Entregas</div>
               <div className="ka-card-sub">Registo auditável em tempo real da guarita (Hora de Angola • WAT)</div>
             </div>
             <span className="ka-badge ka-badge-mint">{filtered.length} acessos</span>
+          </div>
+
+          <div
+            style={{
+              padding: '10px 18px',
+              borderBottom: '1px solid var(--kondo-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div className="ka-tabs" role="tablist" style={{ marginBottom: 0 }}>
+              {STATUS_TABS.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`ka-tab${statusFilter === st ? ' active' : ''}`}
+                  onClick={() => {
+                    setStatusFilter(st);
+                    pagination.setPage(1);
+                  }}
+                >
+                  {st} ({statusCounts[st] || 0})
+                </button>
+              ))}
+            </div>
+            <select
+              className="ka-select"
+              style={{ height: '34px', fontSize: '12px', minWidth: '140px' }}
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                pagination.setPage(1);
+              }}
+              aria-label="Filtrar acessos por tipo"
+            >
+              <option value="Todos">Tipo: Todos</option>
+              <option value="Visitante">Visitantes</option>
+              <option value="Prestador">Prestadores</option>
+              <option value="Entrega">Entregas</option>
+            </select>
           </div>
 
           <div className="ka-table-wrap">
@@ -228,7 +357,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
-                      Nenhum acesso encontrado para a pesquisa aplicada.
+                      Nenhum acesso encontrado para os filtros aplicados.
                     </td>
                   </tr>
                 )}
@@ -295,7 +424,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                         }}
                         onClick={() => setZoomPass(activePass)}
                       >
-                        <Maximize2 size={12} /> Ampliar QR
+                        <Maximize2 size={12} /> Ampliar
                       </button>
                       <button
                         type="button"
@@ -307,7 +436,20 @@ export function AccessView({ searchQuery, onOpenModal }) {
                         }}
                         onClick={() => handleDownloadQr(activePass)}
                       >
-                        <Download size={12} /> Baixar PNG
+                        <Download size={12} /> PNG
+                      </button>
+                      <button
+                        type="button"
+                        className="ka-btn ka-btn-sm"
+                        style={{
+                          background: 'rgba(255,255,255,0.12)',
+                          color: '#FFFFFF',
+                          borderColor: 'rgba(255,255,255,0.22)',
+                        }}
+                        onClick={() => handleShareWhatsApp(activePass)}
+                        title="Enviar passe por WhatsApp"
+                      >
+                        <MessageCircle size={12} /> WhatsApp
                       </button>
                     </div>
                   </div>
@@ -400,7 +542,7 @@ export function AccessView({ searchQuery, onOpenModal }) {
                 </div>
               </>
             ) : (
-              <p style={{ color: '#637792', fontSize: '13px' }}>Sem passes ativos neste condomínio.</p>
+              <p style={{ color: '#637792', fontSize: '13px' }}>Sem passes ativos neste filtro.</p>
             )}
           </div>
         </section>
