@@ -11,6 +11,7 @@ export function AdminModals({ modalType, onClose }) {
   const {
     activeOrg,
     orgCondominiums,
+    activeOrgCondominiums,
     activeCondo,
     activeRole,
     roleConfig,
@@ -49,16 +50,20 @@ export function AdminModals({ modalType, onClose }) {
   if (!modalType) return null;
 
   const isResident = activeRole === 'RESIDENT_OWNER';
+  const isConcierge = activeRole === 'STAFF_CONCIERGE';
+  const condoMods = activeCondo?.modules || {};
 
-  // Enforce RBAC permission boundary on modal actions
+  // Enforce RBAC permission boundary + active condo module switches on modal actions
   const modalAllowed =
     (modalType === 'condo' && roleConfig.canCreateCondo) ||
     (modalType === 'team_user' && Boolean(roleConfig.canManageTeam)) ||
     (modalType === 'resident' && roleConfig.canManageBiometrics) ||
-    (modalType === 'invoice' && (activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER')) ||
+    (modalType === 'invoice' &&
+      (activeRole === 'SUPER_ADMIN' || activeRole === 'TENANT_ADMIN' || activeRole === 'CONDO_MANAGER') &&
+      condoMods.pay !== false) ||
     (modalType === 'announcement' && roleConfig.canCreateAnnouncement) ||
-    modalType === 'access' ||
-    modalType === 'reservation' ||
+    (modalType === 'access' && condoMods.access !== false) ||
+    (modalType === 'reservation' && !isConcierge && condoMods.reservations !== false) ||
     modalType === 'ticket';
 
   if (!modalAllowed) return null;
@@ -110,7 +115,7 @@ export function AdminModals({ modalType, onClose }) {
           condominiumId:
             targetRole === 'TENANT_ADMIN'
               ? null
-              : form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id,
+              : form.condominiumId || activeCondo?.id || activeOrgCondominiums[0]?.id,
           setAsPrimarySyndic: form.setAsPrimarySyndic !== false,
         });
       } else if (modalType === 'resident') {
@@ -370,10 +375,10 @@ export function AdminModals({ modalType, onClose }) {
                     <label>Condomínio Vinculado *</label>
                     <select
                       className="ka-select"
-                      value={form.condominiumId || activeCondo?.id || orgCondominiums[0]?.id || ''}
+                      value={form.condominiumId || activeCondo?.id || activeOrgCondominiums[0]?.id || ''}
                       onChange={(e) => set('condominiumId', e.target.value)}
                     >
-                      {orgCondominiums.map((c) => (
+                      {(activeOrgCondominiums.length > 0 ? activeOrgCondominiums : orgCondominiums).map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>

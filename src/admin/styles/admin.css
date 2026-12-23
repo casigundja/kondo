@@ -3224,3 +3224,86 @@
     color: var(--kondo-mint);
   }
 }
+
+/* ── Hardening Dark Mode, Resident Alert Cards, Focus & Mobile UX ─────────── */
+.ka-resident-alert-warn {
+  border-color: #F3D299;
+  background: #FFFCF5;
+}
+
+.ka-resident-alert-teal {
+  border-color: #B8E5DD;
+  background: #F3FBF9;
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-resident-alert-warn {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.10);
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-resident-alert-teal {
+  border-color: rgba(66, 184, 165, 0.35);
+  background: rgba(22, 124, 128, 0.14);
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-pagination {
+  background: var(--kondo-bg-surface);
+  border-top-color: var(--kondo-border);
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-search:focus-within {
+  background: #10243C;
+  border-color: #42B8A5;
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-chart-insp-month {
+  background: #10243C;
+  color: #F1F6FC;
+  border-color: var(--kondo-border);
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-qr-timeline-cell {
+  background: #10243C;
+  border-color: var(--kondo-border);
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-qr-timeline-cell span {
+  color: #98AFC9;
+}
+
+.ka-app[data-kondo-theme="dark"] .ka-qr-timeline-cell strong {
+  color: #F1F6FC;
+}
+
+/* Contraste WCAG AA na sidebar Navy */
+.ka-nav-title {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ka-sw-label {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Anel de foco acessível por teclado */
+.ka-btn:focus-visible,
+.ka-nav-btn:focus-visible,
+.ka-tab:focus-visible,
+.ka-theme-btn:focus-visible,
+.ka-notif-btn:focus-visible,
+.ka-menu-toggle:focus-visible,
+.ka-user-logout:focus-visible,
+.ka-bottom-tab:focus-visible,
+.ka-modal-close:focus-visible,
+.ka-chart-col:focus-visible {
+  outline: 2px solid #42B8A5;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .ka-user-logout span {
+    display: none;
+  }
+  .ka-user-logout {
+    padding: 6px 8px;
+  }
+}

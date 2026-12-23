@@ -19,6 +19,7 @@ const MONTH_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set',
 function buildRealMonthlySeries(invoices) {
   const byMonth = new Map();
   for (const inv of invoices) {
+    if (inv.status === 'Cancelado') continue;
     const key = String(inv.dueDate || '').slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(key)) continue;
     const cur = byMonth.get(key) || { key, billed: 0, collected: 0 };
@@ -52,14 +53,17 @@ export function DashboardView({ onNavigate, onOpenModal }) {
     switchCondominium,
   } = useKondoStore();
 
-  const paidTotal = invoices
+  const activeInvoices = invoices.filter((i) => i.status !== 'Cancelado');
+  const paidTotal = activeInvoices
     .filter((i) => i.status === 'Pago')
     .reduce((sum, i) => sum + i.amountKz, 0);
-  const overdueTotal = invoices
+  const overdueTotal = activeInvoices
     .filter((i) => i.status === 'Em atraso')
     .reduce((sum, i) => sum + i.amountKz, 0);
-  const totalBilled = invoices.reduce((sum, i) => sum + i.amountKz, 0) || 1;
+  const totalBilled = activeInvoices.reduce((sum, i) => sum + i.amountKz, 0) || 1;
   const collectionRate = Math.round((paidTotal / totalBilled) * 100);
+  const payEnabled = activeCondo?.modules?.pay !== false;
+  const accessEnabled = activeCondo?.modules?.access !== false;
   const occupancyRate = activeCondo
     ? Math.round((activeCondo.occupiedUnits / Math.max(1, activeCondo.totalUnits)) * 100)
     : 0;
@@ -105,11 +109,13 @@ export function DashboardView({ onNavigate, onOpenModal }) {
           </p>
         </div>
         <div className="ka-actions-row">
-          <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('access')}>
-            <KeyRound size={15} />
-            Gerar Passe QR
-          </button>
-          {roleConfig.canEmitBatchBilling ? (
+          {accessEnabled && (
+            <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('access')}>
+              <KeyRound size={15} />
+              Gerar Passe QR
+            </button>
+          )}
+          {roleConfig.canEmitBatchBilling && payEnabled ? (
             <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('invoice')}>
               <Plus size={15} />
               Nova Cobrança Kz
@@ -126,13 +132,13 @@ export function DashboardView({ onNavigate, onOpenModal }) {
       {/* 4 Executive KPIs */}
       <div className="ka-kpi-grid">
         <KpiCard
-          label="Receita KONDO Pay (Mês)"
+          label="Receita KONDO Pay (Total)"
           value={formatKz(paidTotal)}
           icon={<CreditCard />}
           tone="teal"
           badge={`${collectionRate}% cobrado`}
           badgeTone="ok"
-          meta="Multicaixa Express"
+          meta="Multicaixa Express (excl. canceladas)"
         />
 
         <KpiCard
@@ -148,9 +154,9 @@ export function DashboardView({ onNavigate, onOpenModal }) {
           value={formatKz(overdueTotal)}
           icon={<AlertTriangle />}
           tone="danger"
-          meta={`${invoices.filter((i) => i.status === 'Em atraso').length} quotas vencidas`}
-          actionLabel="Cobrar →"
-          onAction={() => onNavigate('finance')}
+          meta={`${activeInvoices.filter((i) => i.status === 'Em atraso').length} quotas vencidas`}
+          actionLabel={payEnabled ? 'Cobrar →' : undefined}
+          onAction={payEnabled ? () => onNavigate('finance') : undefined}
         />
 
         <KpiCard
@@ -389,9 +395,11 @@ export function DashboardView({ onNavigate, onOpenModal }) {
               <div className="ka-card-title">Acessos Recentes — KONDO Access</div>
               <div className="ka-card-sub">Registos sincronizados da portaria biométrica e Passes QR</div>
             </div>
-            <button type="button" className="ka-btn ka-btn-sm ka-btn-outline" onClick={() => onNavigate('access')}>
-              Abrir Portaria
-            </button>
+            {accessEnabled && (
+              <button type="button" className="ka-btn ka-btn-sm ka-btn-outline" onClick={() => onNavigate('access')}>
+                Abrir Portaria
+              </button>
+            )}
           </div>
           <div className="ka-table-wrap">
             <table className="ka-table">

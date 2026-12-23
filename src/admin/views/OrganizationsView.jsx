@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Building2,
@@ -57,6 +57,18 @@ export function OrganizationsView({ searchQuery, onNavigate }) {
   const [editForm, setEditForm] = useState({});
   const [editErr, setEditErr] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (!createOpen && !editTarget) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !creating && !savingEdit) {
+        if (createOpen) setCreateOpen(false);
+        if (editTarget) setEditTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [createOpen, editTarget, creating, savingEdit]);
 
   const enrichedOrgs = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
@@ -300,7 +312,10 @@ export function OrganizationsView({ searchQuery, onNavigate }) {
           totalPages={pagination.totalPages}
           pageSize={pagination.pageSize}
           totalItems={pagination.totalItems}
+          startIndex={pagination.startIndex}
+          endIndex={pagination.endIndex}
           pageSizeOptions={pagination.pageSizeOptions}
+          itemLabel="administradoras"
           onPageChange={pagination.setPage}
           onPageSizeChange={pagination.setPageSize}
         />
@@ -308,7 +323,13 @@ export function OrganizationsView({ searchQuery, onNavigate }) {
 
       {/* Modal: Criar Nova Administradora (Tenant) + 1º Condomínio + 1º Admin */}
       {createOpen && (
-        <div className="ka-modal-backdrop" onClick={() => setCreateOpen(false)}>
+        <div
+          className="ka-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registar Nova Administradora"
+          onClick={() => !creating && setCreateOpen(false)}
+        >
           <div className="ka-modal" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
             <div className="ka-modal-head">
               <h2>Registar Nova Administradora (Tenant)</h2>
@@ -469,7 +490,13 @@ export function OrganizationsView({ searchQuery, onNavigate }) {
 
       {/* Modal: Editar Administradora */}
       {editTarget && (
-        <div className="ka-modal-backdrop" onClick={() => setEditTarget(null)}>
+        <div
+          className="ka-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Editar Administradora"
+          onClick={() => !savingEdit && setEditTarget(null)}
+        >
           <div className="ka-modal" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div className="ka-modal-head">
               <h2>Editar Administradora</h2>

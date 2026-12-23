@@ -176,6 +176,7 @@ CREATE TABLE IF NOT EXISTS service_providers (
   id TEXT PRIMARY KEY DEFAULT (
     lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
   ),
+  organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   category TEXT NOT NULL,
   city TEXT NOT NULL,
@@ -334,3 +335,12 @@ CREATE INDEX IF NOT EXISTS idx_access_resident ON access_logs(resident_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_resident ON reservations(resident_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_resident ON tickets(resident_id);
 CREATE INDEX IF NOT EXISTS idx_parcels_resident ON parcels(resident_id);
+CREATE INDEX IF NOT EXISTS idx_providers_org ON service_providers(organization_id);
+CREATE INDEX IF NOT EXISTS idx_payment_tx_extref ON payment_transactions(external_reference);
+CREATE INDEX IF NOT EXISTS idx_payment_tx_invoice ON payment_transactions(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_payment_tx_scope ON payment_transactions(organization_id, condominium_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_access_terminals_scope ON access_terminals(organization_id, condominium_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_ref ON invoices(multicaixa_reference);
+CREATE INDEX IF NOT EXISTS idx_invoices_scope_due ON invoices(organization_id, condominium_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_audit_condo ON audit_logs(condominium_id);
+CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs(actor_user_id);

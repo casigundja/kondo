@@ -85,10 +85,16 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   const [selectedPassId, setSelectedPassId] = useState(null);
   const [communityTab, setCommunityTab] = useState('reservations');
+  const payEnabled = activeCondo?.modules?.pay !== false;
+  const accessEnabled = activeCondo?.modules?.access !== false;
+  const servicesEnabled = activeCondo?.modules?.services !== false;
   const reservationsEnabled = activeCondo?.modules?.reservations !== false;
   const assembliesEnabled = activeCondo?.modules?.assemblies !== false;
   const effectiveCommunityTab =
-    !reservationsEnabled && communityTab === 'reservations' ? 'announcements' : communityTab;
+    (!reservationsEnabled && communityTab === 'reservations') ||
+    (!servicesEnabled && communityTab === 'services')
+      ? 'announcements'
+      : communityTab;
   const [payStatusFilter, setPayStatusFilter] = useState('all'); // 'all' | 'open' | 'overdue' | 'paid'
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [payMethod, setPayMethod] = useState('Multicaixa Express');
@@ -249,8 +255,9 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
       notify('Ative pop-ups no navegador para abrir o extrato imprimível.', 'info');
       return;
     }
+    win.opener = null;
     const safe = (v) =>
-      String(v || '').replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+      String(v || '').replace(/[<>&"']/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
     const rowsHtml = myInvoices
       .map((inv) => {
         const eff = getEffectiveInvoiceStatus(inv, todayAngolaIso);
@@ -340,7 +347,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
       notify('Ative pop-ups no navegador para abrir o recibo imprimível.', 'info');
       return;
     }
-    const safe = (v) => String(v || '').replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+    win.opener = null;
+    const safe = (v) => String(v || '').replace(/[<>&"']/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
     win.document.write(`<!doctype html><html lang="pt-AO"><head><meta charset="utf-8" /><title>Recibo KONDO Pay — ${safe(inv.reference)}</title>
       <style>body{font-family:Manrope,system-ui,sans-serif;color:#142B4A;padding:36px;max-width:600px;margin:0 auto}
       .top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #167C80;padding-bottom:16px;margin-bottom:24px}
@@ -389,23 +397,27 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </div>
 
             <div className="ka-resident-hero-actions">
-              <button
-                type="button"
-                className="ka-btn ka-btn-mint"
-                onClick={() => onNavigate('resident_pay')}
-              >
-                <CreditCard size={15} />
-                Pagar Quota Multicaixa
-              </button>
-              <button
-                type="button"
-                className="ka-btn"
-                style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.24)' }}
-                onClick={() => onOpenModal('access')}
-              >
-                <KeyRound size={15} />
-                Convidar Visitante (QR)
-              </button>
+              {payEnabled && (
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-mint"
+                  onClick={() => onNavigate('resident_pay')}
+                >
+                  <CreditCard size={15} />
+                  Pagar Quota Multicaixa
+                </button>
+              )}
+              {accessEnabled && (
+                <button
+                  type="button"
+                  className="ka-btn"
+                  style={{ background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.24)' }}
+                  onClick={() => onOpenModal('access')}
+                >
+                  <KeyRound size={15} />
+                  Convidar Visitante (QR)
+                </button>
+              )}
               {reservationsEnabled && (
                 <button
                   type="button"
@@ -422,31 +434,35 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
           {/* 3 Personal Unit KPIs */}
           <div className="ka-kpi-grid ka-kpi-grid-3">
-            <KpiCard
-              label="Minhas Quotas em Aberto"
-              value={formatKz(openBalanceKz)}
-              icon={<CreditCard />}
-              tone={overdueCount > 0 ? 'danger' : openBalanceKz > 0 ? 'warn' : 'ok'}
-              badge={overdueCount > 0 ? pluralize(overdueCount, 'em atraso', 'em atraso') : undefined}
-              badgeTone={overdueCount > 0 ? 'err' : undefined}
-              meta={
-                unpaidInvoices.length > 0
-                  ? `${pluralize(unpaidInvoices.length, 'referência por pagar', 'referências por pagar')}`
-                  : 'Todas as quotas em dia'
-              }
-              actionLabel="Abrir KONDO Pay →"
-              onAction={() => onNavigate('resident_pay')}
-            />
+            {payEnabled && (
+              <KpiCard
+                label="Minhas Quotas em Aberto"
+                value={formatKz(openBalanceKz)}
+                icon={<CreditCard />}
+                tone={overdueCount > 0 ? 'danger' : openBalanceKz > 0 ? 'warn' : 'ok'}
+                badge={overdueCount > 0 ? pluralize(overdueCount, 'em atraso', 'em atraso') : undefined}
+                badgeTone={overdueCount > 0 ? 'err' : undefined}
+                meta={
+                  unpaidInvoices.length > 0
+                    ? `${pluralize(unpaidInvoices.length, 'referência por pagar', 'referências por pagar')}`
+                    : 'Todas as quotas em dia'
+                }
+                actionLabel="Abrir KONDO Pay →"
+                onAction={() => onNavigate('resident_pay')}
+              />
+            )}
 
-            <KpiCard
-              label="Meus Passes QR (Visitas)"
-              value={pluralize(activePassesCount, 'ativo', 'ativos')}
-              icon={<QrCode />}
-              tone="teal"
-              meta={`${pluralize(myPasses.length, 'registo', 'registos')} na minha fracção`}
-              actionLabel="Gerir Passes →"
-              onAction={() => onNavigate('resident_access')}
-            />
+            {accessEnabled && (
+              <KpiCard
+                label="Meus Passes QR (Visitas)"
+                value={pluralize(activePassesCount, 'ativo', 'ativos')}
+                icon={<QrCode />}
+                tone="teal"
+                meta={`${pluralize(myPasses.length, 'registo', 'registos')} na minha fracção`}
+                actionLabel="Gerir Passes →"
+                onAction={() => onNavigate('resident_access')}
+              />
+            )}
 
             <KpiCard
               label="Reservas & Comunicados"
@@ -466,16 +482,13 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 display: 'grid',
                 gridTemplateColumns:
                   myWaitingParcels.length > 0 && openAssemblies.length > 0
-                    ? 'repeat(auto-fit, minmax(300px, 1fr))'
+                    ? 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))'
                     : '1fr',
                 gap: '14px',
               }}
             >
               {myWaitingParcels.length > 0 && (
-                <section
-                  className="ka-card"
-                  style={{ borderColor: '#F3D299', background: '#FFFCF5' }}
-                >
+                <section className="ka-card ka-resident-alert-warn">
                   <div
                     className="ka-card-body"
                     style={{
@@ -548,10 +561,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               )}
 
               {openAssemblies.length > 0 && (
-                <section
-                  className="ka-card"
-                  style={{ borderColor: '#B8E5DD', background: '#F3FBF9' }}
-                >
+                <section className="ka-card ka-resident-alert-teal">
                   <div
                     className="ka-card-body"
                     style={{

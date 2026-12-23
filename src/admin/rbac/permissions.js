@@ -67,7 +67,10 @@ export function canPerformAction(roleId, action, context = {}) {
       return roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
     case 'refund_invoice':
       return cfg.canRefundInvoice;
-    case 'pay_invoice': {
+    case 'pay_invoice':
+      // Apenas Admin/Síndico conciliam faturas diretamente; moradores submetem via EMIS GPO / comprovativo
+      return roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER';
+    case 'submit_payment_proof': {
       if (roleId === 'SUPER_ADMIN' || roleId === 'TENANT_ADMIN' || roleId === 'CONDO_MANAGER') return true;
       if (roleId === 'RESIDENT_OWNER') {
         const { invoice, activeResident } = context;
@@ -144,7 +147,8 @@ export function reconcileResidentsFinancialStatus(residents = [], invoices = [],
     );
 
     if (unitInvoices.length === 0) {
-      return res;
+      if (res.financialStatus === 'Em dia') return res;
+      return { ...res, financialStatus: 'Em dia' };
     }
 
     const isOverdue = (inv) => resolveEffectiveInvoiceStatus(inv, todayIso) === 'Em atraso';

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { normalizeSqlForSqlite } from '../server/d1Client.js';
-import { parseAnimatableKpi } from '../src/admin/hooks/useAnimatedValue.js';
-import { getPaginationRange } from '../src/admin/hooks/usePagination.js';
+import { getPaginationRange, parseAnimatableKpi } from '../src/admin/utils/uiHelpers.js';
 import worker, { withSecurityHeaders } from '../worker/index.js';
 
 describe('Normalizador SQL D1/SQLite & Helpers de UI KONDO', () => {

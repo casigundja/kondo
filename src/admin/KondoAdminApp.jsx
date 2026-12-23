@@ -136,21 +136,18 @@ export function KondoAdminApp({ onLogout }) {
   };
 
   return (
-    <>
-      <AdminShell
-        activeTab={activeTab}
-        setActiveTab={setSelectedTab}
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        onOpenModal={openModal}
-        onLogout={onLogout}
-        theme={panelTheme}
-        onToggleTheme={togglePanelTheme}
-      >
-        {renderContent()}
-      </AdminShell>
-
-      <AdminModals modalType={modalType} onClose={closeModal} />
-    </>
+    <AdminShell
+      activeTab={activeTab}
+      setActiveTab={setSelectedTab}
+      searchQuery={searchQuery}
+      setSearchQuery={setSearchQuery}
+      onOpenModal={openModal}
+      onLogout={onLogout}
+      theme={panelTheme}
+      onToggleTheme={togglePanelTheme}
+      modalOverlay={<AdminModals modalType={modalType} onClose={closeModal} />}
+    >
+      {renderContent()}
+    </AdminShell>
   );
 }

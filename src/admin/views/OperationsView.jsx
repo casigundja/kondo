@@ -44,6 +44,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
     notify,
   } = useKondoStore();
 
+  const isConcierge = activeRole === 'STAFF_CONCIERGE';
   const canDeleteTicket =
     activeRole === 'SUPER_ADMIN' ||
     activeRole === 'TENANT_ADMIN' ||
@@ -226,7 +227,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
     <>
       <div className="ka-page-head">
         <div>
-          <h1>KONDO Síndico — Gestão Operacional</h1>
+          <h1>{isConcierge ? 'KONDO Access — Ocorrências & Reservas' : 'KONDO Síndico — Gestão Operacional'}</h1>
           <p>
             Manutenções preventivas, reservas de áreas comuns e comunicados oficiais de{' '}
             <strong>{activeCondo.name}</strong>.
@@ -466,7 +467,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
                             <Check size={12} /> Concluir
                           </button>
                         )}
-                        {t.status === 'Concluída' && (
+                        {t.status === 'Concluída' && !isConcierge && (
                           <button
                             type="button"
                             className="ka-btn ka-btn-sm ka-btn-outline"

@@ -385,11 +385,12 @@ export function CommunityHubView({ searchQuery = '' }) {
       })
       .join('');
 
-    const w = window.open('', '_blank', 'noopener,noreferrer,width=780,height=680');
+    const w = window.open('', '_blank', 'width=780,height=680');
     if (!w) {
       notify?.('Permita janelas pop-up no navegador para imprimir a ata.', 'info');
       return;
     }
+    w.opener = null;
     w.document.write(`<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8" /><title>Ata — ${escapeHtml(asm.title)}</title>
 <style>

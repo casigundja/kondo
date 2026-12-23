@@ -639,12 +639,15 @@
   cursor: not-allowed;
 }
 
-/* Mobile Sheet */
-@media (max-width: 600px) {
+/* Mobile & Tablet Sheet (alinhado com .ka-bottom-bar em <= 920px) */
+@media (max-width: 920px) {
   .kc-root {
     right: 14px;
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+@media (max-width: 600px) {
   .kc-win,
   .kc-win.expanded {
     position: fixed;

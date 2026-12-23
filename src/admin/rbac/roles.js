@@ -36,7 +36,8 @@ export const KONDO_ROLES = {
     badgeColor: '#142B4A',
     accentColor: '#42B8A5',
     description: 'Visão multiempresa completa: gere carteiras, cria condomínios, ativa módulos e controla finanças globais.',
-    canSwitchOrg: true,
+    canManageTenants: false,
+    canSwitchOrg: false,
     canSwitchCondo: true,
     canCreateCondo: true,
     canToggleModules: true,
@@ -122,6 +123,31 @@ export const KONDO_ROLES = {
   },
 };
 
+const UNKNOWN_ROLE_CONFIG = Object.freeze({
+  id: 'UNKNOWN',
+  product: 'KONDO',
+  label: 'Perfil Desconhecido',
+  shortLabel: 'Sem Acesso',
+  badgeColor: '#637792',
+  accentColor: '#637792',
+  description: 'Perfil sem permissões atribuídas (fail-closed).',
+  canManageTenants: false,
+  canSwitchOrg: false,
+  canSwitchCondo: false,
+  canCreateCondo: false,
+  canToggleModules: false,
+  canManageTeam: false,
+  canViewAudit: false,
+  canEmitBatchBilling: false,
+  canRefundInvoice: false,
+  canApproveReservations: false,
+  canCreateAnnouncement: false,
+  canManageBiometrics: false,
+  canOperateGate: false,
+  defaultTab: '',
+  allowedTabs: [],
+});
+
 export function getRoleConfig(roleId) {
-  return KONDO_ROLES[roleId] || KONDO_ROLES.TENANT_ADMIN;
+  return KONDO_ROLES[roleId] || UNKNOWN_ROLE_CONFIG;
 }

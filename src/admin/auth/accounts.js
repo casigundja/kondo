@@ -135,6 +135,13 @@ export const SYSTEM_ACCOUNTS = [
 ];
 
 export const ROLE_PERMISSION_TAGS = {
+  SUPER_ADMIN: [
+    'Gestão Global de Administradoras',
+    'Solicitações & Leads GundjaTech',
+    'Carteira Multi-Condomínio & Módulos',
+    'KONDO Pay, Access, Síndico & Services',
+    'Auditoria Global Cloudflare D1',
+  ],
   TENANT_ADMIN: [
     'Carteira Multi-Condomínio',
     'Criar Condomínios & Módulos',

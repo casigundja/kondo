@@ -10,8 +10,19 @@ const NATIVE_APP_ORIGINS = new Set([
   'capacitor://localhost',
   'ionic://localhost',
   'https://localhost',
-  'http://localhost',
 ]);
+
+const DEFAULT_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https:",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
 
 function getAllowedCorsOrigin(request, env = {}) {
   const origin = request?.headers?.get?.('origin') || '';
@@ -34,6 +45,12 @@ export function withSecurityHeaders(response, requestUrl = '', corsOrigin = '') 
   if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!headers.has('Permissions-Policy')) {
     headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  }
+  if (!headers.has('Cross-Origin-Opener-Policy')) {
+    headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  }
+  if (!headers.has('Content-Security-Policy')) {
+    headers.set('Content-Security-Policy', DEFAULT_CSP);
   }
   if (String(requestUrl).startsWith('https://') && !headers.has('Strict-Transport-Security')) {
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -165,6 +182,18 @@ export default {
         loginRateLimitStore: LOGIN_RATE_LIMIT_STORE,
       });
       return invokeNodeMiddleware(apiMiddleware, request, stripped, corsOrigin);
+    }
+
+    // 2b. Qualquer rota /api/* inexistente devolve 404 JSON (nunca HTML SPA 200)
+    if (pathname.startsWith('/api/')) {
+      return withSecurityHeaders(
+        new Response(JSON.stringify({ error: 'Endpoint de API não encontrado.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        }),
+        request.url,
+        corsOrigin
+      );
     }
 
     // 3. Static Assets + SPA fallback (/, /login, /admin)

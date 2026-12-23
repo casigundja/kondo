@@ -183,10 +183,13 @@ export function createKondoAiMiddleware({
         }));
 
         const upstream = await fetchImpl(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': geminiKey,
+            },
             signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
             body: JSON.stringify({
               system_instruction: { parts: [{ text: systemPrompt }] },

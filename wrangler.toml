@@ -17,3 +17,6 @@ database_id = "7f70caf7-b529-4029-9e1f-22700e4af8d9"
 
 [ai]
 binding = "AI"
+
+[observability]
+enabled = true

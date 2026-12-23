@@ -50,8 +50,14 @@ export function createD1Client(d1Binding) {
 export function getWorkerConfig(env = {}) {
   const procEnv = typeof process !== 'undefined' && process.env ? process.env : {};
   const merged = { ...procEnv, ...env };
+  const hasD1Binding = Boolean(env && env.DB);
+  const allowDevFallback = merged.ALLOW_INSECURE_DEV_SECRET === '1' || !hasD1Binding;
+  const rawSecret = String(merged.KONDO_SESSION_SECRET || '').trim();
+  if (!allowDevFallback && rawSecret.length < 24) {
+    throw new Error('KONDO_SESSION_SECRET não configurado no Cloudflare Worker (mín. 24 caracteres).');
+  }
   return {
-    sessionSecret: merged.KONDO_SESSION_SECRET || 'kondo_fallback_dev_secret_change_me',
+    sessionSecret: rawSecret || 'kondo_fallback_dev_secret_change_me',
     geminiApiKey: merged.GEMINI_API_KEY || '',
     openaiApiKey: merged.OPENAI_API_KEY || '',
   };

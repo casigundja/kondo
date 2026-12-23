@@ -64,6 +64,8 @@ export function ServicesView({ searchQuery, onNavigate }) {
   } = useKondoStore();
   const [catFilter, setCatFilter] = useState('Todos');
   const canManageCatalog = activeRole === 'SUPER_ADMIN' || activeRole === 'TENANT_ADMIN';
+  const canEditProvider = (provider) =>
+    activeRole === 'SUPER_ADMIN' || (activeRole === 'TENANT_ADMIN' && !provider.isGlobal);
 
   // Solicitação de serviço
   const [selectedProvider, setSelectedProvider] = useState(null);
@@ -395,7 +397,7 @@ export function ServicesView({ searchQuery, onNavigate }) {
                   >
                     <Send size={14} /> Solicitar Serviço
                   </button>
-                  {canManageCatalog && (
+                  {canEditProvider(p) && (
                     <>
                       <button
                         type="button"

@@ -1471,7 +1471,7 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
 
     const resLogin = mockRes();
     await mw(
-      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@kondo.co.ao', password: 'kondo123' } }),
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'nadia.tchissola@gmail.com', password: 'kondo123' } }),
       resLogin
     );
     assert.equal(resLogin.statusCode, 200);

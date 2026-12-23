@@ -4,8 +4,11 @@ import { canPerformAction, getEffectiveAllowedTabs } from '../src/admin/rbac/per
 import { KONDO_ROLES, getRoleConfig } from '../src/admin/rbac/roles.js';
 
 describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
-  it('garante que apenas TENANT_ADMIN acede à carteira multi-condomínio e troca de tenant', () => {
-    assert.equal(canPerformAction('TENANT_ADMIN', 'switch_org'), true);
+  it('garante isolamento de tenant: apenas SUPER_ADMIN troca de organização e TENANT_ADMIN gere a sua carteira', () => {
+    assert.equal(canPerformAction('SUPER_ADMIN', 'manage_tenants'), true);
+    assert.equal(canPerformAction('SUPER_ADMIN', 'switch_org'), true);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'manage_tenants'), false);
+    assert.equal(canPerformAction('TENANT_ADMIN', 'switch_org'), false);
     assert.equal(canPerformAction('TENANT_ADMIN', 'switch_condo'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'create_condo'), true);
     assert.equal(canPerformAction('TENANT_ADMIN', 'edit_condo'), true);
@@ -38,20 +41,28 @@ describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
     }
   });
 
-  it('permite ao Morador pagar APENAS faturas da sua própria fracção', () => {
+  it('impede o Morador de conciliar faturas diretamente (pay_invoice), permitindo apenas submeter comprovativo da própria fracção', () => {
     const activeResident = { id: 'res_01', name: 'Nádia Tchissola', unit: 'Bloco A • Apt 204' };
     const ownInvoice = { id: 'inv_106', unit: 'Bloco A • Apt 204', residentName: 'Nádia Tchissola' };
     const neighborInvoice = { id: 'inv_103', unit: 'Bloco C • Vivenda 12', residentName: 'Patrícia Van-Dúnem' };
 
     assert.equal(
       canPerformAction('RESIDENT_OWNER', 'pay_invoice', { invoice: ownInvoice, activeResident }),
+      false
+    );
+    assert.equal(
+      canPerformAction('RESIDENT_OWNER', 'submit_payment_proof', { invoice: ownInvoice, activeResident }),
       true
     );
     assert.equal(
-      canPerformAction('RESIDENT_OWNER', 'pay_invoice', { invoice: neighborInvoice, activeResident }),
+      canPerformAction('RESIDENT_OWNER', 'submit_payment_proof', { invoice: neighborInvoice, activeResident }),
       false
     );
     assert.equal(canPerformAction('STAFF_CONCIERGE', 'pay_invoice', { invoice: ownInvoice, activeResident }), false);
+    assert.equal(
+      canPerformAction('STAFF_CONCIERGE', 'submit_payment_proof', { invoice: ownInvoice, activeResident }),
+      false
+    );
   });
 
   it('restringe a Portaria exclusivamente à operação de guarita (sem finanças nem aprovação de reservas)', () => {
@@ -100,7 +111,13 @@ describe('RBAC — Separação de Perfis e Módulos KONDO', () => {
     assert.equal(canPerformAction('CONDO_MANAGER', 'delete_team_user', { targetUserId: 'u2', sessionUserId: 'u1' }), false);
   });
 
-  it('faz fallback seguro para TENANT_ADMIN em getRoleConfig quando role desconhecido', () => {
-    assert.equal(getRoleConfig('INVALID_ROLE').id, KONDO_ROLES.TENANT_ADMIN.id);
+  it('falha fechado (fail-closed) em getRoleConfig quando role é desconhecido', () => {
+    const cfg = getRoleConfig('INVALID_ROLE');
+    assert.equal(cfg.id, 'UNKNOWN');
+    assert.equal(cfg.canManageTeam, false);
+    assert.equal(cfg.canCreateCondo, false);
+    assert.deepEqual(cfg.allowedTabs, []);
+    assert.equal(canPerformAction('INVALID_ROLE', 'manage_team'), false);
+    assert.equal(KONDO_ROLES.SUPER_ADMIN.canManageTenants, true);
   });
 });

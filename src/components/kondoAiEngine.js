@@ -5,6 +5,8 @@
  *    respeitando estritamente o isolamento de privacidade por perfil autenticado (RBAC).
  */
 
+import { resolveEffectiveInvoiceStatus } from '../admin/rbac/permissions.js';
+
 const ADMIN_STORAGE_KEY = 'kondo_admin_state_v2';
 
 /**
@@ -45,7 +47,7 @@ export function computeLiveCondoSnapshot(st, route = 'site') {
     const myInvoices = scopedInvoices.filter(
       (i) => i.unit === res.unit || i.residentName === res.name
     );
-    const myUnpaid = myInvoices.filter((i) => i.status !== 'Pago');
+    const myUnpaid = myInvoices.filter((i) => i.status !== 'Pago' && i.status !== 'Cancelado');
     const myOpenKz = myUnpaid.reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
     const myActivePasses = scopedAccessLogs.filter(
       (a) => (a.unit === res.unit || a.authorizedBy === res.name) && a.status !== 'Saída registada'
@@ -77,10 +79,11 @@ export function computeLiveCondoSnapshot(st, route = 'site') {
   }
 
   // Perfis Gestão (KONDO Admin / KONDO Síndico)
-  const paidKz = scopedInvoices
+  const activeInv = scopedInvoices.filter((i) => i.status !== 'Cancelado');
+  const paidKz = activeInv
     .filter((i) => i.status === 'Pago')
     .reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
-  const overdueList = scopedInvoices.filter((i) => i.status === 'Em atraso');
+  const overdueList = activeInv.filter((i) => resolveEffectiveInvoiceStatus(i) === 'Em atraso');
   const overdueKz = overdueList.reduce((acc, i) => acc + (Number(i.amountKz) || 0), 0);
 
   return {
@@ -104,6 +107,9 @@ export function computeLiveCondoSnapshot(st, route = 'site') {
 
 export function readLiveCondoSnapshot(route = 'site') {
   try {
+    if (typeof window !== 'undefined' && window.__KONDO_LIVE_STATE__) {
+      return computeLiveCondoSnapshot(window.__KONDO_LIVE_STATE__, route);
+    }
     const raw = window.localStorage.getItem(ADMIN_STORAGE_KEY);
     if (!raw) return null;
     const st = JSON.parse(raw);

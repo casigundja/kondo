@@ -1,28 +1,7 @@
 import { useMemo, useState } from 'react';
+import { getPaginationRange } from '../utils/uiHelpers.js';
 
-/**
- * Pure helper that builds visible page numbers with ellipsis markers
- * so large datasets stay compact (e.g. [1, 'ellipsis-left', 4, 5, 6, 'ellipsis-right', 12]).
- */
-export function getPaginationRange(currentPage, totalPages) {
-  if (totalPages <= 1) return [1];
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-
-  const pages = [1];
-  const start = Math.max(2, currentPage - 1);
-  const end = Math.min(totalPages - 1, currentPage + 1);
-
-  if (start > 2) pages.push('ellipsis-left');
-  for (let p = start; p <= end; p += 1) {
-    pages.push(p);
-  }
-  if (end < totalPages - 1) pages.push('ellipsis-right');
-  pages.push(totalPages);
-
-  return pages;
-}
+export { getPaginationRange };
 
 /**
  * Reusable client-side pagination hook with automatic page clamping

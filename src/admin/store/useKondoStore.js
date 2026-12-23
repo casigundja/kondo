@@ -115,24 +115,24 @@ export function KondoStoreProvider({ children }) {
     const d = res.data;
     setState((cur) => ({
       ...cur,
-      organizations: d.organizations?.length ? d.organizations : cur.organizations,
-      condominiums: d.condominiums?.length ? d.condominiums : cur.condominiums,
-      teamUsers: Array.isArray(d.teamUsers) ? d.teamUsers : cur.teamUsers,
-      auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : cur.auditLogs,
-      leads: Array.isArray(d.leads) ? d.leads : cur.leads || [],
+      organizations: Array.isArray(d.organizations) ? d.organizations : [],
+      condominiums: Array.isArray(d.condominiums) ? d.condominiums : [],
+      teamUsers: Array.isArray(d.teamUsers) ? d.teamUsers : [],
+      auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : [],
+      leads: Array.isArray(d.leads) ? d.leads : [],
       gundjaTechWebhookConfigured: Boolean(d.gundjaTechWebhookConfigured),
-      integrationsStatus: d.integrationsStatus || cur.integrationsStatus || {},
+      integrationsStatus: d.integrationsStatus || {},
       residents: d.residents || [],
       invoices: d.invoices || [],
       accessLogs: d.accessLogs || [],
-      accessTerminals: Array.isArray(d.accessTerminals) ? d.accessTerminals : cur.accessTerminals || [],
+      accessTerminals: Array.isArray(d.accessTerminals) ? d.accessTerminals : [],
       reservations: d.reservations || [],
       tickets: d.tickets || [],
       announcements: d.announcements || [],
       parcels: Array.isArray(d.parcels) ? d.parcels : [],
       assemblies: Array.isArray(d.assemblies) ? d.assemblies : [],
       documents: Array.isArray(d.documents) ? d.documents : [],
-      providers: d.providers?.length ? d.providers : cur.providers,
+      providers: Array.isArray(d.providers) ? d.providers : [],
       sessionUser: d.sessionUser || null,
       activeRole: d.sessionUser?.role || cur.activeRole,
       activeOrgId:
@@ -144,7 +144,7 @@ export function KondoStoreProvider({ children }) {
         d.condominiums?.some((c) => c.id === cur.activeCondoId) &&
         (d.sessionUser?.role === 'TENANT_ADMIN' || d.sessionUser?.role === 'SUPER_ADMIN')
           ? cur.activeCondoId
-          : d.sessionUser?.condominium_id || d.condominiums?.[0]?.id || cur.activeCondoId,
+          : d.sessionUser?.condominium_id || d.condominiums?.[0]?.id || null,
       activeResidentId: d.sessionUser?.resident_id || d.residents?.[0]?.id || cur.activeResidentId,
     }));
     return true;
@@ -176,15 +176,28 @@ export function KondoStoreProvider({ children }) {
     };
   }, [hydrateFromServer]);
 
-  // Keep lightweight local snapshot synced for KONDO AI & offline fallback
+  // Em modo Cloudflare D1: nunca gravar PII/dados financeiros no localStorage (apenas preferências leves de navegação).
+  // Expõe snapshot em memória para o KONDO AI sem persistir dados sensíveis em disco.
   useEffect(() => {
     try {
-      const toStore = state.rememberSession ? state : { ...state, sessionUser: null };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+      if (typeof window !== 'undefined') {
+        window.__KONDO_LIVE_STATE__ = state;
+      }
+      if (dbMode === 'd1') {
+        const prefsOnly = {
+          activeOrgId: state.activeOrgId,
+          activeCondoId: state.activeCondoId,
+          rememberSession: state.rememberSession,
+        };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefsOnly));
+      } else if (dbMode === 'local') {
+        const toStore = state.rememberSession ? state : { ...state, sessionUser: null };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+      }
     } catch {
       // Ignore quota/storage errors
     }
-  }, [state]);
+  }, [state, dbMode]);
 
   // Silent background sync every 30s (and on tab focus) so Admin, Síndico, Portaria & Morador stay aligned
   useEffect(() => {
@@ -547,7 +560,7 @@ export function KondoStoreProvider({ children }) {
           condominiums: condominium ? [...cur.condominiums, condominium] : cur.condominiums,
           teamUsers: adminUser ? [adminUser, ...cur.teamUsers] : cur.teamUsers,
           activeOrgId: organization.id,
-          activeCondoId: condominium?.id || cur.activeCondoId,
+          activeCondoId: condominium?.id || null,
         }));
         notify(
           `Administradora "${organization.name}" criada no Cloudflare D1${adminUser ? ` com login ${adminUser.email}` : ''}.`
@@ -1882,8 +1895,8 @@ export function KondoStoreProvider({ children }) {
 
   const updateServiceProvider = useCallback(
     async (providerId, payload) => {
-      if (!canPerformAction(state.activeRole, 'request_service')) {
-        return { ok: false, error: 'Sem permissão para editar fornecedores.' };
+      if (state.activeRole !== 'SUPER_ADMIN' && state.activeRole !== 'TENANT_ADMIN') {
+        return { ok: false, error: 'Apenas o KONDO Admin pode editar fornecedores.' };
       }
       if (dbMode === 'd1') {
         const res = await kondoApi.updateServiceProvider(providerId, payload);

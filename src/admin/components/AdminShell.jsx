@@ -55,9 +55,11 @@ export function AdminShell({
   setActiveTab,
   searchQuery,
   setSearchQuery,
+  onOpenModal,
   onLogout,
   theme = 'light',
   onToggleTheme,
+  modalOverlay = null,
   children,
 }) {
   const {
@@ -152,6 +154,17 @@ export function AdminShell({
   const canSee = (tabId) => effectiveAllowedTabs.includes(tabId);
   const isResident = activeRole === 'RESIDENT_OWNER';
   const isConcierge = activeRole === 'STAFF_CONCIERGE';
+  const isSuperAdmin = activeRole === 'SUPER_ADMIN';
+  const condoMods = activeCondo?.modules || {};
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   const overdueCount = invoices.filter((i) => i.status === 'Em atraso').length;
   const insideCount = accessLogs.filter((a) => a.status === 'No condomínio').length;
@@ -159,7 +172,10 @@ export function AdminShell({
 
   const myUnpaidCount = activeResident
     ? invoices.filter(
-        (i) => (i.unit === activeResident.unit || i.residentName === activeResident.name) && i.status !== 'Pago'
+        (i) =>
+          (i.unit === activeResident.unit || i.residentName === activeResident.name) &&
+          i.status !== 'Pago' &&
+          i.status !== 'Cancelado'
       ).length
     : 0;
   const myActivePassesCount = activeResident
@@ -182,10 +198,10 @@ export function AdminShell({
 
   const unvotedOpenAssemblies = useMemo(
     () =>
-      !isConcierge
+      !isConcierge && condoMods.assemblies !== false
         ? (assemblies || []).filter((a) => a.status === 'Aberta' && !a.myVote)
         : [],
-    [isConcierge, assemblies]
+    [isConcierge, condoMods.assemblies, assemblies]
   );
 
   const communityBadgeCount = isResident
@@ -204,16 +220,18 @@ export function AdminShell({
           tone: 'teal',
         });
       });
-      unvotedOpenAssemblies.slice(0, 2).forEach((a) => {
-        items.push({
-          id: `asm_${a.id}`,
-          title: 'Assembleia aberta para voto',
-          detail: a.title,
-          target: 'community_hub',
-          tone: 'mint',
+      if (condoMods.assemblies !== false) {
+        unvotedOpenAssemblies.slice(0, 2).forEach((a) => {
+          items.push({
+            id: `asm_${a.id}`,
+            title: 'Assembleia aberta para voto',
+            detail: a.title,
+            target: 'community_hub',
+            tone: 'mint',
+          });
         });
-      });
-      if (myUnpaidCount > 0) {
+      }
+      if (myUnpaidCount > 0 && condoMods.pay !== false) {
         items.push({
           id: `pay_${myUnpaidCount}`,
           title: `${myUnpaidCount} quota(s) por regularizar`,
@@ -252,7 +270,7 @@ export function AdminShell({
       }
     } else {
       const pendingRsv = (reservations || []).filter((r) => r.status === 'Pendente').length;
-      if (overdueCount > 0) {
+      if (overdueCount > 0 && condoMods.pay !== false) {
         items.push({
           id: `ovd_${overdueCount}`,
           title: `${overdueCount} quota(s) em atraso`,
@@ -261,7 +279,7 @@ export function AdminShell({
           tone: 'err',
         });
       }
-      if (pendingRsv > 0) {
+      if (pendingRsv > 0 && condoMods.reservations !== false) {
         items.push({
           id: `rsv_${pendingRsv}`,
           title: `${pendingRsv} reserva(s) pendente(s)`,
@@ -279,7 +297,7 @@ export function AdminShell({
           tone: 'teal',
         });
       }
-      if (unvotedOpenAssemblies.length > 0) {
+      if (unvotedOpenAssemblies.length > 0 && condoMods.assemblies !== false) {
         items.push({
           id: `asm_adm_${unvotedOpenAssemblies.length}`,
           title: `${unvotedOpenAssemblies.length} assembleia(s) aberta(s)`,
@@ -302,6 +320,9 @@ export function AdminShell({
   }, [
     isResident,
     isConcierge,
+    condoMods.assemblies,
+    condoMods.pay,
+    condoMods.reservations,
     waitingParcelsList,
     unvotedOpenAssemblies,
     myUnpaidCount,
@@ -383,6 +404,13 @@ export function AdminShell({
           { id: 'community_hub', label: 'Encomendas', icon: Package, badge: communityBadgeCount },
           { id: 'operations', label: 'Ocorrências', icon: Wrench, badge: openTicketsCount },
         ]
+      : isSuperAdmin
+      ? [
+          { id: 'organizations', label: 'Empresas', icon: Globe },
+          { id: 'leads', label: 'Leads', icon: Inbox, badge: (leads || []).filter((l) => (l.status || 'Novo') === 'Novo').length },
+          { id: 'dashboard', label: 'Painel', icon: LayoutDashboard },
+          { id: 'finance', label: 'Pay', icon: CreditCard, badge: overdueCount },
+        ]
       : [
           { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
           { id: 'finance', label: 'Pay', icon: CreditCard, badge: overdueCount },
@@ -393,6 +421,8 @@ export function AdminShell({
   }, [
     isResident,
     isConcierge,
+    isSuperAdmin,
+    leads,
     effectiveAllowedTabs,
     myUnpaidCount,
     myActivePassesCount,
@@ -861,14 +891,31 @@ export function AdminShell({
         </header>
 
         <main className="ka-content">
-          {activeCondo || activeTab === 'organizations' || activeTab === 'leads' ? (
+          {activeCondo ||
+          activeTab === 'organizations' ||
+          activeTab === 'leads' ||
+          activeTab === 'condominiums' ||
+          activeTab === 'team' ||
+          activeTab === 'audit' ? (
             <div key={`${activeTab}-${activeCondo?.id || activeOrg?.id || 'global'}`} className="ka-view-stage">
               {children}
             </div>
           ) : (
             <div className="ka-card">
-              <div className="ka-card-body">
-                <p>Nenhum condomínio registado para esta administradora. Crie o primeiro condomínio.</p>
+              <div className="ka-card-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start', padding: '24px' }}>
+                <p style={{ margin: 0, fontWeight: 600 }}>
+                  Nenhum condomínio ativo registado para <strong>{activeOrg?.name || 'esta administradora'}</strong>.
+                </p>
+                {roleConfig.canCreateCondo && (
+                  <button
+                    type="button"
+                    className="ka-btn ka-btn-teal"
+                    onClick={() => (onOpenModal ? onOpenModal('condo') : setActiveTab('condominiums'))}
+                  >
+                    <Building2 size={15} />
+                    Registar 1.º Condomínio
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -933,7 +980,7 @@ export function AdminShell({
             </div>
           ))}
         </div>
-      )}
+      {modalOverlay}
     </div>
   );
 }

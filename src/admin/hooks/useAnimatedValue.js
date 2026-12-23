@@ -1,31 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { parseAnimatableKpi } from '../utils/uiHelpers.js';
 
-/**
- * Parses numeric KPI strings while preserving their exact formatting
- * (e.g. "805 000 Kz", "94%", "1 no local", "3 reserva(s)", or plain numbers like 12).
- * Returns null for non-numeric strings or leading-zero codes like "00428" or "Online".
- */
-export function parseAnimatableKpi(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return { target: value, prefix: '', suffix: '', useSpaces: value >= 1000 };
-  }
-  if (typeof value !== 'string') return null;
-
-  const trimmed = value.trim();
-  // Skip Multicaixa entity codes with leading zeros (e.g. "00428") or pure text ("Online")
-  if (/^0\d+/.test(trimmed)) return null;
-
-  const match = trimmed.match(/^([^\d-]*)(\d(?:[\d\s.\u00A0]*\d)?)(.*)$/);
-  if (!match) return null;
-
-  const [, prefix, rawNum, suffix] = match;
-  const normalized = rawNum.replace(/[\s\u00A0.]/g, '');
-  const target = Number(normalized);
-  if (!Number.isFinite(target)) return null;
-
-  const useSpaces = /[\s\u00A0]/.test(rawNum) || target >= 1000;
-  return { target, prefix, suffix, useSpaces };
-}
+export { parseAnimatableKpi };
 
 function formatGroupedInt(n, useSpaces) {
   const rounded = Math.round(n);

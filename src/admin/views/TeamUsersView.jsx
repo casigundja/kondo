@@ -44,6 +44,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
     activeOrg,
     activeRole,
     orgCondominiums,
+    activeOrgCondominiums,
     teamUsers,
     sessionUser,
     updateTeamUser,
@@ -708,7 +709,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                     value={editForm.condominiumId || ''}
                     onChange={(e) => setEditForm((f) => ({ ...f, condominiumId: e.target.value }))}
                   >
-                    {orgCondominiums.map((c) => (
+                    {(activeOrgCondominiums.length > 0 ? activeOrgCondominiums : orgCondominiums).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} ({c.code})
                       </option>
