@@ -604,7 +604,7 @@ export function KondoStoreProvider({ children }) {
   );
 
   const refreshLeads = useCallback(async () => {
-    if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+    if (!canPerformAction(state.activeRole, 'manage_tenants')) return { ok: false };
     if (dbMode === 'd1') {
       const res = await kondoApi.getLeads();
       if (!res.ok) {
@@ -623,24 +623,27 @@ export function KondoStoreProvider({ children }) {
 
   const updateLeadStatus = useCallback(
     async (leadId, status, notes) => {
-      if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+      if (!canPerformAction(state.activeRole, 'manage_tenants')) return { ok: false };
       if (dbMode === 'd1') {
         const res = await kondoApi.updateLeadStatus(leadId, status, notes);
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao atualizar solicitação.', 'info');
-          return { ok: false };
+          const msg = res.data?.error || 'Erro ao atualizar solicitação.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         const updated = res.data.lead;
         setState((cur) => ({
           ...cur,
           leads: (cur.leads || []).map((l) => (l.id === leadId ? updated : l)),
         }));
-        notify(`Solicitação atualizada para "${updated.status}".`);
+        notify(notes !== undefined ? 'Notas e estado da solicitação guardados.' : `Solicitação atualizada para "${updated.status}".`);
         return { ok: true, lead: updated };
       }
       setState((cur) => ({
         ...cur,
-        leads: (cur.leads || []).map((l) => (l.id === leadId ? { ...l, status } : l)),
+        leads: (cur.leads || []).map((l) =>
+          l.id === leadId ? { ...l, status, ...(notes !== undefined ? { notes } : {}) } : l
+        ),
       }));
       return { ok: true };
     },
@@ -649,12 +652,13 @@ export function KondoStoreProvider({ children }) {
 
   const deleteLead = useCallback(
     async (leadId) => {
-      if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
+      if (!canPerformAction(state.activeRole, 'manage_tenants')) return { ok: false };
       if (dbMode === 'd1') {
         const res = await kondoApi.deleteLead(leadId);
         if (!res.ok) {
-          notify(res.data?.error || 'Erro ao remover solicitação.', 'info');
-          return { ok: false };
+          const msg = res.data?.error || 'Erro ao remover solicitação.';
+          notify(msg, 'info');
+          return { ok: false, error: msg };
         }
         setState((cur) => ({
           ...cur,

@@ -745,7 +745,7 @@ function mapLead(r) {
     source: r.source || 'landing_modal',
     status: r.status || 'Novo',
     notes: r.notes || '',
-    createdAt: r.created_at || '',
+    createdAt: normalizeDbUtcIso(r.created_at) || r.created_at || '',
   };
 }
 
@@ -1599,7 +1599,7 @@ export function createKondoApiMiddleware({
           }
 
           let leadsRows = [];
-          if (isAdmin) {
+          if (isSuperAdmin) {
             await ensureLeadsTable(client);
             const leadsRes = await client.query(
               'SELECT * FROM leads ORDER BY created_at DESC LIMIT 200'
@@ -2784,10 +2784,10 @@ export function createKondoApiMiddleware({
         return;
       }
 
-      // 9e-0. GundjaTech Leads / Solicitações (TENANT_ADMIN only)
+      // 9e-0. GundjaTech Leads / Solicitações (SUPER_ADMIN only — isolamento multi-tenant & APD)
       if (method === 'GET' && pathname === '/leads') {
-        if (!canPerformAction(session.role, 'view_audit')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode consultar solicitações.' });
+        if (!canPerformAction(session.role, 'manage_tenants')) {
+          writeJson(res, 403, { error: 'Apenas o Super Admin KONDO (GundjaTech) pode consultar solicitações.' });
           return;
         }
         const rows = await withRlsTransaction(session, async (client) => {
@@ -2806,8 +2806,8 @@ export function createKondoApiMiddleware({
 
       const leadStatusMatch = pathname.match(/^\/leads\/([^/]+)\/status$/);
       if (method === 'PATCH' && leadStatusMatch) {
-        if (!canPerformAction(session.role, 'view_audit')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode atualizar solicitações.' });
+        if (!canPerformAction(session.role, 'manage_tenants')) {
+          writeJson(res, 403, { error: 'Apenas o Super Admin KONDO (GundjaTech) pode atualizar solicitações.' });
           return;
         }
         const leadId = leadStatusMatch[1];
@@ -2841,8 +2841,8 @@ export function createKondoApiMiddleware({
 
       const leadDelMatch = pathname.match(/^\/leads\/([^/]+)$/);
       if (method === 'DELETE' && leadDelMatch) {
-        if (!canPerformAction(session.role, 'view_audit')) {
-          writeJson(res, 403, { error: 'Apenas o KONDO Admin pode remover solicitações.' });
+        if (!canPerformAction(session.role, 'manage_tenants')) {
+          writeJson(res, 403, { error: 'Apenas o Super Admin KONDO (GundjaTech) pode remover solicitações.' });
           return;
         }
         const leadId = leadDelMatch[1];

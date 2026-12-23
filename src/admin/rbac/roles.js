@@ -49,7 +49,7 @@ export const KONDO_ROLES = {
     canManageBiometrics: true,
     canOperateGate: true,
     defaultTab: 'dashboard',
-    allowedTabs: ['dashboard', 'condominiums', 'team', 'residents', 'finance', 'access', 'operations', 'community_hub', 'services', 'leads', 'audit'],
+    allowedTabs: ['dashboard', 'condominiums', 'team', 'residents', 'finance', 'access', 'operations', 'community_hub', 'services', 'audit'],
   },
   CONDO_MANAGER: {
     id: 'CONDO_MANAGER',
