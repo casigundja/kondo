@@ -52,6 +52,7 @@ const ACTION_META = {
   CREATE_TICKET: { label: 'Manutenção aberta', category: 'ops', tone: 'warn' },
   CYCLE_TICKET: { label: 'Estado de manutenção alterado', category: 'ops', tone: 'teal' },
   CYCLE_TICKET_STATUS: { label: 'Estado de manutenção alterado', category: 'ops', tone: 'teal' },
+  DELETE_TICKET: { label: 'Manutenção eliminada', category: 'ops', tone: 'err' },
   CREATE_ANNOUNCEMENT: { label: 'Comunicado publicado', category: 'ops', tone: 'navy' },
   REQUEST_SERVICE: { label: 'Ordem KONDO Services', category: 'ops', tone: 'teal' },
   CREATE_SERVICE_PROVIDER: { label: 'Fornecedor adicionado', category: 'ops', tone: 'ok' },

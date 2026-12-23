@@ -1664,6 +1664,35 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeResident, activeOrg.id, activeCondo, notify]
   );
 
+  const deleteTicket = useCallback(
+    async (ticketId) => {
+      if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(state.activeRole)) {
+        return { ok: false, error: 'Apenas o KONDO Admin ou Síndico pode eliminar ocorrências.' };
+      }
+      if (dbMode === 'd1') {
+        const res = await kondoApi.deleteTicket(ticketId);
+        if (!res.ok) {
+          const msg = res.data?.error || 'Erro ao eliminar ordem de manutenção.';
+          notify(msg, 'error');
+          return { ok: false, error: msg };
+        }
+        setState((cur) => ({
+          ...cur,
+          tickets: cur.tickets.filter((t) => t.id !== ticketId),
+        }));
+        notify('Ordem de manutenção eliminada do Cloudflare D1.', 'info');
+        return { ok: true };
+      }
+      setState((cur) => ({
+        ...cur,
+        tickets: cur.tickets.filter((t) => t.id !== ticketId),
+      }));
+      notify('Ordem de manutenção eliminada.', 'info');
+      return { ok: true };
+    },
+    [dbMode, state.activeRole, notify]
+  );
+
   const cycleTicketStatus = useCallback(
     async (ticketId) => {
       if (!canPerformAction(state.activeRole, 'cycle_ticket')) return;
@@ -2523,6 +2552,7 @@ export function KondoStoreProvider({ children }) {
       updateReservationStatus,
       addTicket,
       cycleTicketStatus,
+      deleteTicket,
       addAnnouncement,
       addParcel,
       deliverParcel,
@@ -2612,6 +2642,7 @@ export function KondoStoreProvider({ children }) {
       updateReservationStatus,
       addTicket,
       cycleTicketStatus,
+      deleteTicket,
       addAnnouncement,
       addParcel,
       deliverParcel,

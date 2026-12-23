@@ -164,6 +164,8 @@ export const kondoApi = {
   createTicket: (payload) => request('/tickets', { method: 'POST', body: payload }),
   cycleTicket: (ticketId) =>
     request(`/tickets/${encodeURIComponent(ticketId)}/cycle`, { method: 'PATCH' }),
+  deleteTicket: (ticketId) =>
+    request(`/tickets/${encodeURIComponent(ticketId)}`, { method: 'DELETE' }),
 
   createAnnouncement: (payload) => request('/announcements', { method: 'POST', body: payload }),
   orderService: (payload) => request('/services/order', { method: 'POST', body: payload }),

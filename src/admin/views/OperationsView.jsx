@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 import { downloadKondoExcel } from '../utils/kondoExcel';
 
+const PRIORITY_RANK = { Alta: 0, Média: 1, Baixa: 2 };
+
 function formatDatePt(isoDate) {
   const raw = String(isoDate || '').trim();
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -29,6 +32,7 @@ function formatDatePt(isoDate) {
 
 export function OperationsView({ searchQuery, onOpenModal }) {
   const {
+    activeRole,
     activeCondo,
     roleConfig,
     reservations,
@@ -36,15 +40,28 @@ export function OperationsView({ searchQuery, onOpenModal }) {
     announcements,
     updateReservationStatus,
     cycleTicketStatus,
+    deleteTicket,
     notify,
   } = useKondoStore();
 
+  const canDeleteTicket =
+    activeRole === 'SUPER_ADMIN' ||
+    activeRole === 'TENANT_ADMIN' ||
+    activeRole === 'CONDO_MANAGER';
+
   const [subTab, setSubTab] = useState('tickets');
-  const [ticketStatusFilter, setTicketStatusFilter] = useState('Todas');
+  // Padrão limpo: fila diária mostra apenas ordens Ativas (Aberta + Em andamento);
+  // ordens Concluídas ficam preservadas no Histórico ("Concluída" / "Todas").
+  const [ticketStatusFilter, setTicketStatusFilter] = useState('Ativas');
   const [ticketPriorityFilter, setTicketPriorityFilter] = useState('Todas');
   const [resStatusFilter, setResStatusFilter] = useState('Todas');
+
   const [reopenTarget, setReopenTarget] = useState(null);
   const [reopening, setReopening] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteErr, setDeleteErr] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const reservationsEnabled = activeCondo?.modules?.reservations !== false;
   const effectiveSubTab = !reservationsEnabled && subTab === 'reservations' ? 'tickets' : subTab;
@@ -52,12 +69,17 @@ export function OperationsView({ searchQuery, onOpenModal }) {
   const q = (searchQuery || '').trim().toLowerCase();
 
   const ticketStats = useMemo(() => {
+    const open = tickets.filter((t) => t.status === 'Aberta').length;
+    const inProgress = tickets.filter((t) => t.status === 'Em andamento').length;
+    const done = tickets.filter((t) => t.status === 'Concluída').length;
+    const highActive = tickets.filter((t) => t.status !== 'Concluída' && t.priority === 'Alta').length;
     return {
       total: tickets.length,
-      open: tickets.filter((t) => t.status === 'Aberta').length,
-      inProgress: tickets.filter((t) => t.status === 'Em andamento').length,
-      done: tickets.filter((t) => t.status === 'Concluída').length,
-      highOpen: tickets.filter((t) => t.status !== 'Concluída' && t.priority === 'Alta').length,
+      active: open + inProgress,
+      open,
+      inProgress,
+      done,
+      highActive,
     };
   }, [tickets]);
 
@@ -71,8 +93,12 @@ export function OperationsView({ searchQuery, onOpenModal }) {
   }, [reservations]);
 
   const filteredTickets = useMemo(() => {
-    return tickets.filter((t) => {
-      if (ticketStatusFilter !== 'Todas' && t.status !== ticketStatusFilter) return false;
+    const list = tickets.filter((t) => {
+      if (ticketStatusFilter === 'Ativas') {
+        if (t.status === 'Concluída') return false;
+      } else if (ticketStatusFilter !== 'Todas' && t.status !== ticketStatusFilter) {
+        return false;
+      }
       if (ticketPriorityFilter !== 'Todas' && t.priority !== ticketPriorityFilter) return false;
       if (!q) return true;
       return (
@@ -83,6 +109,13 @@ export function OperationsView({ searchQuery, onOpenModal }) {
         t.status.toLowerCase().includes(q)
       );
     });
+    // Na fila ativa, prioriza urgência (Alta → Média → Baixa)
+    if (ticketStatusFilter === 'Ativas') {
+      return [...list].sort(
+        (a, b) => (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3)
+      );
+    }
+    return list;
   }, [tickets, ticketStatusFilter, ticketPriorityFilter, q]);
 
   const filteredReservations = useMemo(() => {
@@ -134,7 +167,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
           { header: 'Fracção', minWidth: 18, maxWidth: 24 },
           { header: 'Data', align: 'center', minWidth: 14, maxWidth: 16 },
           { header: 'Horário', align: 'center', minWidth: 16, maxWidth: 20 },
-          { header: 'Taxa (Kz)', type: 'currency', sum: true, minWidth: 18, maxWidth: 24 },
+          { header: 'Taxa (Kz)', type: 'currency', sum: true, minWidth: 20, maxWidth: 26 },
           { header: 'Estado', align: 'center', minWidth: 15, maxWidth: 18 },
         ],
         rows: filteredReservations.map((r) => [
@@ -160,7 +193,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
       filename: `kondo-manutencoes-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`,
       sheetName: 'Manutenções KONDO',
       title: `Ordens de Manutenção & Ocorrências — ${activeCondo.name}`,
-      subtitle: `Estado: ${ticketStatusFilter}  •  Prioridade: ${ticketPriorityFilter}`,
+      subtitle: `Filtro: ${ticketStatusFilter}  •  Prioridade: ${ticketPriorityFilter}`,
       summary: [
         { label: 'Ordens Exportadas', value: filteredTickets.length, tone: 'navy' },
         { label: 'Abertas', value: filteredTickets.filter((t) => t.status === 'Aberta').length, tone: 'teal' },
@@ -199,65 +232,84 @@ export function OperationsView({ searchQuery, onOpenModal }) {
             <strong>{activeCondo.name}</strong>.
           </p>
         </div>
+        {/* 1 única ação primária contextual para a aba ativa */}
         <div className="ka-actions-row">
-          {effectiveSubTab !== 'announcements' && (
-            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
-              <FileSpreadsheet size={15} /> Exportar Excel
+          {effectiveSubTab === 'tickets' && (
+            <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('ticket')}>
+              <Plus size={15} /> Nova Manutenção
             </button>
           )}
-          {roleConfig.canApproveReservations && reservationsEnabled && (
-            <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('reservation')}>
-              <Calendar size={15} /> Nova Reserva
+          {effectiveSubTab === 'reservations' && roleConfig.canApproveReservations && reservationsEnabled && (
+            <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('reservation')}>
+              <Plus size={15} /> Nova Reserva
             </button>
           )}
-          {roleConfig.canCreateAnnouncement && (
-            <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('announcement')}>
-              <Megaphone size={15} /> Novo Comunicado
+          {effectiveSubTab === 'announcements' && roleConfig.canCreateAnnouncement && (
+            <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('announcement')}>
+              <Plus size={15} /> Novo Comunicado
             </button>
           )}
-          <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('ticket')}>
-            <Plus size={15} /> Nova Manutenção
-          </button>
         </div>
       </div>
 
-      {/* 4 Standardized Executive KPI Cards */}
+      {/* 4 KPIs Executivos com atalho silencioso */}
       <div className="ka-kpi-grid">
         <KpiCard
-          label="Manutenções Abertas"
-          value={ticketStats.open}
+          label="Manutenções Ativas"
+          value={ticketStats.active}
           icon={<Wrench />}
           tone="navy"
-          badge={ticketStats.highOpen > 0 ? `${ticketStats.highOpen} alta` : 'Controlado'}
-          badgeTone={ticketStats.highOpen > 0 ? 'err' : 'ok'}
-          meta={`${ticketStats.total} ordem(ns) no histórico`}
+          badge={ticketStats.highActive > 0 ? `${ticketStats.highActive} alta` : 'Controlado'}
+          badgeTone={ticketStats.highActive > 0 ? 'err' : 'ok'}
+          meta={`${ticketStats.open} aberta(s) • ${ticketStats.inProgress} em andamento`}
+          actionLabel={effectiveSubTab !== 'tickets' ? 'Ver →' : undefined}
+          onAction={
+            effectiveSubTab !== 'tickets'
+              ? () => {
+                  setSubTab('tickets');
+                  setTicketStatusFilter('Ativas');
+                }
+              : undefined
+          }
         />
         <KpiCard
-          label="Em Andamento"
-          value={ticketStats.inProgress}
-          icon={<Clock />}
-          tone="warn"
-          badge={`${ticketStats.done} concluída(s)`}
+          label="Concluídas (Histórico)"
+          value={ticketStats.done}
+          icon={<CheckCircle2 />}
+          tone="teal"
+          badge={ticketStats.total > 0 ? `${Math.round((ticketStats.done / ticketStats.total) * 100)}%` : '0%'}
           badgeTone="ok"
-          meta="Equipas internas e KONDO Services"
+          meta="Preservadas para auditoria"
+          actionLabel={ticketStats.done > 0 ? 'Consultar →' : undefined}
+          onAction={
+            ticketStats.done > 0
+              ? () => {
+                  setSubTab('tickets');
+                  setTicketStatusFilter('Concluída');
+                  ticketsPg.setPage(1);
+                }
+              : undefined
+          }
         />
         {reservationsEnabled ? (
           <KpiCard
             label="Reservas Pendentes"
             value={resStats.pending}
             icon={<Calendar />}
-            tone="teal"
+            tone="warn"
             badge={`${resStats.confirmed} confirmada(s)`}
             badgeTone="ok"
-            meta="Sincronizado com KONDO Morador"
+            meta="Áreas comuns do condomínio"
+            actionLabel={effectiveSubTab !== 'reservations' ? 'Abrir →' : undefined}
+            onAction={effectiveSubTab !== 'reservations' ? () => setSubTab('reservations') : undefined}
           />
         ) : (
           <KpiCard
-            label="Ordens Concluídas"
-            value={ticketStats.done}
-            icon={<CheckCircle2 />}
-            tone="teal"
-            meta="Taxa de resolução operacional"
+            label="Em Andamento"
+            value={ticketStats.inProgress}
+            icon={<Clock />}
+            tone="warn"
+            meta="Equipas internas e KONDO Services"
           />
         )}
         <KpiCard
@@ -266,12 +318,15 @@ export function OperationsView({ searchQuery, onOpenModal }) {
           icon={<Megaphone />}
           tone="mint"
           meta="Entregues no app KONDO Morador"
+          actionLabel={effectiveSubTab !== 'announcements' ? 'Abrir →' : undefined}
+          onAction={effectiveSubTab !== 'announcements' ? () => setSubTab('announcements') : undefined}
         />
       </div>
 
+      {/* Única barra de abas da tela */}
       <div className="ka-tabs" role="tablist" style={{ alignSelf: 'flex-start' }}>
         <button type="button" className={`ka-tab${effectiveSubTab === 'tickets' ? ' active' : ''}`} onClick={() => setSubTab('tickets')}>
-          Manutenções &amp; Ocorrências ({tickets.length})
+          Manutenções &amp; Ocorrências ({ticketStats.active} ativas)
         </button>
         {reservationsEnabled && (
           <button type="button" className={`ka-tab${effectiveSubTab === 'reservations' ? ' active' : ''}`} onClick={() => setSubTab('reservations')}>
@@ -286,31 +341,41 @@ export function OperationsView({ searchQuery, onOpenModal }) {
       {effectiveSubTab === 'tickets' && (
         <section className="ka-card">
           <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
-            <div className="ka-filter-bar">
-              <div className="ka-tabs" role="tablist">
-                {[
-                  { id: 'Todas', count: ticketStats.total },
-                  { id: 'Aberta', count: ticketStats.open },
-                  { id: 'Em andamento', count: ticketStats.inProgress },
-                  { id: 'Concluída', count: ticketStats.done },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`ka-tab${ticketStatusFilter === tab.id ? ' active' : ''}`}
-                    onClick={() => {
-                      setTicketStatusFilter(tab.id);
-                      ticketsPg.setPage(1);
-                    }}
-                  >
-                    {tab.id} ({tab.count})
-                  </button>
-                ))}
+            <div>
+              <div className="ka-card-title">
+                {ticketStatusFilter === 'Ativas'
+                  ? 'Fila Ativa de Manutenções'
+                  : ticketStatusFilter === 'Concluída'
+                  ? 'Histórico de Manutenções Concluídas'
+                  : 'Ordens de Manutenção & Ocorrências'}
               </div>
+              <div className="ka-card-sub">
+                {ticketStatusFilter === 'Ativas'
+                  ? 'Mostrando apenas pendentes e em andamento (concluídas arquivam automaticamente no Histórico).'
+                  : 'Registo auditável preservado para prestação de contas e garantias.'}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <select
+                className="ka-select"
+                style={{ height: '34px', fontSize: '12.5px' }}
+                value={ticketStatusFilter}
+                onChange={(e) => {
+                  setTicketStatusFilter(e.target.value);
+                  ticketsPg.setPage(1);
+                }}
+                aria-label="Filtrar manutenções por estado"
+              >
+                <option value="Ativas">Ativas ({ticketStats.active})</option>
+                <option value="Aberta">Apenas Abertas ({ticketStats.open})</option>
+                <option value="Em andamento">Em andamento ({ticketStats.inProgress})</option>
+                <option value="Concluída">Concluídas — Histórico ({ticketStats.done})</option>
+                <option value="Todas">Todas ({ticketStats.total})</option>
+              </select>
 
               <select
                 className="ka-select"
-                style={{ height: '36px', fontSize: '12.5px' }}
+                style={{ height: '34px', fontSize: '12.5px' }}
                 value={ticketPriorityFilter}
                 onChange={(e) => {
                   setTicketPriorityFilter(e.target.value);
@@ -323,9 +388,13 @@ export function OperationsView({ searchQuery, onOpenModal }) {
                 <option value="Média">Média</option>
                 <option value="Baixa">Baixa</option>
               </select>
+
+              <button type="button" className="ka-btn ka-btn-sm ka-btn-outline" onClick={handleExportExcel} style={{ height: '34px' }}>
+                <FileSpreadsheet size={14} /> Excel
+              </button>
             </div>
-            <span className="ka-badge ka-badge-navy">{filteredTickets.length} ordens</span>
           </div>
+
           <div className="ka-table-wrap">
             <table className="ka-table">
               <thead>
@@ -378,41 +447,72 @@ export function OperationsView({ searchQuery, onOpenModal }) {
                       </span>
                     </td>
                     <td>
-                      {t.status === 'Aberta' && (
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-outline"
-                          onClick={() => cycleTicketStatus(t.id)}
-                        >
-                          <Play size={12} /> Iniciar
-                        </button>
-                      )}
-                      {t.status === 'Em andamento' && (
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-teal"
-                          onClick={() => cycleTicketStatus(t.id)}
-                        >
-                          <Check size={12} /> Concluir
-                        </button>
-                      )}
-                      {t.status === 'Concluída' && (
-                        <button
-                          type="button"
-                          className="ka-btn ka-btn-sm ka-btn-outline"
-                          onClick={() => setReopenTarget(t)}
-                          title="Reabrir ordem concluída"
-                        >
-                          <RotateCcw size={12} /> Reabrir
-                        </button>
-                      )}
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        {t.status === 'Aberta' && (
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => cycleTicketStatus(t.id)}
+                          >
+                            <Play size={12} /> Iniciar
+                          </button>
+                        )}
+                        {t.status === 'Em andamento' && (
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-teal"
+                            onClick={() => cycleTicketStatus(t.id)}
+                          >
+                            <Check size={12} /> Concluir
+                          </button>
+                        )}
+                        {t.status === 'Concluída' && (
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => setReopenTarget(t)}
+                            title="Reabrir ordem concluída"
+                          >
+                            <RotateCcw size={12} /> Reabrir
+                          </button>
+                        )}
+                        {canDeleteTicket && (
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-danger-outline"
+                            onClick={() => {
+                              setDeleteErr('');
+                              setDeleteTarget(t);
+                            }}
+                            title="Eliminar ordem (ex.: registo de teste ou duplicado)"
+                            aria-label={`Eliminar ordem ${t.title}`}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
                 {filteredTickets.length === 0 && (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: '28px', color: '#637792' }}>
-                      Nenhuma ordem de manutenção encontrada para os filtros aplicados.
+                    <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: '#637792' }}>
+                      {ticketStatusFilter === 'Ativas' && ticketStats.done > 0 ? (
+                        <div>
+                          <div style={{ fontWeight: 700, color: '#142B4A', marginBottom: '6px' }}>
+                            Tudo em dia! Nenhuma manutenção ativa pendente.
+                          </div>
+                          <button
+                            type="button"
+                            className="ka-btn ka-btn-sm ka-btn-outline"
+                            onClick={() => setTicketStatusFilter('Concluída')}
+                          >
+                            Ver {ticketStats.done} concluída(s) no histórico
+                          </button>
+                        </div>
+                      ) : (
+                        'Nenhuma ordem de manutenção encontrada para os filtros aplicados.'
+                      )}
                     </td>
                   </tr>
                 )}
@@ -437,27 +537,30 @@ export function OperationsView({ searchQuery, onOpenModal }) {
       {effectiveSubTab === 'reservations' && reservationsEnabled && (
         <section className="ka-card">
           <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
-            <div className="ka-tabs" role="tablist">
-              {[
-                { id: 'Todas', count: resStats.total },
-                { id: 'Pendente', count: resStats.pending },
-                { id: 'Confirmada', count: resStats.confirmed },
-                { id: 'Recusada', count: resStats.rejected },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`ka-tab${resStatusFilter === tab.id ? ' active' : ''}`}
-                  onClick={() => {
-                    setResStatusFilter(tab.id);
-                    reservationsPg.setPage(1);
-                  }}
-                >
-                  {tab.id} ({tab.count})
-                </button>
-              ))}
+            <div>
+              <div className="ka-card-title">Reservas de Áreas Comuns</div>
+              <div className="ka-card-sub">Sincronizado com o calendário da aplicação KONDO Morador</div>
             </div>
-            <span className="ka-badge ka-badge-navy">{filteredReservations.length} reservas</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <select
+                className="ka-select"
+                style={{ height: '34px', fontSize: '12.5px' }}
+                value={resStatusFilter}
+                onChange={(e) => {
+                  setResStatusFilter(e.target.value);
+                  reservationsPg.setPage(1);
+                }}
+                aria-label="Filtrar reservas por estado"
+              >
+                <option value="Todas">Todas ({resStats.total})</option>
+                <option value="Pendente">Pendentes ({resStats.pending})</option>
+                <option value="Confirmada">Confirmadas ({resStats.confirmed})</option>
+                <option value="Recusada">Recusadas ({resStats.rejected})</option>
+              </select>
+              <button type="button" className="ka-btn ka-btn-sm ka-btn-outline" onClick={handleExportExcel} style={{ height: '34px' }}>
+                <FileSpreadsheet size={14} /> Excel
+              </button>
+            </div>
           </div>
           <div className="ka-table-wrap">
             <table className="ka-table">
@@ -594,7 +697,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
         open={Boolean(reopenTarget)}
         title="Reabrir Ordem de Manutenção"
         subject={reopenTarget ? `${reopenTarget.title} (${reopenTarget.location})` : ''}
-        description="Esta ordem já estava marcada como Concluída. Pretende reabri-la para o estado Aberta?"
+        description="Esta ordem já estava marcada como Concluída. Pretende reabri-la para a fila ativa (Aberta)?"
         rules={[
           'A alteração fica registada no histórico de auditoria do condomínio.',
         ]}
@@ -609,6 +712,39 @@ export function OperationsView({ searchQuery, onOpenModal }) {
             setReopenTarget(null);
           } finally {
             setReopening(false);
+          }
+        }}
+      />
+
+      {/* Modal de confirmação de eliminação (para testes ou registos por engano) */}
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Eliminar Ordem de Manutenção"
+        subject={deleteTarget ? `${deleteTarget.title} (${deleteTarget.location})` : ''}
+        description="Use esta opção apenas para limpar registos de teste ou lançados por engano. Para manutenções reais concluídas, prefira mantê-las no Histórico."
+        rules={[
+          'A eliminação fica gravada em audit_logs no Cloudflare D1.',
+          'Esta ação não pode ser desfeita.',
+        ]}
+        errorMsg={deleteErr}
+        submitting={deleting}
+        confirmLabel="Eliminar Ordem"
+        onCancel={() => {
+          if (!deleting) {
+            setDeleteTarget(null);
+            setDeleteErr('');
+          }
+        }}
+        onConfirm={async () => {
+          if (!deleteTarget || deleting) return;
+          setDeleting(true);
+          setDeleteErr('');
+          const res = await deleteTicket(deleteTarget.id);
+          setDeleting(false);
+          if (res?.ok) {
+            setDeleteTarget(null);
+          } else {
+            setDeleteErr(res?.error || 'Não foi possível eliminar a ordem.');
           }
         }}
       />

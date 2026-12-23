@@ -3839,6 +3839,42 @@ export function createKondoApiMiddleware({
         return;
       }
 
+      // 20b. Delete Ticket / Maintenance (Admin / Síndico — para testes ou registos por engano)
+      const tktDeleteMatch = pathname.match(/^\/tickets\/([^/]+)$/);
+      if (method === 'DELETE' && tktDeleteMatch) {
+        if (!['SUPER_ADMIN', 'TENANT_ADMIN', 'CONDO_MANAGER'].includes(session.role)) {
+          writeJson(res, 403, { error: 'Apenas o KONDO Admin ou Síndico pode eliminar ordens de manutenção.' });
+          return;
+        }
+        const tktId = decodeURIComponent(tktDeleteMatch[1]);
+        const removed = await withRlsTransaction(session, async (client) => {
+          const scopeSql =
+            isOrgAdminRole(session.role)
+              ? 'id = $1 AND organization_id = $2'
+              : 'id = $1 AND organization_id = $2 AND condominium_id = $3';
+          const params =
+            isOrgAdminRole(session.role)
+              ? [tktId, session.organization_id]
+              : [tktId, session.organization_id, session.condominium_id];
+
+          const existing = await client.query(`SELECT * FROM tickets WHERE ${scopeSql}`, params);
+          if (!existing.rows[0]) return null;
+
+          await client.query(`DELETE FROM tickets WHERE ${scopeSql}`, params);
+          await writeAuditLog(client, session, 'DELETE_TICKET', 'tickets', tktId, {
+            name: existing.rows[0].title,
+            status: existing.rows[0].status,
+          });
+          return { id: tktId, title: existing.rows[0].title };
+        }, pool);
+        if (!removed) {
+          writeJson(res, 404, { error: 'Ocorrência não encontrada neste condomínio.' });
+          return;
+        }
+        writeJson(res, 200, { deleted: removed });
+        return;
+      }
+
       // 21. Create Announcement (Admin / Síndico)
       if (method === 'POST' && pathname === '/announcements') {
         if (!canPerformAction(session.role, 'create_announcement')) {

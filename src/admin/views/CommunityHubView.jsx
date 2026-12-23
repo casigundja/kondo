@@ -434,19 +434,12 @@ export function CommunityHubView({ searchQuery = '' }) {
           </p>
         </div>
         <div className="ka-actions-row">
-          {!isResident && effectiveSubTab === 'parcels' && (
-            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportParcelsExcel}>
-              <FileSpreadsheet size={15} />
-              Exportar Excel
-            </button>
-          )}
-          {(isManager || isConcierge) && (
+          {effectiveSubTab === 'parcels' && (isManager || isConcierge) && (
             <button
               type="button"
               className="ka-btn ka-btn-teal"
               onClick={() => {
                 setFormError('');
-                setSubTab('parcels');
                 setFormOpen('parcel');
               }}
             >
@@ -454,31 +447,29 @@ export function CommunityHubView({ searchQuery = '' }) {
               Registar Encomenda
             </button>
           )}
-          {isManager && assembliesEnabled && (
+          {effectiveSubTab === 'assemblies' && isManager && assembliesEnabled && (
             <button
               type="button"
-              className="ka-btn ka-btn-outline"
+              className="ka-btn ka-btn-teal"
               onClick={() => {
                 setFormError('');
-                setSubTab('assemblies');
                 setFormOpen('assembly');
               }}
             >
-              <Vote size={15} />
+              <Plus size={15} />
               Nova Assembleia
             </button>
           )}
-          {isManager && (
+          {effectiveSubTab === 'documents' && isManager && (
             <button
               type="button"
-              className="ka-btn ka-btn-outline"
+              className="ka-btn ka-btn-teal"
               onClick={() => {
                 setFormError('');
-                setSubTab('documents');
                 setFormOpen('document');
               }}
             >
-              <FileText size={15} />
+              <Plus size={15} />
               Publicar Documento
             </button>
           )}
@@ -735,33 +726,31 @@ export function CommunityHubView({ searchQuery = '' }) {
                   : 'Valide o código PIN do morador ao confirmar a entrega (Hora de Angola • WAT).'}
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <div className="ka-tabs" style={{ marginBottom: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <select
+                className="ka-select"
+                style={{ height: '34px', fontSize: '12.5px' }}
+                value={parcelStatusFilter}
+                onChange={(e) => {
+                  setParcelStatusFilter(e.target.value);
+                  parcelPagination.setPage(1);
+                }}
+                aria-label="Filtrar encomendas por estado"
+              >
+                <option value="all">Todas ({residentScopedParcels.length})</option>
+                <option value="waiting">Por levantar ({waitingParcels})</option>
+                <option value="delivered">Entregues ({residentScopedParcels.length - waitingParcels})</option>
+              </select>
+              {!isResident && (
                 <button
                   type="button"
-                  className={`ka-tab${parcelStatusFilter === 'all' ? ' active' : ''}`}
-                  onClick={() => setParcelStatusFilter('all')}
+                  className="ka-btn ka-btn-sm ka-btn-outline"
+                  style={{ height: '34px' }}
+                  onClick={handleExportParcelsExcel}
                 >
-                  Todas
+                  <FileSpreadsheet size={14} /> Excel
                 </button>
-                <button
-                  type="button"
-                  className={`ka-tab${parcelStatusFilter === 'waiting' ? ' active' : ''}`}
-                  onClick={() => setParcelStatusFilter('waiting')}
-                >
-                  Por levantar ({waitingParcels})
-                </button>
-                <button
-                  type="button"
-                  className={`ka-tab${parcelStatusFilter === 'delivered' ? ' active' : ''}`}
-                  onClick={() => setParcelStatusFilter('delivered')}
-                >
-                  Entregues
-                </button>
-              </div>
-              <span className="ka-badge ka-badge-navy">
-                {pluralize(filteredParcels.length, 'encomenda', 'encomendas')}
-              </span>
+              )}
             </div>
           </div>
 
