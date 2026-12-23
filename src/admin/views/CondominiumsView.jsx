@@ -28,11 +28,13 @@ const MODULE_LABELS = [
   { key: 'aiAssist', label: 'KONDO AI' },
 ];
 
-export function CondominiumsView({ onOpenModal, onNavigate }) {
+export function CondominiumsView({ searchQuery = '', onOpenModal, onNavigate }) {
   const {
     activeOrg,
     orgCondominiums,
     activeCondo,
+    allResidents = [],
+    teamUsers = [],
     switchCondominium,
     toggleCondoModule,
     updateCondominium,
@@ -67,10 +69,23 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
   const archivedList = useMemo(() => orgCondominiums.filter((c) => c.isArchived), [orgCondominiums]);
 
   const visibleCondos = useMemo(() => {
-    if (statusTab === 'active') return activeList;
-    if (statusTab === 'archived') return archivedList;
-    return orgCondominiums;
-  }, [statusTab, activeList, archivedList, orgCondominiums]);
+    const base =
+      statusTab === 'active'
+        ? activeList
+        : statusTab === 'archived'
+        ? archivedList
+        : orgCondominiums;
+    const q = (searchQuery || '').trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (c) =>
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.code || '').toLowerCase().includes(q) ||
+        String(c.location || '').toLowerCase().includes(q) ||
+        String(c.syndicName || '').toLowerCase().includes(q) ||
+        String(c.multicaixaEntity || '').toLowerCase().includes(q)
+    );
+  }, [statusTab, activeList, archivedList, orgCondominiums, searchQuery]);
 
   const totalUnits = activeList.reduce((sum, c) => sum + c.totalUnits, 0);
   const occupiedUnits = activeList.reduce((sum, c) => sum + c.occupiedUnits, 0);
@@ -234,6 +249,10 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
             const isCurrent = activeCondo && c.id === activeCondo.id && !c.isArchived;
             const isLocked = !c.isArchived && !isCurrent;
             const monthlyPotential = c.occupiedUnits * c.monthlyFeeKz;
+            const condoResidentsCount = allResidents.filter((r) => r.condominium_id === c.id).length;
+            const hasActiveSyndicLogin = teamUsers.some(
+              (u) => u.condominium_id === c.id && u.role === 'CONDO_MANAGER' && u.isActive
+            );
 
             return (
               <article
@@ -277,7 +296,9 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
 
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, marginBottom: '6px' }}>
-                      <span style={{ color: '#536379' }}>Ocupação das fracções</span>
+                      <span style={{ color: '#536379' }}>
+                        Ocupação ({condoResidentsCount} {condoResidentsCount === 1 ? 'morador' : 'moradores'} no D1)
+                      </span>
                       <span className="ka-tabular" style={{ color: '#142B4A' }}>
                         {c.occupiedUnits}/{c.totalUnits} ({occ}%)
                       </span>
@@ -288,9 +309,26 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
                   </div>
 
                   <div style={{ fontSize: '12.5px', color: '#424F60', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Shield size={13} color="#167C80" />
-                      <strong>Síndico:</strong> {c.syndicName}
+                    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Shield size={13} color="#167C80" />
+                        <strong>Síndico:</strong> {c.syndicName}
+                      </span>
+                      {hasActiveSyndicLogin ? (
+                        <span className="ka-badge ka-badge-ok" style={{ fontSize: '11px' }}>
+                          Login ativo
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('team')}
+                          className="ka-badge ka-badge-warn"
+                          style={{ border: 0, cursor: 'pointer', fontSize: '11px' }}
+                          title="Criar acesso de Síndico em Equipa & Acessos"
+                        >
+                          Sem login →
+                        </button>
+                      )}
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Phone size={13} color="#167C80" />
@@ -300,9 +338,9 @@ export function CondominiumsView({ onOpenModal, onNavigate }) {
 
                   {!c.isArchived && (
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px', minHeight: '18px' }}>
                         <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#637792' }}>
-                          Módulos Ativos (Personalizável por Condomínio)
+                          Módulos Ativos
                         </span>
                         {isLocked && (
                           <span

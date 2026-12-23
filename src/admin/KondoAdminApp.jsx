@@ -106,7 +106,7 @@ export function KondoAdminApp({ onLogout }) {
           <DashboardView onNavigate={setSelectedTab} onOpenModal={openModal} />
         )}
         {activeTab === 'condominiums' && (
-          <CondominiumsView onNavigate={setSelectedTab} onOpenModal={openModal} />
+          <CondominiumsView searchQuery={searchQuery} onNavigate={setSelectedTab} onOpenModal={openModal} />
         )}
         {activeTab === 'team' && (
           <TeamUsersView searchQuery={searchQuery} onOpenModal={openModal} />

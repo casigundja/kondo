@@ -85,6 +85,10 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
 
   const [selectedPassId, setSelectedPassId] = useState(null);
   const [communityTab, setCommunityTab] = useState('reservations');
+  const reservationsEnabled = activeCondo?.modules?.reservations !== false;
+  const assembliesEnabled = activeCondo?.modules?.assemblies !== false;
+  const effectiveCommunityTab =
+    !reservationsEnabled && communityTab === 'reservations' ? 'announcements' : communityTab;
   const [payStatusFilter, setPayStatusFilter] = useState('all'); // 'all' | 'open' | 'overdue' | 'paid'
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [payMethod, setPayMethod] = useState('Multicaixa Express');
@@ -141,8 +145,8 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
   }, [parcels, activeResident]);
 
   const openAssemblies = useMemo(
-    () => assemblies.filter((a) => a.status === 'Aberta'),
-    [assemblies]
+    () => (assembliesEnabled ? assemblies.filter((a) => a.status === 'Aberta') : []),
+    [assemblies, assembliesEnabled]
   );
 
   const myPasses = useMemo(() => {
@@ -402,15 +406,17 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
                 <KeyRound size={15} />
                 Convidar Visitante (QR)
               </button>
-              <button
-                type="button"
-                className="ka-btn"
-                style={{ background: 'rgba(255,255,255,0.08)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.2)' }}
-                onClick={() => onOpenModal('reservation')}
-              >
-                <Calendar size={15} />
-                Reservar Espaço
-              </button>
+              {reservationsEnabled && (
+                <button
+                  type="button"
+                  className="ka-btn"
+                  style={{ background: 'rgba(255,255,255,0.08)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.2)' }}
+                  onClick={() => onOpenModal('reservation')}
+                >
+                  <Calendar size={15} />
+                  Reservar Espaço
+                </button>
+              )}
             </div>
           </section>
 
@@ -1196,30 +1202,34 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
               <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('ticket')}>
                 <Wrench size={15} /> Abrir Ocorrência
               </button>
-              <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('reservation')}>
-                <Plus size={15} /> Pedir Reserva
-              </button>
+              {reservationsEnabled && (
+                <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('reservation')}>
+                  <Plus size={15} /> Pedir Reserva
+                </button>
+              )}
             </div>
           </div>
 
           <div className="ka-tabs" role="tablist" style={{ alignSelf: 'flex-start' }}>
+            {reservationsEnabled && (
+              <button
+                type="button"
+                className={`ka-tab${effectiveCommunityTab === 'reservations' ? ' active' : ''}`}
+                onClick={() => setCommunityTab('reservations')}
+              >
+                Minhas Reservas ({myReservations.length})
+              </button>
+            )}
             <button
               type="button"
-              className={`ka-tab${communityTab === 'reservations' ? ' active' : ''}`}
-              onClick={() => setCommunityTab('reservations')}
-            >
-              Minhas Reservas ({myReservations.length})
-            </button>
-            <button
-              type="button"
-              className={`ka-tab${communityTab === 'announcements' ? ' active' : ''}`}
+              className={`ka-tab${effectiveCommunityTab === 'announcements' ? ' active' : ''}`}
               onClick={() => setCommunityTab('announcements')}
             >
               Comunicados ({announcements.length})
             </button>
             <button
               type="button"
-              className={`ka-tab${communityTab === 'tickets' ? ' active' : ''}`}
+              className={`ka-tab${effectiveCommunityTab === 'tickets' ? ' active' : ''}`}
               onClick={() => setCommunityTab('tickets')}
             >
               Minhas Ocorrências ({myTickets.length})
@@ -1227,7 +1237,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             {activeCondo?.modules?.services !== false && (
               <button
                 type="button"
-                className={`ka-tab${communityTab === 'services' ? ' active' : ''}`}
+                className={`ka-tab${effectiveCommunityTab === 'services' ? ' active' : ''}`}
                 onClick={() => setCommunityTab('services')}
               >
                 KONDO Services ({providers.length})
@@ -1235,7 +1245,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             )}
           </div>
 
-          {communityTab === 'reservations' && (
+          {effectiveCommunityTab === 'reservations' && reservationsEnabled && (
             <section className="ka-card">
               <div className="ka-card-head">
                 <div>
@@ -1303,7 +1313,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </section>
           )}
 
-          {communityTab === 'announcements' && (
+          {effectiveCommunityTab === 'announcements' && (
             <div className="ka-grid-2">
               {announcements.map((a) => (
                 <article key={a.id} className="ka-card">
@@ -1324,7 +1334,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </div>
           )}
 
-          {communityTab === 'tickets' && (
+          {effectiveCommunityTab === 'tickets' && (
             <section className="ka-card">
               <div className="ka-card-head">
                 <div>
@@ -1377,7 +1387,7 @@ export function ResidentPortalView({ activeTab, onNavigate, onOpenModal }) {
             </section>
           )}
 
-          {communityTab === 'services' && (
+          {effectiveCommunityTab === 'services' && (
             <div className="ka-grid-3">
               {providers.map((p) => (
                 <article key={p.id} className="ka-card">

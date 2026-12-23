@@ -101,7 +101,7 @@ function LandingPage({ onOpenLogin, onOpenPrivacy, onOpenTerms }) {
 }
 
 function AppRouter() {
-  const { dbMode, sessionUser, logout } = useKondoStore();
+  const { dbMode, sessionUser, activeCondo, logout } = useKondoStore();
   const [route, setRoute] = useState(detectRoute);
 
   useEffect(() => {
@@ -210,7 +210,9 @@ function AppRouter() {
           )}
         </Suspense>
       )}
-      {!embedded && effectiveRoute !== 'demo' && (
+      {!embedded &&
+        effectiveRoute !== 'demo' &&
+        (effectiveRoute !== 'admin' || activeCondo?.modules?.aiAssist !== false) && (
         <KondoAiChatWidget
           key={sessionUser?.id || 'guest'}
           route={effectiveRoute}

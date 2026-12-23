@@ -16,6 +16,8 @@ export function OperationsView({ searchQuery, onOpenModal }) {
     cycleTicketStatus,
   } = useKondoStore();
   const [subTab, setSubTab] = useState('tickets');
+  const reservationsEnabled = activeCondo?.modules?.reservations !== false;
+  const effectiveSubTab = !reservationsEnabled && subTab === 'reservations' ? 'tickets' : subTab;
 
   const q = (searchQuery || '').trim().toLowerCase();
 
@@ -66,7 +68,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
           </p>
         </div>
         <div className="ka-actions-row">
-          {roleConfig.canApproveReservations && (
+          {roleConfig.canApproveReservations && reservationsEnabled && (
             <button type="button" className="ka-btn ka-btn-outline" onClick={() => onOpenModal('reservation')}>
               <Calendar size={15} /> Nova Reserva
             </button>
@@ -83,18 +85,20 @@ export function OperationsView({ searchQuery, onOpenModal }) {
       </div>
 
       <div className="ka-tabs" role="tablist" style={{ alignSelf: 'flex-start' }}>
-        <button type="button" className={`ka-tab${subTab === 'tickets' ? ' active' : ''}`} onClick={() => setSubTab('tickets')}>
+        <button type="button" className={`ka-tab${effectiveSubTab === 'tickets' ? ' active' : ''}`} onClick={() => setSubTab('tickets')}>
           Manutenções &amp; Ocorrências ({filteredTickets.length})
         </button>
-        <button type="button" className={`ka-tab${subTab === 'reservations' ? ' active' : ''}`} onClick={() => setSubTab('reservations')}>
-          Reservas de Espaços ({filteredReservations.length})
-        </button>
-        <button type="button" className={`ka-tab${subTab === 'announcements' ? ' active' : ''}`} onClick={() => setSubTab('announcements')}>
+        {reservationsEnabled && (
+          <button type="button" className={`ka-tab${effectiveSubTab === 'reservations' ? ' active' : ''}`} onClick={() => setSubTab('reservations')}>
+            Reservas de Espaços ({filteredReservations.length})
+          </button>
+        )}
+        <button type="button" className={`ka-tab${effectiveSubTab === 'announcements' ? ' active' : ''}`} onClick={() => setSubTab('announcements')}>
           Comunicados ({filteredAnnouncements.length})
         </button>
       </div>
 
-      {subTab === 'tickets' && (
+      {effectiveSubTab === 'tickets' && (
         <section className="ka-card">
           <div className="ka-card-head">
             <div>
@@ -190,7 +194,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
         </section>
       )}
 
-      {subTab === 'reservations' && (
+      {effectiveSubTab === 'reservations' && reservationsEnabled && (
         <section className="ka-card">
           <div className="ka-card-head">
             <div>
@@ -291,7 +295,7 @@ export function OperationsView({ searchQuery, onOpenModal }) {
         </section>
       )}
 
-      {subTab === 'announcements' && (
+      {effectiveSubTab === 'announcements' && (
         <div className="ka-grid-2">
           {filteredAnnouncements.map((a) => (
             <article key={a.id} className="ka-card">

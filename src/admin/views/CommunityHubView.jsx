@@ -68,8 +68,10 @@ export function CommunityHubView({ searchQuery = '' }) {
     activeRole === 'CONDO_MANAGER';
   const isConcierge = activeRole === 'STAFF_CONCIERGE';
   const isResident = activeRole === 'RESIDENT_OWNER';
+  const assembliesEnabled = activeCondo?.modules?.assemblies !== false;
 
   const [subTab, setSubTab] = useState('parcels');
+  const effectiveSubTab = (!assembliesEnabled || isConcierge) && subTab === 'assemblies' ? 'parcels' : subTab;
   const [formOpen, setFormOpen] = useState(null); // 'parcel' | 'assembly' | 'document' | null
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -377,7 +379,7 @@ export function CommunityHubView({ searchQuery = '' }) {
               Registar Encomenda
             </button>
           )}
-          {isManager && (
+          {isManager && assembliesEnabled && (
             <button
               type="button"
               className="ka-btn ka-btn-outline"
@@ -424,7 +426,7 @@ export function CommunityHubView({ searchQuery = '' }) {
           tone="teal"
           meta="Registo auditado na portaria"
         />
-        {!isConcierge && (
+        {!isConcierge && assembliesEnabled && (
           <KpiCard
             label="Assembleias Abertas"
             value={openAssemblies}
@@ -446,15 +448,15 @@ export function CommunityHubView({ searchQuery = '' }) {
       <div className="ka-tabs" role="tablist" style={{ marginBottom: '16px' }}>
         <button
           type="button"
-          className={`ka-tab${subTab === 'parcels' ? ' active' : ''}`}
+          className={`ka-tab${effectiveSubTab === 'parcels' ? ' active' : ''}`}
           onClick={() => setSubTab('parcels')}
         >
           Encomendas ({residentScopedParcels.length})
         </button>
-        {!isConcierge && (
+        {!isConcierge && assembliesEnabled && (
           <button
             type="button"
-            className={`ka-tab${subTab === 'assemblies' ? ' active' : ''}`}
+            className={`ka-tab${effectiveSubTab === 'assemblies' ? ' active' : ''}`}
             onClick={() => setSubTab('assemblies')}
           >
             Assembleias ({assemblies.length})
@@ -462,7 +464,7 @@ export function CommunityHubView({ searchQuery = '' }) {
         )}
         <button
           type="button"
-          className={`ka-tab${subTab === 'documents' ? ' active' : ''}`}
+          className={`ka-tab${effectiveSubTab === 'documents' ? ' active' : ''}`}
           onClick={() => setSubTab('documents')}
         >
           Documentos ({documents.length})
@@ -645,7 +647,7 @@ export function CommunityHubView({ searchQuery = '' }) {
       )}
 
       {/* SUBTAB 1: ENCOMENDAS */}
-      {subTab === 'parcels' && (
+      {effectiveSubTab === 'parcels' && (
         <section className="ka-card">
           <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
             <div>
@@ -826,7 +828,7 @@ export function CommunityHubView({ searchQuery = '' }) {
       )}
 
       {/* SUBTAB 2: ASSEMBLEIAS DIGITAIS */}
-      {subTab === 'assemblies' && !isConcierge && (
+      {effectiveSubTab === 'assemblies' && !isConcierge && assembliesEnabled && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {filteredAssemblies.map((asm) => {
             const total = Math.max(0, Number(asm.totalVotes || 0));
@@ -947,7 +949,7 @@ export function CommunityHubView({ searchQuery = '' }) {
       )}
 
       {/* SUBTAB 3: DOCUMENTOS & TRANSPARÊNCIA */}
-      {subTab === 'documents' && (
+      {effectiveSubTab === 'documents' && (
         <section className="ka-card">
           <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
             <div>
