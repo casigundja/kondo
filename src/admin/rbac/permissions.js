@@ -100,9 +100,33 @@ export function canPerformAction(roleId, action, context = {}) {
   }
 }
 
-function getTodayAngolaIso() {
+export function getTodayAngolaIso() {
   const wat = new Date(Date.now() + 60 * 60 * 1000);
   return `${wat.getUTCFullYear()}-${String(wat.getUTCMonth() + 1).padStart(2, '0')}-${String(wat.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Resolve o estado efetivo de uma fatura considerando a data atual de Angola (WAT).
+ * Uma fatura 'Pendente' cuja data de vencimento já passou é promovida a 'Em atraso'.
+ */
+export function resolveEffectiveInvoiceStatus(invoice, todayIso = getTodayAngolaIso()) {
+  if (!invoice) return 'Pendente';
+  if (
+    invoice.status === 'Pendente' &&
+    typeof invoice.dueDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(invoice.dueDate) &&
+    invoice.dueDate < todayIso
+  ) {
+    return 'Em atraso';
+  }
+  return invoice.status;
+}
+
+export function normalizeInvoicesStatus(invoices = [], todayIso = getTodayAngolaIso()) {
+  return invoices.map((inv) => {
+    const effective = resolveEffectiveInvoiceStatus(inv, todayIso);
+    return effective === inv.status ? inv : { ...inv, status: effective };
+  });
 }
 
 /**
@@ -123,17 +147,12 @@ export function reconcileResidentsFinancialStatus(residents = [], invoices = [],
       return res;
     }
 
-    const isOverdue = (inv) =>
-      inv.status === 'Em atraso' ||
-      (inv.status === 'Pendente' &&
-        typeof inv.dueDate === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(inv.dueDate) &&
-        inv.dueDate < todayIso);
+    const isOverdue = (inv) => resolveEffectiveInvoiceStatus(inv, todayIso) === 'Em atraso';
 
     let nextStatus = 'Em dia';
     if (unitInvoices.some(isOverdue)) {
       nextStatus = 'Em atraso';
-    } else if (unitInvoices.some((inv) => inv.status === 'Pendente')) {
+    } else if (unitInvoices.some((inv) => resolveEffectiveInvoiceStatus(inv, todayIso) === 'Pendente')) {
       nextStatus = 'A vencer';
     }
 

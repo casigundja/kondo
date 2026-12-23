@@ -176,7 +176,18 @@ function mapResident(r) {
   };
 }
 
+function getTodayAngolaDateIso() {
+  const wat = new Date(Date.now() + 60 * 60 * 1000);
+  return `${wat.getUTCFullYear()}-${String(wat.getUTCMonth() + 1).padStart(2, '0')}-${String(wat.getUTCDate()).padStart(2, '0')}`;
+}
+
 function mapInvoice(r) {
+  const dueDate = formatDateIso(r.due_date);
+  const todayWat = getTodayAngolaDateIso();
+  const effectiveStatus =
+    r.status === 'Pendente' && dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) && dueDate < todayWat
+      ? 'Em atraso'
+      : r.status;
   return {
     id: r.id,
     organization_id: r.organization_id,
@@ -186,9 +197,9 @@ function mapInvoice(r) {
     residentName: r.resident_name,
     description: r.description,
     amountKz: Number(r.amount_kz),
-    dueDate: formatDateIso(r.due_date),
+    dueDate,
     paidAt: formatDateIso(r.paid_at),
-    status: r.status,
+    status: effectiveStatus,
     method: r.payment_method,
     entity: r.multicaixa_entity,
     reference: r.multicaixa_reference,
@@ -376,15 +387,15 @@ function generatePickupCode() {
 }
 
 function getDefaultBillingPeriod() {
-  const now = new Date();
+  const wat = new Date(Date.now() + 60 * 60 * 1000);
   const months = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
   ];
-  const monthLabel = months[now.getMonth()];
-  const year = now.getFullYear();
-  const due = new Date(year, now.getMonth() + 1, 10);
-  const dueIso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+  const nextMonthDate = new Date(Date.UTC(wat.getUTCFullYear(), wat.getUTCMonth() + 1, 10));
+  const monthLabel = months[nextMonthDate.getUTCMonth()];
+  const year = nextMonthDate.getUTCFullYear();
+  const dueIso = `${year}-${String(nextMonthDate.getUTCMonth() + 1).padStart(2, '0')}-10`;
   return { description: `Quota Ordinária • ${monthLabel} ${year}`, dueDate: dueIso };
 }
 
@@ -1057,7 +1068,7 @@ export function createKondoApiMiddleware({
             invoiceRow = invRes.rows[0] || null;
           }
           if (!invoiceRow) return { found: false };
-          const today = new Date().toISOString().slice(0, 10);
+          const today = getTodayAngolaDateIso();
           if (isPaid) {
             if (tx) {
               await client.query(
@@ -3357,8 +3368,12 @@ export function createKondoApiMiddleware({
         const batchDue = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate || ''))
           ? String(body.dueDate)
           : defaults.dueDate;
+        const requestedAmount = Number(body.amountKz);
         const createdList = await withRlsTransaction(session, async (client) => {
           const condo = await verifyCondoScope(client, session, condoId);
+          const batchAmount = Number.isFinite(requestedAmount) && requestedAmount >= 100
+            ? Math.round(requestedAmount)
+            : Number(condo.monthly_fee_kz);
 
           const dupCheck = await client.query(
             `SELECT COUNT(*) AS cnt FROM invoices WHERE organization_id = $1 AND condominium_id = $2 AND LOWER(description) = LOWER($3) AND status <> 'Cancelado'`,
@@ -3389,7 +3404,7 @@ export function createKondoApiMiddleware({
                 r.unit,
                 r.name,
                 batchDesc,
-                Number(condo.monthly_fee_kz),
+                batchAmount,
                 batchDue,
                 condo.multicaixa_entity,
                 generateMulticaixaRef(),
@@ -3401,6 +3416,7 @@ export function createKondoApiMiddleware({
             name: condo.name,
             description: batchDesc,
             dueDate: batchDue,
+            amountKz: batchAmount,
             count: out.length,
           });
           return out;
@@ -3419,7 +3435,13 @@ export function createKondoApiMiddleware({
           writeJson(res, 400, { error: 'Estado de fatura inválido.' });
           return;
         }
-        const allowedMethods = ['Multicaixa Express', 'Referência ATM', 'Referência Multicaixa', 'Transferência Bancária'];
+        const allowedMethods = [
+          'Multicaixa Express',
+          'Referência ATM',
+          'Referência Multicaixa',
+          'Transferência Bancária',
+          'Numerário (Tesouraria)',
+        ];
         const chosenMethod = allowedMethods.includes(String(body.paymentMethod || '').trim())
           ? String(body.paymentMethod).trim()
           : 'Multicaixa Express';
@@ -3445,7 +3467,12 @@ export function createKondoApiMiddleware({
             return { status: 403, error: 'Sem permissão para alterar o estado desta fatura.' };
           }
 
-          const today = new Date().toISOString().slice(0, 10);
+          const today = getTodayAngolaDateIso();
+          const dueIso = formatDateIso(inv.due_date);
+          const persistedStatus =
+            nextStatus === 'Pendente' && dueIso && /^\d{4}-\d{2}-\d{2}$/.test(dueIso) && dueIso < today
+              ? 'Em atraso'
+              : nextStatus;
           const upd = await client.query(
             `UPDATE invoices
                 SET status = $1::invoice_status,
@@ -3454,11 +3481,11 @@ export function createKondoApiMiddleware({
                     updated_at = now()
               WHERE id = $3
               RETURNING *`,
-            [nextStatus, today, invId, chosenMethod]
+            [persistedStatus, today, invId, chosenMethod]
           );
           await writeAuditLog(client, session, 'UPDATE_INVOICE_STATUS', 'invoices', invId, {
-            status: nextStatus,
-            paymentMethod: nextStatus === 'Pago' ? chosenMethod : undefined,
+            status: persistedStatus,
+            paymentMethod: persistedStatus === 'Pago' ? chosenMethod : undefined,
           });
           return { status: 200, invoice: mapInvoice(upd.rows[0]) };
         }, pool);
@@ -4448,7 +4475,7 @@ export function createKondoApiMiddleware({
           await verifyCondoScope(client, session, tx.condominium_id);
 
           if (decision === 'approve') {
-            const today = new Date().toISOString().slice(0, 10);
+            const today = getTodayAngolaDateIso();
             const txUpd = await client.query(
               `UPDATE payment_transactions SET status = 'Confirmado', confirmed_at = datetime('now') WHERE id = $1 RETURNING *`,
               [tx.id]

@@ -7,7 +7,11 @@ import {
   generateMulticaixaRef,
   generateQrCode,
 } from '../src/admin/data/mockTenants.js';
-import { reconcileResidentsFinancialStatus } from '../src/admin/rbac/permissions.js';
+import {
+  normalizeInvoicesStatus,
+  reconcileResidentsFinancialStatus,
+  resolveEffectiveInvoiceStatus,
+} from '../src/admin/rbac/permissions.js';
 
 describe('Integrações Internas — Sincronização Financeira KONDO Pay <-> Moradores', () => {
   it('atualiza o estado financeiro do morador de "Em atraso" para "Em dia" assim que a quota é paga', () => {
@@ -60,6 +64,26 @@ describe('Integrações Internas — Sincronização Financeira KONDO Pay <-> Mo
     const synced = reconcileResidentsFinancialStatus(residents, invoices);
     assert.equal(synced[0].financialStatus, 'Em atraso');
     assert.equal(synced[1].financialStatus, 'Em dia', 'Fatura de outro tenant/condomínio nunca deve afetar morador');
+  });
+
+  it('promove automaticamente faturas Pendente vencidas (WAT) para "Em atraso" sem afetar Pago ou Cancelado', () => {
+    const sample = [
+      { id: '1', status: 'Pendente', dueDate: '2026-12-18' },
+      { id: '2', status: 'Pendente', dueDate: '2027-01-10' },
+      { id: '3', status: 'Pago', dueDate: '2026-12-10' },
+      { id: '4', status: 'Cancelado', dueDate: '2026-12-10' },
+    ];
+
+    assert.equal(resolveEffectiveInvoiceStatus(sample[0], '2026-12-23'), 'Em atraso');
+    assert.equal(resolveEffectiveInvoiceStatus(sample[1], '2026-12-23'), 'Pendente');
+    assert.equal(resolveEffectiveInvoiceStatus(sample[2], '2026-12-23'), 'Pago');
+    assert.equal(resolveEffectiveInvoiceStatus(sample[3], '2026-12-23'), 'Cancelado');
+
+    const normalized = normalizeInvoicesStatus(sample, '2026-12-23');
+    assert.deepEqual(
+      normalized.map((i) => i.status),
+      ['Em atraso', 'Pendente', 'Pago', 'Cancelado']
+    );
   });
 
   it('formata valores em Kwanzas (Kz), referências Multicaixa e Passes QR válidos', () => {

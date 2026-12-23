@@ -23,6 +23,8 @@ import {
 import {
   canPerformAction,
   getEffectiveAllowedTabs,
+  getTodayAngolaIso,
+  normalizeInvoicesStatus,
   reconcileResidentsFinancialStatus,
 } from '../rbac/permissions.js';
 import { getRoleConfig } from '../rbac/roles.js';
@@ -254,8 +256,10 @@ export function KondoStoreProvider({ children }) {
   const scopedInvoices = useMemo(
     () =>
       activeCondo
-        ? state.invoices.filter(
-            (i) => i.organization_id === activeOrg.id && i.condominium_id === activeCondo.id
+        ? normalizeInvoicesStatus(
+            state.invoices.filter(
+              (i) => i.organization_id === activeOrg.id && i.condominium_id === activeCondo.id
+            )
           )
         : [],
     [state.invoices, activeOrg.id, activeCondo]
@@ -1357,6 +1361,10 @@ export function KondoStoreProvider({ children }) {
     const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
     const defaultDesc = `Quota Ordinária • ${months[now.getMonth()]} ${now.getFullYear()}`;
     const defaultDue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-10`;
+    const batchAmount =
+      Number.isFinite(Number(options.amountKz)) && Number(options.amountKz) >= 100
+        ? Math.round(Number(options.amountKz))
+        : activeCondo.monthlyFeeKz;
     const batch = scopedResidents.map((res, idx) => ({
       id: `inv_batch_${Date.now()}_${idx}`,
       organization_id: activeOrg.id,
@@ -1364,7 +1372,7 @@ export function KondoStoreProvider({ children }) {
       unit: res.unit,
       residentName: res.name,
       description: options.description || defaultDesc,
-      amountKz: activeCondo.monthlyFeeKz,
+      amountKz: batchAmount,
       dueDate: options.dueDate || defaultDue,
       paidAt: null,
       status: 'Pendente',
@@ -1425,7 +1433,7 @@ export function KondoStoreProvider({ children }) {
         return { ok: true, invoice: updated };
       }
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getTodayAngolaIso();
       const nextMethod = paymentMethod || 'Multicaixa Express';
       setState((cur) => {
         const nextInvoices = cur.invoices.map((inv) =>
