@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Ban, CheckCircle2, Clock, Copy, Layers, Plus, Send } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Clock, Copy, FileSpreadsheet, Layers, Plus, Send } from 'lucide-react';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { KpiCard } from '../components/KpiCard';
 import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { formatKz } from '../data/mockTenants';
 import { useKondoStore } from '../store/useKondoStore';
+import { downloadKondoExcel } from '../utils/kondoExcel';
 
 function formatDatePt(isoDate) {
   const raw = String(isoDate || '').trim();
@@ -104,6 +105,83 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
     }
   };
 
+  const handleExportExcel = () => {
+    if (filtered.length === 0) {
+      notify?.('Nenhum lançamento financeiro para exportar no filtro atual.', 'info');
+      return;
+    }
+
+    let expPaid = 0;
+    let expPending = 0;
+    let expOverdue = 0;
+    filtered.forEach((inv) => {
+      if (inv.status === 'Cancelado') return;
+      if (inv.status === 'Pago') expPaid += Number(inv.amountKz || 0);
+      else if (inv.status === 'Em atraso') expOverdue += Number(inv.amountKz || 0);
+      else expPending += Number(inv.amountKz || 0);
+    });
+
+    downloadKondoExcel({
+      filename: `kondo-pay-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'KONDO Pay',
+      title: `KONDO Pay — Extrato Financeiro (${activeCondo.name})`,
+      subtitle: `Entidade Multicaixa ${activeCondo.multicaixaEntity}  •  Filtro: ${statusFilter}`,
+      summary: [
+        { label: 'Recebido (Pago)', value: formatKz(expPaid), tone: 'ok' },
+        { label: 'A Receber (Pendente)', value: formatKz(expPending), tone: 'warn' },
+        { label: 'Em Atraso', value: formatKz(expOverdue), tone: expOverdue > 0 ? 'err' : 'ok' },
+        { label: 'Lançamentos', value: filtered.length, tone: 'navy' },
+      ],
+      columns: [
+        { header: 'Fracção', bold: true, minWidth: 18, maxWidth: 24 },
+        { header: 'Condómino', minWidth: 22, maxWidth: 28 },
+        { header: 'Descrição', minWidth: 26, maxWidth: 34 },
+        { header: 'Canal', minWidth: 18, maxWidth: 24 },
+        { header: 'Entidade', align: 'center', minWidth: 11, maxWidth: 14 },
+        { header: 'Referência Multicaixa', align: 'center', minWidth: 20, maxWidth: 24 },
+        { header: 'Vencimento', align: 'center', minWidth: 14, maxWidth: 16 },
+        { header: 'Data Pagamento', align: 'center', minWidth: 15, maxWidth: 18 },
+        { header: 'Estado', align: 'center', minWidth: 15, maxWidth: 18 },
+        {
+          header: 'Montante (Kz)',
+          type: 'currency',
+          sum: true,
+          sumExclude: { colIndex: 8, value: 'Cancelado' },
+          minWidth: 19,
+          maxWidth: 22,
+        },
+      ],
+      rows: filtered.map((inv) => {
+        const displayStatus = inv.pendingTransaction ? inv.pendingTransaction.status : inv.status;
+        const statusTone =
+          inv.status === 'Pago'
+            ? 'ok'
+            : inv.pendingTransaction
+            ? 'teal'
+            : inv.status === 'Em atraso'
+            ? 'err'
+            : inv.status === 'Cancelado'
+            ? 'navy'
+            : 'warn';
+        return [
+          inv.unit,
+          inv.residentName,
+          inv.description,
+          inv.method || 'Multicaixa Express',
+          inv.entity || activeCondo.multicaixaEntity,
+          inv.reference,
+          formatDatePt(inv.dueDate),
+          inv.status === 'Pago' && inv.paidAt ? formatDatePt(inv.paidAt) : '—',
+          { value: displayStatus, tone: statusTone },
+          { value: Number(inv.amountKz || 0), tone: inv.status === 'Em atraso' ? 'err' : null },
+        ];
+      }),
+      totalsLabel: `TOTAL ATIVO (${filtered.filter((i) => i.status !== 'Cancelado').length} lançamentos)`,
+    });
+
+    notify?.(`${filtered.length} lançamento(s) exportados em Excel (.xlsx) com identidade KONDO.`, 'info');
+  };
+
   return (
     <>
       <div className="ka-page-head">
@@ -115,6 +193,10 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
           </p>
         </div>
         <div className="ka-actions-row">
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
+            <FileSpreadsheet size={15} />
+            Exportar Excel
+          </button>
           {roleConfig.canEmitBatchBilling && (
             <button
               type="button"

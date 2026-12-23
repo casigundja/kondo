@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Car,
   Clock,
-  Download,
+  FileSpreadsheet,
   MessageCircle,
   Pencil,
   Plus,
@@ -17,13 +17,10 @@ import { Pagination } from '../components/Pagination';
 import { formatKz } from '../data/mockTenants';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
+import { downloadKondoExcel } from '../utils/kondoExcel';
 
 function pluralize(count, singular, plural) {
   return `${count} ${count === 1 ? singular : plural}`;
-}
-
-function csvCell(value) {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 
 export function ResidentsView({ searchQuery, onOpenModal }) {
@@ -180,33 +177,69 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = () => {
     if (filtered.length === 0) {
       notify?.('Nenhum morador para exportar no filtro atual.', 'info');
       return;
     }
-    const header = ['Nome', 'Fracção', 'Vínculo', 'BI', 'Viatura', 'Telemóvel', 'E-mail', 'Biometria', 'Situação Financeira', 'Saldo em Aberto (Kz)'];
-    const rows = filtered.map((r) => [
-      r.name,
-      r.unit,
-      r.role,
-      r.bi,
-      r.vehicle,
-      r.phone,
-      r.email,
-      r.biometricStatus,
-      r.financialStatus,
-      openBalanceByResident.get(r.id) || 0,
-    ]);
-    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\n')}`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `moradores-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify?.(`${pluralize(filtered.length, 'morador exportado', 'moradores exportados')} em CSV.`, 'info');
+
+    const filteredValidated = filtered.filter((r) => r.biometricStatus === 'Validada').length;
+    const filteredOverdue = filtered.filter((r) => r.financialStatus === 'Em atraso').length;
+    const filteredOpenKz = filtered.reduce((sum, r) => sum + (openBalanceByResident.get(r.id) || 0), 0);
+
+    const filterParts = [
+      `Condomínio ${activeCondo.code || ''}`.trim(),
+      activeCondo.multicaixaEntity ? `Entidade Multicaixa ${activeCondo.multicaixaEntity}` : '',
+      bioFilter !== 'Todos' ? `Biometria: ${bioFilter}` : '',
+      finFilter !== 'Todos' ? `Finanças: ${finFilter}` : '',
+    ].filter(Boolean);
+
+    downloadKondoExcel({
+      filename: `kondo-moradores-${String(activeCondo.code || 'kondo').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Unidades & Moradores',
+      title: `Unidades & Moradores — ${activeCondo.name}`,
+      subtitle: filterParts.join('  •  '),
+      summary: [
+        { label: 'Moradores Exportados', value: filtered.length, tone: 'navy' },
+        { label: 'Biometria Validada', value: `${filteredValidated}/${filtered.length}`, tone: 'teal' },
+        { label: 'Com Quotas em Atraso', value: filteredOverdue, tone: filteredOverdue > 0 ? 'err' : 'ok' },
+        { label: 'Saldo em Aberto (Kz)', value: formatKz(filteredOpenKz), tone: filteredOpenKz > 0 ? 'warn' : 'ok' },
+      ],
+      columns: [
+        { header: 'Morador', bold: true, minWidth: 24, maxWidth: 30 },
+        { header: 'Fracção', bold: true, minWidth: 18, maxWidth: 24 },
+        { header: 'Vínculo', align: 'center', minWidth: 14, maxWidth: 18 },
+        { header: 'Documento (BI)', align: 'center', minWidth: 18, maxWidth: 22 },
+        { header: 'Viatura', align: 'center', minWidth: 15, maxWidth: 20 },
+        { header: 'Telemóvel', minWidth: 18, maxWidth: 22 },
+        { header: 'E-mail', minWidth: 24, maxWidth: 32 },
+        { header: 'Biometria (Access)', align: 'center', minWidth: 17, maxWidth: 20 },
+        { header: 'Situação Financeira', align: 'center', minWidth: 18, maxWidth: 22 },
+        { header: 'Saldo em Aberto (Kz)', type: 'currency', sum: true, minWidth: 20, maxWidth: 24 },
+      ],
+      rows: filtered.map((r) => {
+        const openKz = openBalanceByResident.get(r.id) || 0;
+        const bioTone =
+          r.biometricStatus === 'Validada' ? 'ok' : r.biometricStatus === 'Expirada' ? 'err' : 'warn';
+        const finTone =
+          r.financialStatus === 'Em dia' ? 'ok' : r.financialStatus === 'Em atraso' ? 'err' : 'warn';
+        return [
+          r.name,
+          r.unit,
+          r.role,
+          r.bi || '—',
+          r.vehicle || 'Sem viatura',
+          r.phone || '—',
+          r.email || '—',
+          { value: r.biometricStatus, tone: bioTone },
+          { value: r.financialStatus, tone: finTone },
+          { value: openKz, tone: r.financialStatus === 'Em atraso' && openKz > 0 ? 'err' : null },
+        ];
+      }),
+      totalsLabel: `TOTAL (${filtered.length} fracções)`,
+    });
+
+    notify?.(`${pluralize(filtered.length, 'morador exportado', 'moradores exportados')} em Excel (.xlsx) com identidade KONDO.`, 'info');
   };
 
   return (
@@ -231,9 +264,9 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
         </div>
         {canManage && (
           <div className="ka-actions-row">
-            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportCsv}>
-              <Download size={15} />
-              Exportar CSV
+            <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
+              <FileSpreadsheet size={15} />
+              Exportar Excel
             </button>
             <button type="button" className="ka-btn ka-btn-teal" onClick={() => onOpenModal('resident')}>
               <Plus size={16} />

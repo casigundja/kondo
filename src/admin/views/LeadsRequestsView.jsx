@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
-  Download,
+  FileSpreadsheet,
   Inbox,
   MessageCircle,
   RefreshCw,
@@ -17,6 +17,7 @@ import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { useKondoStore } from '../store/useKondoStore';
 import { formatAngolaDateTime } from '../utils/angolaTime';
+import { downloadKondoExcel } from '../utils/kondoExcel';
 
 const LEAD_STATUSES = ['Novo', 'Em contacto', 'Qualificado', 'Concluído', 'Arquivado'];
 
@@ -40,9 +41,11 @@ function buildLeadWhatsAppText(lead) {
   ].join('\n');
 }
 
-function csvCell(value) {
-  const s = String(value ?? '').replace(/"/g, '""');
-  return `"${s}"`;
+function statusExcelTone(status) {
+  if (status === 'Concluído' || status === 'Qualificado') return 'ok';
+  if (status === 'Em contacto') return 'teal';
+  if (status === 'Arquivado') return 'navy';
+  return 'warn';
 }
 
 export function LeadsRequestsView({ searchQuery }) {
@@ -158,37 +161,50 @@ export function LeadsRequestsView({ searchQuery }) {
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = () => {
     if (filtered.length === 0) {
       notify('Nenhuma solicitação para exportar no filtro atual.', 'info');
       return;
     }
-    const header = ['Nome', 'E-mail', 'Telefone', 'Cargo / Assunto', 'Origem', 'Data (WAT)', 'Estado', 'Notas'];
-    const lines = [
-      header.map(csvCell).join(';'),
-      ...filtered.map((l) =>
-        [
-          l.name,
-          l.email,
-          l.phone,
-          l.roleTitle,
-          sourceLabel(l.source),
-          l.createdAt ? formatAngolaDateTime(l.createdAt) : '',
-          l.status || 'Novo',
-          l.notes || '',
-        ]
-          .map(csvCell)
-          .join(';')
-      ),
-    ];
-    const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `solicitacoes-gundjatech-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify(`${filtered.length} solicitação(ões) exportadas em CSV.`, 'info');
+
+    const expNew = filtered.filter((l) => (l.status || 'Novo') === 'Novo').length;
+    const expInProg = filtered.filter((l) => l.status === 'Em contacto' || l.status === 'Qualificado').length;
+    const expPrivacy = filtered.filter((l) => l.source === 'privacy_channel').length;
+
+    downloadKondoExcel({
+      filename: `kondo-solicitacoes-gundjatech-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Solicitações GundjaTech',
+      title: 'Solicitações & Leads — Painel GundjaTech',
+      subtitle: `Estado: ${statusFilter}  •  Origem: ${sourceFilter === 'Todas' ? 'Todas as origens' : sourceLabel(sourceFilter)}`,
+      summary: [
+        { label: 'Solicitações Exportadas', value: filtered.length, tone: 'navy' },
+        { label: 'Novas (Por Atender)', value: expNew, tone: expNew > 0 ? 'warn' : 'ok' },
+        { label: 'Em Contacto / Qualificadas', value: expInProg, tone: 'teal' },
+        { label: 'Canal Privacidade / DPO', value: expPrivacy, tone: 'mint' },
+      ],
+      columns: [
+        { header: 'Solicitante', bold: true, minWidth: 22, maxWidth: 28 },
+        { header: 'E-mail', minWidth: 24, maxWidth: 32 },
+        { header: 'Telefone', minWidth: 18, maxWidth: 22 },
+        { header: 'Cargo / Assunto', minWidth: 22, maxWidth: 30 },
+        { header: 'Origem', align: 'center', minWidth: 22, maxWidth: 26 },
+        { header: 'Data (WAT)', align: 'center', minWidth: 17, maxWidth: 20 },
+        { header: 'Estado', align: 'center', minWidth: 15, maxWidth: 18 },
+        { header: 'Notas Internas', minWidth: 26, maxWidth: 44 },
+      ],
+      rows: filtered.map((l) => [
+        l.name,
+        l.email || '—',
+        l.phone || '—',
+        l.roleTitle || 'Não especificado',
+        { value: sourceLabel(l.source), tone: l.source === 'privacy_channel' ? 'navy' : 'teal' },
+        l.createdAt ? formatAngolaDateTime(l.createdAt) : '—',
+        { value: l.status || 'Novo', tone: statusExcelTone(l.status || 'Novo') },
+        l.notes || '—',
+      ]),
+    });
+
+    notify(`${filtered.length} solicitação(ões) exportadas em Excel (.xlsx) com identidade KONDO.`, 'info');
   };
 
   return (
@@ -211,9 +227,9 @@ export function LeadsRequestsView({ searchQuery }) {
               ? 'Webhook GundjaTech: Ativo'
               : 'Webhook externo: Pronto p/ configurar'}
           </span>
-          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportCsv}>
-            <Download size={15} />
-            Exportar CSV
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
+            <FileSpreadsheet size={15} />
+            Exportar Excel
           </button>
           <button
             type="button"

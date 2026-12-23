@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
-  Download,
+  FileSpreadsheet,
   RefreshCw,
   ScrollText,
   ShieldCheck,
@@ -13,6 +13,7 @@ import { usePagination } from '../hooks/usePagination';
 import { getRoleConfig } from '../rbac/roles';
 import { useKondoStore } from '../store/useKondoStore';
 import { normalizeUtcIso } from '../utils/angolaTime';
+import { downloadKondoExcel } from '../utils/kondoExcel';
 
 const ACTION_META = {
   LOGIN: { label: 'Login autenticado', category: 'auth', tone: 'teal' },
@@ -127,10 +128,6 @@ function summarizeMetadata(meta) {
   return parts.length > 0 ? parts.join(' • ') : 'Registo de auditoria gravado';
 }
 
-function csvCell(value) {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`;
-}
-
 export function AuditLogView({ searchQuery }) {
   const { activeOrg, activeRole, orgCondominiums, auditLogs, refreshAuditLogs, notify } = useKondoStore();
   const isSuperAdmin = activeRole === 'SUPER_ADMIN';
@@ -215,31 +212,64 @@ export function AuditLogView({ searchQuery }) {
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportExcel = () => {
     if (filtered.length === 0) {
       notify?.('Nenhum evento de auditoria para exportar no filtro atual.', 'info');
       return;
     }
-    const header = ['Data & Hora (WAT)', 'Ação', 'Módulo', 'Responsável', 'Perfil', 'E-mail', 'Condomínio / Escopo', 'Detalhes'];
-    const rows = filtered.map((l) => [
-      formatAngolaAuditDateTime(l.createdAt),
-      l.actionLabel,
-      l.entityLabel,
-      l.actorName,
-      getRoleConfig(l.actorRole).shortLabel,
-      l.actorEmail || '',
-      l.condoName,
-      l.details,
-    ]);
-    const csv = `\uFEFF${[header, ...rows].map((r) => r.map(csvCell).join(';')).join('\n')}`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `auditoria-${String(activeOrg.slug || 'kondo')}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify?.(`${pluralize(filtered.length, 'evento exportado', 'eventos exportados')} em CSV (Hora WAT).`, 'info');
+
+    const catLabel = CATEGORY_TABS.find((t) => t.id === catFilter)?.label || 'Todos';
+    const condoLabel =
+      condoFilter === 'ALL'
+        ? 'Todos os condomínios'
+        : orgCondominiums.find((c) => c.id === condoFilter)?.name || 'Condomínio';
+    const periodLabel =
+      periodFilter === 'TODAY'
+        ? 'Hoje (WAT)'
+        : periodFilter === '7D'
+        ? 'Últimos 7 dias'
+        : periodFilter === '30D'
+        ? 'Últimos 30 dias'
+        : 'Todo o histórico';
+
+    const expTeam = filtered.filter((l) => l.category === 'team').length;
+    const expCondos = filtered.filter((l) => l.category === 'condos').length;
+    const expFinAuth = filtered.filter((l) => l.category === 'finance' || l.category === 'auth').length;
+
+    downloadKondoExcel({
+      filename: `kondo-auditoria-${String(activeOrg.slug || 'kondo')}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Auditoria KONDO',
+      title: `Registo de Auditoria — ${activeOrg.name}`,
+      subtitle: `${condoLabel}  •  Categoria: ${catLabel}  •  Período: ${periodLabel}`,
+      summary: [
+        { label: 'Eventos Exportados', value: filtered.length, tone: 'navy' },
+        { label: 'Equipa & Moradores', value: expTeam, tone: 'teal' },
+        { label: 'Condomínios & Módulos', value: expCondos, tone: 'mint' },
+        { label: 'Financeiro & Segurança', value: expFinAuth, tone: 'ok' },
+      ],
+      columns: [
+        { header: 'Data & Hora (WAT)', align: 'center', minWidth: 19, maxWidth: 21 },
+        { header: 'Ação Executada', minWidth: 24, maxWidth: 30 },
+        { header: 'Módulo', minWidth: 18, maxWidth: 22 },
+        { header: 'Responsável', bold: true, minWidth: 22, maxWidth: 28 },
+        { header: 'Perfil', align: 'center', minWidth: 16, maxWidth: 20 },
+        { header: 'E-mail', minWidth: 26, maxWidth: 32 },
+        { header: 'Condomínio / Escopo', minWidth: 24, maxWidth: 30 },
+        { header: 'Detalhes Registados', minWidth: 28, maxWidth: 46 },
+      ],
+      rows: filtered.map((l) => [
+        formatAngolaAuditDateTime(l.createdAt),
+        { value: l.actionLabel, tone: l.tone },
+        l.entityLabel,
+        l.actorName,
+        getRoleConfig(l.actorRole).shortLabel,
+        l.actorEmail || '—',
+        l.condoName,
+        l.details,
+      ]),
+    });
+
+    notify?.(`${pluralize(filtered.length, 'evento exportado', 'eventos exportados')} em Excel (.xlsx) com identidade KONDO.`, 'info');
   };
 
   return (
@@ -252,9 +282,9 @@ export function AuditLogView({ searchQuery }) {
           </p>
         </div>
         <div className="ka-actions-row">
-          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportCsv}>
-            <Download size={15} />
-            Exportar CSV
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportExcel}>
+            <FileSpreadsheet size={15} />
+            Exportar Excel
           </button>
           <button type="button" className="ka-btn ka-btn-outline" onClick={handleRefresh} disabled={refreshing}>
             <RefreshCw size={15} />
