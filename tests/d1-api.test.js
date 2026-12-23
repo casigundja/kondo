@@ -1591,4 +1591,37 @@ describe('Sessões Assinadas HMAC & API Cloudflare D1 / SQLite KONDO (/api/kondo
       if (docId) await pool.query('DELETE FROM condo_documents WHERE id = $1', [docId]).catch(() => {});
     }
   });
+
+  it('oculta e protege contas SUPER_ADMIN contra leitura ou modificação por TENANT_ADMIN', async () => {
+    const mw = createTestMiddleware();
+
+    const adminLogin = mockRes();
+    await mw(
+      mockReq({ method: 'POST', url: '/auth/login', body: { identifier: 'admin@kondo.co.ao', password: 'kondo123' } }),
+      adminLogin
+    );
+    assert.equal(adminLogin.statusCode, 200);
+    const adminCookie = String(adminLogin.headers['set-cookie'] || '').split(';')[0];
+
+    const boot = mockRes();
+    await mw(mockReq({ method: 'GET', url: '/bootstrap', headers: { cookie: adminCookie } }), boot);
+    assert.equal(boot.statusCode, 200);
+    assert.equal(
+      boot.json.teamUsers.some((u) => u.role === 'SUPER_ADMIN'),
+      false,
+      'TENANT_ADMIN não pode ver contas SUPER_ADMIN na equipa'
+    );
+
+    const superId = '55555555-5555-4555-8555-555555555500';
+    for (const reqCfg of [
+      { method: 'PATCH', url: `/team/${superId}/status` },
+      { method: 'PATCH', url: `/team/${superId}/password`, body: { password: 'hacked123' } },
+      { method: 'PATCH', url: `/team/${superId}`, body: { name: 'Alterado', email: 'superadmin@kondo.co.ao' } },
+      { method: 'DELETE', url: `/team/${superId}` },
+    ]) {
+      const r = mockRes();
+      await mw(mockReq({ ...reqCfg, headers: { cookie: adminCookie } }), r);
+      assert.equal(r.statusCode, 403, `TENANT_ADMIN não pode executar ${reqCfg.method} ${reqCfg.url} sobre SUPER_ADMIN`);
+    }
+  });
 });

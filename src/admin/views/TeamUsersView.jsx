@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  Copy,
   KeyRound,
   Pencil,
   Plus,
+  Send,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   UserX,
@@ -18,17 +21,28 @@ import { usePagination } from '../hooks/usePagination';
 import { getRoleConfig } from '../rbac/roles';
 import { useKondoStore } from '../store/useKondoStore';
 
-const ROLE_TABS = [
-  { id: 'ALL', label: 'Todos' },
-  { id: 'CONDO_MANAGER', label: 'Síndicos' },
-  { id: 'STAFF_CONCIERGE', label: 'Portaria' },
-  { id: 'TENANT_ADMIN', label: 'Admins' },
-  { id: 'RESIDENT_OWNER', label: 'Moradores' },
-];
+function pluralize(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function generateStrongPassword() {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const pick = (chars, n) => {
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  };
+  return `Knd@${pick(upper, 2)}${pick(digits, 3)}${pick(lower, 2)}`;
+}
 
 export function TeamUsersView({ searchQuery, onOpenModal }) {
   const {
     activeOrg,
+    activeRole,
     orgCondominiums,
     teamUsers,
     sessionUser,
@@ -36,13 +50,37 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
     deleteTeamUser,
     toggleTeamUserActive,
     resetTeamUserPassword,
+    sendWhatsAppAuto,
+    notify,
   } = useKondoStore();
+
+  const isSuperAdmin = activeRole === 'SUPER_ADMIN';
+
+  const roleTabs = useMemo(() => {
+    const tabs = [
+      { id: 'ALL', label: 'Todos' },
+      ...(isSuperAdmin ? [{ id: 'SUPER_ADMIN', label: 'Super Admins' }] : []),
+      { id: 'CONDO_MANAGER', label: 'Síndicos' },
+      { id: 'STAFF_CONCIERGE', label: 'Portaria' },
+      { id: 'TENANT_ADMIN', label: 'Admins' },
+      { id: 'RESIDENT_OWNER', label: 'Moradores' },
+    ];
+    return tabs;
+  }, [isSuperAdmin]);
+
+  // Defesa em profundidade: TENANT_ADMIN nunca vê nem manipula contas SUPER_ADMIN
+  const visibleTeamUsers = useMemo(
+    () => (isSuperAdmin ? teamUsers : teamUsers.filter((u) => u.role !== 'SUPER_ADMIN')),
+    [teamUsers, isSuperAdmin]
+  );
 
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [condoFilter, setCondoFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'BLOCKED'
   const [resetTarget, setResetTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('');
   const [resetErr, setResetErr] = useState('');
+  const [resetSaved, setResetSaved] = useState(null); // { user, password }
 
   // Edit User Modal state
   const [editingUser, setEditingUser] = useState(null);
@@ -65,18 +103,40 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
   const [deleting, setDeleting] = useState(false);
 
   const counts = useMemo(() => {
-    const map = { ALL: teamUsers.length, CONDO_MANAGER: 0, STAFF_CONCIERGE: 0, TENANT_ADMIN: 0, RESIDENT_OWNER: 0 };
-    teamUsers.forEach((u) => {
-      if (map[u.role] !== undefined) map[u.role] += 1;
+    const total = {
+      ALL: visibleTeamUsers.length,
+      SUPER_ADMIN: 0,
+      CONDO_MANAGER: 0,
+      STAFF_CONCIERGE: 0,
+      TENANT_ADMIN: 0,
+      RESIDENT_OWNER: 0,
+    };
+    const active = {
+      CONDO_MANAGER: 0,
+      STAFF_CONCIERGE: 0,
+      TENANT_ADMIN: 0,
+      RESIDENT_OWNER: 0,
+    };
+    let blockedTotal = 0;
+
+    visibleTeamUsers.forEach((u) => {
+      if (total[u.role] !== undefined) total[u.role] += 1;
+      if (u.isActive) {
+        if (active[u.role] !== undefined) active[u.role] += 1;
+      } else {
+        blockedTotal += 1;
+      }
     });
-    return map;
-  }, [teamUsers]);
+    return { total, active, blockedTotal };
+  }, [visibleTeamUsers]);
 
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
-    return teamUsers.filter((u) => {
+    return visibleTeamUsers.filter((u) => {
       if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
       if (condoFilter !== 'ALL' && u.condominium_id !== condoFilter) return false;
+      if (statusFilter === 'ACTIVE' && !u.isActive) return false;
+      if (statusFilter === 'BLOCKED' && u.isActive) return false;
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
@@ -86,20 +146,52 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
         (u.unit || '').toLowerCase().includes(q)
       );
     });
-  }, [teamUsers, roleFilter, condoFilter, searchQuery]);
+  }, [visibleTeamUsers, roleFilter, condoFilter, statusFilter, searchQuery]);
 
   const pagination = usePagination(filtered, { defaultPageSize: 8, pageSizeOptions: [5, 8, 12, 25] });
+
+  const buildCredentialsMessage = (user, password) => {
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://kondo.casimirogundja.workers.dev/login';
+    return [
+      `Olá ${user.name}, as suas credenciais de acesso ao ${getRoleConfig(user.role).product} (${activeOrg.name}) foram atualizadas:`,
+      `• Portal: ${loginUrl}`,
+      `• E-mail: ${user.email}`,
+      `• Nova palavra-passe: ${password}`,
+    ].join('\n');
+  };
+
+  const handleCopyCredentials = (user, password) => {
+    const text = buildCredentialsMessage(user, password);
+    try {
+      navigator.clipboard?.writeText(text);
+    } catch {}
+    notify?.(`Credenciais de ${user.name} copiadas para a área de transferência.`, 'info');
+  };
+
+  const handleSendCredentialsWhatsApp = async (user, password) => {
+    const text = buildCredentialsMessage(user, password);
+    const dispatch = await sendWhatsAppAuto({
+      phone: user.phone || '',
+      text,
+    });
+    if (!dispatch?.sent) {
+      const url = dispatch?.fallbackUrl || `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      notify?.(`WhatsApp aberto com as novas credenciais de ${user.name}.`, 'info');
+    }
+  };
 
   const handleConfirmReset = async (e) => {
     e.preventDefault();
     setResetErr('');
-    if (newPassword.trim().length < 6) {
+    const cleanPass = newPassword.trim();
+    if (cleanPass.length < 6) {
       setResetErr('A nova palavra-passe deve ter pelo menos 6 caracteres.');
       return;
     }
-    const res = await resetTeamUserPassword(resetTarget.id, newPassword.trim());
+    const res = await resetTeamUserPassword(resetTarget.id, cleanPass);
     if (res?.ok) {
-      setResetTarget(null);
+      setResetSaved({ user: resetTarget, password: cleanPass });
       setNewPassword('');
     } else if (res?.error) {
       setResetErr(res.error);
@@ -159,6 +251,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
 
   const isEditingSelf = editingUser && sessionUser && editingUser.id === sessionUser.id;
   const isEditingLinkedResident = Boolean(editingUser?.resident_id);
+  const isEditingSuperAdmin = editingUser?.role === 'SUPER_ADMIN';
 
   return (
     <>
@@ -176,27 +269,39 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
         </button>
       </div>
 
-      {/* Summary KPIs */}
+      {/* Summary KPIs (contagem real de contas ativas) */}
       <div className="ka-kpi-grid">
         <KpiCard
           label="Síndicos Ativos"
-          value={counts.CONDO_MANAGER}
+          value={counts.active.CONDO_MANAGER}
           icon={<ShieldCheck />}
           tone="teal"
+          badge={
+            counts.total.CONDO_MANAGER > counts.active.CONDO_MANAGER
+              ? `${counts.total.CONDO_MANAGER - counts.active.CONDO_MANAGER} bloq.`
+              : undefined
+          }
+          badgeTone="warn"
           meta="Acesso KONDO Síndico por condomínio"
         />
 
         <KpiCard
           label="Operadores de Portaria"
-          value={counts.STAFF_CONCIERGE}
+          value={counts.active.STAFF_CONCIERGE}
           icon={<KeyRound />}
           tone="navy"
+          badge={
+            counts.total.STAFF_CONCIERGE > counts.active.STAFF_CONCIERGE
+              ? `${counts.total.STAFF_CONCIERGE - counts.active.STAFF_CONCIERGE} bloq.`
+              : undefined
+          }
+          badgeTone="warn"
           meta="Acesso exclusivo KONDO Access (Guarita)"
         />
 
         <KpiCard
           label="Administradores"
-          value={counts.TENANT_ADMIN}
+          value={counts.active.TENANT_ADMIN}
           icon={<Building2 />}
           tone="mint"
           meta="Gestão global da administradora"
@@ -204,9 +309,15 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
 
         <KpiCard
           label="Contas de Moradores"
-          value={counts.RESIDENT_OWNER}
+          value={counts.active.RESIDENT_OWNER}
           icon={<Users />}
           tone="teal"
+          badge={
+            counts.total.RESIDENT_OWNER > counts.active.RESIDENT_OWNER
+              ? `${counts.total.RESIDENT_OWNER - counts.active.RESIDENT_OWNER} bloq.`
+              : undefined
+          }
+          badgeTone="warn"
           meta="Acesso privado KONDO Morador"
         />
       </div>
@@ -226,44 +337,84 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
               className="ka-btn ka-btn-sm ka-btn-outline"
               onClick={() => {
                 setResetTarget(null);
+                setResetSaved(null);
                 setNewPassword('');
                 setResetErr('');
               }}
             >
-              Cancelar
+              Fechar
             </button>
           </div>
-          <form className="ka-card-body" onSubmit={handleConfirmReset} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <input
-              type="text"
-              className="ka-input"
-              style={{ flex: '1 1 240px' }}
-              placeholder="Nova palavra-passe (mínimo 6 caracteres)"
-              value={newPassword}
-              onChange={(e) => {
-                setNewPassword(e.target.value);
-                if (resetErr) setResetErr('');
-              }}
-              autoFocus
-            />
-            <button type="submit" className="ka-btn ka-btn-teal">
-              Guardar Nova Palavra-passe
-            </button>
-            {resetErr && (
-              <span style={{ width: '100%', fontSize: '12px', fontWeight: 700, color: '#B42318' }}>
-                {resetErr}
-              </span>
-            )}
-          </form>
+          {resetSaved ? (
+            <div className="ka-card-body" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0E8A5F' }}>
+                  Nova palavra-passe guardada com encriptação scrypt no Cloudflare D1!
+                </div>
+                <div className="ka-tabular" style={{ fontSize: '12.5px', color: '#424F60', marginTop: '3px' }}>
+                  Login: <strong>{resetSaved.user.email}</strong> • Palavra-passe: <strong>{resetSaved.password}</strong>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-sm ka-btn-outline"
+                  onClick={() => handleCopyCredentials(resetSaved.user, resetSaved.password)}
+                >
+                  <Copy size={13} /> Copiar Credenciais
+                </button>
+                <button
+                  type="button"
+                  className="ka-btn ka-btn-sm ka-btn-teal"
+                  onClick={() => handleSendCredentialsWhatsApp(resetSaved.user, resetSaved.password)}
+                >
+                  <Send size={13} /> Enviar via WhatsApp
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form className="ka-card-body" onSubmit={handleConfirmReset} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                className="ka-input ka-tabular"
+                style={{ flex: '1 1 220px' }}
+                placeholder="Nova palavra-passe (mínimo 6 caracteres)"
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (resetErr) setResetErr('');
+                }}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="ka-btn ka-btn-outline"
+                onClick={() => {
+                  setNewPassword(generateStrongPassword());
+                  setResetErr('');
+                }}
+              >
+                <Sparkles size={14} /> Gerar Senha Forte
+              </button>
+              <button type="submit" className="ka-btn ka-btn-teal">
+                Guardar Nova Palavra-passe
+              </button>
+              {resetErr && (
+                <span style={{ width: '100%', fontSize: '12px', fontWeight: 700, color: '#B42318' }}>
+                  {resetErr}
+                </span>
+              )}
+            </form>
+          )}
         </section>
       )}
 
       {/* Users Table */}
       <section className="ka-card">
-        <div className="ka-card-head">
+        <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div className="ka-filter-bar">
             <div className="ka-tabs" role="tablist">
-              {ROLE_TABS.map((t) => (
+              {roleTabs.map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -273,7 +424,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                     pagination.setPage(1);
                   }}
                 >
-                  {t.label} ({counts[t.id] || 0})
+                  {t.label} ({counts.total[t.id] || 0})
                 </button>
               ))}
             </div>
@@ -295,9 +446,26 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                 </option>
               ))}
             </select>
+
+            <select
+              className="ka-select"
+              style={{ height: '36px', fontSize: '12.5px' }}
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                pagination.setPage(1);
+              }}
+              aria-label="Filtrar por estado"
+            >
+              <option value="ALL">Todos os estados</option>
+              <option value="ACTIVE">Apenas ativos</option>
+              <option value="BLOCKED">Bloqueados ({counts.blockedTotal})</option>
+            </select>
           </div>
 
-          <span className="ka-badge ka-badge-navy">{filtered.length} utilizadores</span>
+          <span className="ka-badge ka-badge-navy">
+            {pluralize(filtered.length, 'utilizador', 'utilizadores')}
+          </span>
         </div>
 
         <div className="ka-table-wrap">
@@ -315,6 +483,12 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
               {pagination.paginatedItems.map((u) => {
                 const cfg = getRoleConfig(u.role);
                 const isSelf = sessionUser && u.id === sessionUser.id;
+                const scopeLabel =
+                  u.role === 'SUPER_ADMIN'
+                    ? 'Plataforma Global (GundjaTech)'
+                    : u.role === 'TENANT_ADMIN'
+                    ? 'Toda a Administradora'
+                    : u.condominiumName || 'Toda a Administradora';
                 return (
                   <tr key={u.id} style={{ opacity: u.isActive ? 1 : 0.65 }}>
                     <td>
@@ -328,7 +502,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                     <td>
                       <span
                         className={`ka-badge ${
-                          u.role === 'TENANT_ADMIN'
+                          u.role === 'SUPER_ADMIN' || u.role === 'TENANT_ADMIN'
                             ? 'ka-badge-navy'
                             : u.role === 'CONDO_MANAGER'
                             ? 'ka-badge-teal'
@@ -343,7 +517,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                     </td>
                     <td>
                       <div className="ka-cell-main" style={{ fontSize: '13px' }}>
-                        {u.condominiumName}
+                        {scopeLabel}
                       </div>
                       {u.unit && <div className="ka-cell-sub">{u.unit}</div>}
                     </td>
@@ -367,6 +541,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                           className="ka-btn ka-btn-sm ka-btn-outline"
                           onClick={() => {
                             setResetTarget(u);
+                            setResetSaved(null);
                             setNewPassword('');
                             setResetErr('');
                           }}
@@ -487,10 +662,12 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                   <select
                     className="ka-select"
                     value={editForm.role || 'CONDO_MANAGER'}
-                    disabled={isEditingSelf || isEditingLinkedResident}
+                    disabled={isEditingSelf || isEditingLinkedResident || isEditingSuperAdmin}
                     onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                   >
-                    {isEditingLinkedResident ? (
+                    {isEditingSuperAdmin ? (
+                      <option value="SUPER_ADMIN">Super Admin (GundjaTech)</option>
+                    ) : isEditingLinkedResident ? (
                       <option value="RESIDENT_OWNER">KONDO Morador (Vinculado à Fracção)</option>
                     ) : (
                       <>
@@ -513,7 +690,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
 
               {isEditingSelf && (
                 <p style={{ margin: 0, fontSize: '12px', color: '#637792' }}>
-                  Por segurança, não é possível alterar o seu próprio nível KONDO Admin enquanto estiver autenticado.
+                  Por segurança, não é possível alterar o seu próprio perfil enquanto estiver autenticado.
                 </p>
               )}
 
@@ -523,7 +700,7 @@ export function TeamUsersView({ searchQuery, onOpenModal }) {
                 </p>
               )}
 
-              {editForm.role !== 'TENANT_ADMIN' && !isEditingLinkedResident && (
+              {editForm.role !== 'TENANT_ADMIN' && editForm.role !== 'SUPER_ADMIN' && !isEditingLinkedResident && (
                 <div className="ka-field">
                   <label>Condomínio Vinculado</label>
                   <select

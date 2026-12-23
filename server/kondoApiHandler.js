@@ -585,7 +585,12 @@ function mapTeamUser(r) {
     phone: r.phone || '',
     role: r.role,
     title: r.job_title || getRoleConfig(r.role).label,
-    condominiumName: r.condo_name || 'Toda a Administradora',
+    condominiumName:
+      r.role === 'SUPER_ADMIN'
+        ? 'Plataforma Global (GundjaTech)'
+        : r.role === 'TENANT_ADMIN'
+        ? 'Toda a Administradora'
+        : r.condo_name || 'Toda a Administradora',
     unit: r.resident_unit || null,
     isActive: Boolean(r.is_active),
     createdAt: formatDateIso(r.created_at),
@@ -1410,6 +1415,7 @@ export function createKondoApiMiddleware({
                    LEFT JOIN condominiums c ON c.id = up.condominium_id
                    LEFT JOIN residents r ON r.id = up.resident_id
                   WHERE up.organization_id = $1
+                    AND up.role <> 'SUPER_ADMIN'
                   ORDER BY CASE up.role
                     WHEN 'TENANT_ADMIN' THEN 1
                     WHEN 'CONDO_MANAGER' THEN 2
@@ -2028,6 +2034,21 @@ export function createKondoApiMiddleware({
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
 
+          if (cur.role === 'SUPER_ADMIN') {
+            if (session.role !== 'SUPER_ADMIN') {
+              return { status: 403, error: 'Apenas o Super Admin da plataforma (GundjaTech) pode gerir contas SUPER_ADMIN.' };
+            }
+            if (Boolean(cur.is_active)) {
+              const supCount = await client.query(
+                `SELECT COUNT(*)::int AS cnt FROM user_profiles WHERE role = 'SUPER_ADMIN' AND is_active = true AND id <> $1`,
+                [targetId]
+              );
+              if ((supCount.rows[0]?.cnt || 0) < 1) {
+                return { status: 409, error: 'A plataforma precisa manter pelo menos 1 Super Admin ativo.' };
+              }
+            }
+          }
+
           if (cur.role === 'TENANT_ADMIN' && Boolean(cur.is_active)) {
             const admCount = await client.query(
               `SELECT COUNT(*)::int AS cnt
@@ -2087,6 +2108,18 @@ export function createKondoApiMiddleware({
           return;
         }
         const updated = await withRlsTransaction(session, async (client) => {
+          const curRes = await client.query(
+            'SELECT id, email, role FROM user_profiles WHERE id = $1 AND organization_id = $2',
+            [targetId, session.organization_id]
+          );
+          const cur = curRes.rows[0];
+          if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
+          if (cur.role === 'SUPER_ADMIN' && session.role !== 'SUPER_ADMIN') {
+            return {
+              status: 403,
+              error: 'Apenas o Super Admin da plataforma (GundjaTech) pode redefinir a palavra-passe de contas SUPER_ADMIN.',
+            };
+          }
           const upd = await client.query(
             `UPDATE user_profiles
                 SET password_hash = $1, updated_at = now()
@@ -2094,14 +2127,14 @@ export function createKondoApiMiddleware({
               RETURNING id, email`,
             [hashPasswordScrypt(newPassword), targetId, session.organization_id]
           );
-          if (!upd.rows[0]) return null;
+          if (!upd.rows[0]) return { status: 404, error: 'Utilizador não encontrado.' };
           await writeAuditLog(client, session, 'RESET_USER_PASSWORD', 'user_profiles', targetId, {
             email: upd.rows[0].email,
           });
-          return upd.rows[0];
+          return { status: 200, id: upd.rows[0].id };
         }, pool);
-        if (!updated) {
-          writeJson(res, 404, { error: 'Utilizador não encontrado.' });
+        if (updated.status !== 200) {
+          writeJson(res, updated.status, { error: updated.error });
           return;
         }
         writeJson(res, 200, { ok: true, id: updated.id });
@@ -2138,6 +2171,13 @@ export function createKondoApiMiddleware({
           );
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
+
+          if (cur.role === 'SUPER_ADMIN' && session.role !== 'SUPER_ADMIN') {
+            return {
+              status: 403,
+              error: 'Apenas o Super Admin da plataforma (GundjaTech) pode editar contas SUPER_ADMIN.',
+            };
+          }
 
           const dupEmail = await client.query(
             'SELECT id FROM user_profiles WHERE lower(email) = $1 AND id <> $2',
@@ -2312,6 +2352,22 @@ export function createKondoApiMiddleware({
           );
           const cur = curRes.rows[0];
           if (!cur) return { status: 404, error: 'Utilizador não encontrado.' };
+
+          if (cur.role === 'SUPER_ADMIN') {
+            if (session.role !== 'SUPER_ADMIN') {
+              return {
+                status: 403,
+                error: 'Apenas o Super Admin da plataforma (GundjaTech) pode eliminar contas SUPER_ADMIN.',
+              };
+            }
+            const supCount = await client.query(
+              `SELECT COUNT(*)::int AS cnt FROM user_profiles WHERE role = 'SUPER_ADMIN' AND is_active = true AND id <> $1`,
+              [targetId]
+            );
+            if ((supCount.rows[0]?.cnt || 0) < 1) {
+              return { status: 409, error: 'Não é possível eliminar o único Super Admin ativo da plataforma.' };
+            }
+          }
 
           // Regra 1: Nunca eliminar o último Admin ativo da administradora
           if (cur.role === 'TENANT_ADMIN') {
