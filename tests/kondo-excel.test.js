@@ -73,15 +73,13 @@ test('buildKondoXlsxBytes gera pacote OOXML (.xlsx) válido com identidade visua
     assert.ok(entries.has(file), `Falta entrada OOXML obrigatória: ${file}`);
   }
 
-  // Paleta oficial KONDO e preenchimentos obrigatórios OOXML (none + gray125), sem vermelho nem verde
+  // Paleta executiva limpa KONDO (Navy + Light + White) sem verdes nem vermelhos
   const stylesXml = entries.get('xl/styles.xml');
   assert.match(stylesXml, /patternType="none"/);
   assert.match(stylesXml, /patternType="gray125"/);
   assert.match(stylesXml, /FF142B4A/); // Navy
-  assert.match(stylesXml, /FF167C80/); // Teal
-  assert.match(stylesXml, /FF42B8A5/); // Mint
   assert.match(stylesXml, /FFF4F7FA/); // Light
-  assert.doesNotMatch(stylesXml, /FFB42318|FFFEF2F2|FF0E8A5F|FFECFDF5|FFB45309|FFFFFBEB/);
+  assert.doesNotMatch(stylesXml, /FFB42318|FFFEF2F2|FF0E8A5F|FFECFDF5|FFB45309|FFFFFBEB|FF167C80|FF42B8A5|FFEDF7F6|FFE6F3F3/);
   assert.match(stylesXml, /#,##0&quot; Kz&quot;/); // Formato Kwanza Angola
 
   // Nome da folha sanitizado (sem ":" nem "/")

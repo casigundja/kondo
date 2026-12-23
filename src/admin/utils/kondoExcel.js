@@ -165,8 +165,8 @@ function formatNowAngolaWat(dateInput = new Date()) {
 }
 
 // ── Style Registry (xl/styles.xml) ───────────────────────────────────────────
-// Estritamente fiel à paleta oficial KONDO: Navy (#142B4A), Teal (#167C80),
-// Mint (#42B8A5), Light (#F4F7FA), White (#FFFFFF) e neutros Slate — sem vermelho nem verde.
+// Visual executivo limpo baseado em KONDO Navy (#142B4A), Light (#F4F7FA),
+// White (#FFFFFF) e neutros Slate — sem cores verdes, vermelhas ou fundos coloridos.
 //
 // Fonts:
 //  0: Base text (10pt #1E293B)
@@ -177,30 +177,25 @@ function formatNowAngolaWat(dateInput = new Date()) {
 //  5: Secondary Muted Bold (10pt Bold #475569)
 //  6: KPI Label (8.5pt Bold #536379)
 //  7: KPI Value Navy (13pt Bold #142B4A)
-//  8: KPI Value Teal (13pt Bold #167C80)
-//  9: Status Teal Bold (10pt Bold #167C80)
-// 10: Footer Note (8.5pt Italic #637792)
-// 11: Totals Row Bold (10.5pt Bold #142B4A)
+//  8: Footer Note (8.5pt Italic #637792)
+//  9: Totals Row Bold (10.5pt Bold #142B4A)
 
 // Fills (0 = none, 1 = gray125 required by OOXML):
 //  2: Navy (#142B4A)
-//  3: Context Soft Mint (#EDF7F6)
+//  3: Soft Navy Tint / Context & Totals (#EEF2F7)
 //  4: Light Zebra / KPI (#F4F7FA)
 //  5: Pure White (#FFFFFF)
-//  6: Totals Band (#E6F3F3)
 
 // Borders:
 //  0: None
-//  1: Banner Bottom Mint (medium #42B8A5)
-//  2: Context Ribbon Bottom (thin #CBE3E0)
-//  3: Table Header (thin #2A456A sides/top, medium #42B8A5 bottom)
+//  1: Banner Bottom Slate-Navy (medium #2A456A)
+//  2: Context Ribbon Bottom (thin #CBD5E1)
+//  3: Table Header (thin #2A456A sides/top, medium #142B4A bottom)
 //  4: Data Cell (thin #DCE5EE all sides)
 //  5: KPI Top Card (thin #DCE5EE left/right/top)
 //  6: KPI Bottom Navy (thin #DCE5EE left/right, medium #142B4A bottom)
-//  7: KPI Bottom Teal (thin #DCE5EE left/right, medium #167C80 bottom)
-//  8: KPI Bottom Mint (thin #DCE5EE left/right, medium #42B8A5 bottom)
-//  9: Totals Row (medium #167C80 top, medium #142B4A bottom, thin #CBE3E0 sides)
-// 10: Footer Top (thin #DCE5EE top)
+//  7: Totals Row (medium #142B4A top & bottom, thin #CBD5E1 sides)
+//  8: Footer Top (thin #DCE5EE top)
 
 const STYLE_IDS = {
   DEFAULT: 0,
@@ -208,47 +203,38 @@ const STYLE_IDS = {
   SUBTITLE: 2,
   KPI_LABEL: 3,
   KPI_VAL_NAVY: 4,
-  KPI_VAL_TEAL: 5,
-  KPI_VAL_MINT: 6,
-  KPI_NUM_NAVY: 7,
-  KPI_NUM_TEAL: 8,
-  KPI_NUM_MINT: 9,
-  TH_LEFT: 10,
-  TH_CENTER: 11,
-  TH_RIGHT: 12,
+  KPI_NUM_NAVY: 5,
+  TH_LEFT: 6,
+  TH_CENTER: 7,
+  TH_RIGHT: 8,
   // Data text cells (white / zebra)
-  TD_LEFT_W: 13,
-  TD_LEFT_Z: 14,
-  TD_CENTER_W: 15,
-  TD_CENTER_Z: 16,
-  TD_RIGHT_W: 17,
-  TD_RIGHT_Z: 18,
+  TD_LEFT_W: 9,
+  TD_LEFT_Z: 10,
+  TD_CENTER_W: 11,
+  TD_CENTER_Z: 12,
+  TD_RIGHT_W: 13,
+  TD_RIGHT_Z: 14,
   // Primary bold Navy text (white / zebra)
-  TD_BOLD_L_W: 19,
-  TD_BOLD_L_Z: 20,
-  TD_BOLD_C_W: 21,
-  TD_BOLD_C_Z: 22,
-  // Accent Teal bold text on clean zebra (white / zebra)
-  TD_TEAL_L_W: 23,
-  TD_TEAL_L_Z: 24,
-  TD_TEAL_C_W: 25,
-  TD_TEAL_C_Z: 26,
+  TD_BOLD_L_W: 15,
+  TD_BOLD_L_Z: 16,
+  TD_BOLD_C_W: 17,
+  TD_BOLD_C_Z: 18,
   // Muted Slate bold text on clean zebra (white / zebra)
-  TD_MUTED_L_W: 27,
-  TD_MUTED_L_Z: 28,
-  TD_MUTED_C_W: 29,
-  TD_MUTED_C_Z: 30,
+  TD_MUTED_L_W: 19,
+  TD_MUTED_L_Z: 20,
+  TD_MUTED_C_W: 21,
+  TD_MUTED_C_Z: 22,
   // Numeric / Currency Kz (white / zebra)
-  TD_NUM_W: 31,
-  TD_NUM_Z: 32,
-  TD_KZ_W: 33,
-  TD_KZ_Z: 34,
+  TD_NUM_W: 23,
+  TD_NUM_Z: 24,
+  TD_KZ_W: 25,
+  TD_KZ_Z: 26,
   // Totals row
-  TOTAL_LABEL: 35,
-  TOTAL_NUM: 36,
-  TOTAL_KZ: 37,
+  TOTAL_LABEL: 27,
+  TOTAL_NUM: 28,
+  TOTAL_KZ: 29,
   // Footer
-  FOOTER: 38,
+  FOOTER: 30,
 };
 
 function buildStylesXml() {
@@ -308,43 +294,34 @@ function buildStylesXml() {
     font(10, '475569', { bold: true }), // 5
     font(8.5, '536379', { bold: true }), // 6
     font(13, '142B4A', { bold: true }), // 7
-    font(13, '167C80', { bold: true }), // 8
-    font(10, '167C80', { bold: true }), // 9
-    font(8.5, '637792', { italic: true }), // 10
-    font(10.5, '142B4A', { bold: true }), // 11
+    font(8.5, '637792', { italic: true }), // 8
+    font(10.5, '142B4A', { bold: true }), // 9
   ];
 
   const fills = [
     '<fill><patternFill patternType="none"/></fill>', // 0 (required)
     '<fill><patternFill patternType="gray125"/></fill>', // 1 (required)
     solidFill('142B4A'), // 2 Navy
-    solidFill('EDF7F6'), // 3 Context Mint tint
+    solidFill('EEF2F7'), // 3 Soft Navy Tint (Context & Totals)
     solidFill('F4F7FA'), // 4 Light Zebra / KPI
     solidFill('FFFFFF'), // 5 White
-    solidFill('E6F3F3'), // 6 Totals Band
   ];
 
   const thinLight = { style: 'thin', color: 'DCE5EE' };
+  const thinSlate = { style: 'thin', color: 'CBD5E1' };
   const thinHeader = { style: 'thin', color: '2A456A' };
-  const medMint = { style: 'medium', color: '42B8A5' };
+  const medNavy = { style: 'medium', color: '142B4A' };
 
   const borders = [
     border(), // 0
-    border({ bottom: medMint }), // 1 Banner
-    border({ bottom: { style: 'thin', color: 'CBE3E0' } }), // 2 Context
-    border({ left: thinHeader, right: thinHeader, top: thinHeader, bottom: medMint }), // 3 Table header
+    border({ bottom: { style: 'medium', color: '2A456A' } }), // 1 Banner
+    border({ bottom: thinSlate }), // 2 Context
+    border({ left: thinHeader, right: thinHeader, top: thinHeader, bottom: medNavy }), // 3 Table header
     border({ left: thinLight, right: thinLight, top: thinLight, bottom: thinLight }), // 4 Data cell
     border({ left: thinLight, right: thinLight, top: thinLight }), // 5 KPI top
-    border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: '142B4A' } }), // 6 KPI bottom navy
-    border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: '167C80' } }), // 7 KPI bottom teal
-    border({ left: thinLight, right: thinLight, bottom: medMint }), // 8 KPI bottom mint
-    border({
-      left: { style: 'thin', color: 'CBE3E0' },
-      right: { style: 'thin', color: 'CBE3E0' },
-      top: { style: 'medium', color: '167C80' },
-      bottom: { style: 'medium', color: '142B4A' },
-    }), // 9 Totals row
-    border({ top: thinLight }), // 10 Footer
+    border({ left: thinLight, right: thinLight, bottom: medNavy }), // 6 KPI bottom navy
+    border({ left: thinSlate, right: thinSlate, top: medNavy, bottom: medNavy }), // 7 Totals row
+    border({ top: thinLight }), // 8 Footer
   ];
 
   const cellXfs = [
@@ -353,40 +330,32 @@ function buildStylesXml() {
     xf({ fontId: 2, fillId: 3, borderId: 2, horizontal: 'left', indent: 1 }), // 2 SUBTITLE
     xf({ fontId: 6, fillId: 4, borderId: 5, horizontal: 'left', indent: 1 }), // 3 KPI_LABEL
     xf({ fontId: 7, fillId: 4, borderId: 6, horizontal: 'left', indent: 1 }), // 4 KPI_VAL_NAVY
-    xf({ fontId: 8, fillId: 4, borderId: 7, horizontal: 'left', indent: 1 }), // 5 KPI_VAL_TEAL
-    xf({ fontId: 8, fillId: 4, borderId: 8, horizontal: 'left', indent: 1 }), // 6 KPI_VAL_MINT
-    xf({ numFmtId: 165, fontId: 7, fillId: 4, borderId: 6, horizontal: 'left', indent: 1 }), // 7 KPI_NUM_NAVY
-    xf({ numFmtId: 165, fontId: 8, fillId: 4, borderId: 7, horizontal: 'left', indent: 1 }), // 8 KPI_NUM_TEAL
-    xf({ numFmtId: 165, fontId: 8, fillId: 4, borderId: 8, horizontal: 'left', indent: 1 }), // 9 KPI_NUM_MINT
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'left', wrapText: true }), // 10 TH_LEFT
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'center', wrapText: true }), // 11 TH_CENTER
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'right', wrapText: true }), // 12 TH_RIGHT
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 13 TD_LEFT_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 14 TD_LEFT_Z
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 15 TD_CENTER_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 16 TD_CENTER_Z
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'right' }), // 17 TD_RIGHT_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'right' }), // 18 TD_RIGHT_Z
-    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 19 TD_BOLD_L_W
-    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 20 TD_BOLD_L_Z
-    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 21 TD_BOLD_C_W
-    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 22 TD_BOLD_C_Z
-    xf({ fontId: 9, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 23 TD_TEAL_L_W
-    xf({ fontId: 9, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 24 TD_TEAL_L_Z
-    xf({ fontId: 9, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 25 TD_TEAL_C_W
-    xf({ fontId: 9, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 26 TD_TEAL_C_Z
-    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 27 TD_MUTED_L_W
-    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 28 TD_MUTED_L_Z
-    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 29 TD_MUTED_C_W
-    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 30 TD_MUTED_C_Z
-    xf({ numFmtId: 165, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 31 TD_NUM_W
-    xf({ numFmtId: 165, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 32 TD_NUM_Z
-    xf({ numFmtId: 164, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 33 TD_KZ_W
-    xf({ numFmtId: 164, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 34 TD_KZ_Z
-    xf({ fontId: 11, fillId: 6, borderId: 9, horizontal: 'left' }), // 35 TOTAL_LABEL
-    xf({ numFmtId: 165, fontId: 11, fillId: 6, borderId: 9, horizontal: 'right' }), // 36 TOTAL_NUM
-    xf({ numFmtId: 164, fontId: 11, fillId: 6, borderId: 9, horizontal: 'right' }), // 37 TOTAL_KZ
-    xf({ fontId: 10, fillId: 5, borderId: 10, horizontal: 'left', indent: 1 }), // 38 FOOTER
+    xf({ numFmtId: 165, fontId: 7, fillId: 4, borderId: 6, horizontal: 'left', indent: 1 }), // 5 KPI_NUM_NAVY
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'left', wrapText: true }), // 6 TH_LEFT
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'center', wrapText: true }), // 7 TH_CENTER
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'right', wrapText: true }), // 8 TH_RIGHT
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 9 TD_LEFT_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 10 TD_LEFT_Z
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 11 TD_CENTER_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 12 TD_CENTER_Z
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'right' }), // 13 TD_RIGHT_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'right' }), // 14 TD_RIGHT_Z
+    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 15 TD_BOLD_L_W
+    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 16 TD_BOLD_L_Z
+    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 17 TD_BOLD_C_W
+    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 18 TD_BOLD_C_Z
+    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 19 TD_MUTED_L_W
+    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 20 TD_MUTED_L_Z
+    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 21 TD_MUTED_C_W
+    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 22 TD_MUTED_C_Z
+    xf({ numFmtId: 165, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 23 TD_NUM_W
+    xf({ numFmtId: 165, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 24 TD_NUM_Z
+    xf({ numFmtId: 164, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 25 TD_KZ_W
+    xf({ numFmtId: 164, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 26 TD_KZ_Z
+    xf({ fontId: 9, fillId: 3, borderId: 7, horizontal: 'left' }), // 27 TOTAL_LABEL
+    xf({ numFmtId: 165, fontId: 9, fillId: 3, borderId: 7, horizontal: 'right' }), // 28 TOTAL_NUM
+    xf({ numFmtId: 164, fontId: 9, fillId: 3, borderId: 7, horizontal: 'right' }), // 29 TOTAL_KZ
+    xf({ fontId: 8, fillId: 5, borderId: 8, horizontal: 'left', indent: 1 }), // 30 FOOTER
   ];
 
   return [
@@ -409,35 +378,16 @@ function buildStylesXml() {
 function getToneStyleId(tone, align = 'left', isZebra = false) {
   if (!tone) return null;
   const isCenter = align === 'center';
-  switch (tone) {
-    case 'ok':
-    case 'teal':
-    case 'mint':
-      if (isCenter) return isZebra ? STYLE_IDS.TD_TEAL_C_Z : STYLE_IDS.TD_TEAL_C_W;
-      return isZebra ? STYLE_IDS.TD_TEAL_L_Z : STYLE_IDS.TD_TEAL_L_W;
-    case 'warn':
-      if (isCenter) return isZebra ? STYLE_IDS.TD_MUTED_C_Z : STYLE_IDS.TD_MUTED_C_W;
-      return isZebra ? STYLE_IDS.TD_MUTED_L_Z : STYLE_IDS.TD_MUTED_L_W;
-    case 'err':
-    case 'danger':
-    case 'navy':
-      if (isCenter) return isZebra ? STYLE_IDS.TD_BOLD_C_Z : STYLE_IDS.TD_BOLD_C_W;
-      return isZebra ? STYLE_IDS.TD_BOLD_L_Z : STYLE_IDS.TD_BOLD_L_W;
-    default:
-      return null;
+  if (tone === 'warn') {
+    if (isCenter) return isZebra ? STYLE_IDS.TD_MUTED_C_Z : STYLE_IDS.TD_MUTED_C_W;
+    return isZebra ? STYLE_IDS.TD_MUTED_L_Z : STYLE_IDS.TD_MUTED_L_W;
   }
+  if (isCenter) return isZebra ? STYLE_IDS.TD_BOLD_C_Z : STYLE_IDS.TD_BOLD_C_W;
+  return isZebra ? STYLE_IDS.TD_BOLD_L_Z : STYLE_IDS.TD_BOLD_L_W;
 }
 
-function getKpiValueStyleId(tone, isNumeric = false) {
-  switch (tone) {
-    case 'teal':
-    case 'ok':
-      return isNumeric ? STYLE_IDS.KPI_NUM_TEAL : STYLE_IDS.KPI_VAL_TEAL;
-    case 'mint':
-      return isNumeric ? STYLE_IDS.KPI_NUM_MINT : STYLE_IDS.KPI_VAL_MINT;
-    default:
-      return isNumeric ? STYLE_IDS.KPI_NUM_NAVY : STYLE_IDS.KPI_VAL_NAVY;
-  }
+function getKpiValueStyleId(_tone, isNumeric = false) {
+  return isNumeric ? STYLE_IDS.KPI_NUM_NAVY : STYLE_IDS.KPI_VAL_NAVY;
 }
 
 function renderStringCell(colIdx, rowNum, value, styleId) {
