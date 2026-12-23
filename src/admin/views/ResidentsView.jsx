@@ -215,7 +215,7 @@ export function ResidentsView({ searchQuery, onOpenModal }) {
         { header: 'E-mail', minWidth: 24, maxWidth: 32 },
         { header: 'Biometria (Access)', align: 'center', minWidth: 17, maxWidth: 20 },
         { header: 'Situação Financeira', align: 'center', minWidth: 18, maxWidth: 22 },
-        { header: 'Saldo em Aberto (Kz)', type: 'currency', sum: true, minWidth: 20, maxWidth: 24 },
+        { header: 'Saldo em Aberto (Kz)', type: 'currency', sum: true, minWidth: 25, maxWidth: 28 },
       ],
       rows: filtered.map((r) => {
         const openKz = openBalanceByResident.get(r.id) || 0;

@@ -165,40 +165,29 @@ function formatNowAngolaWat(dateInput = new Date()) {
 }
 
 // ── Style Registry (xl/styles.xml) ───────────────────────────────────────────
+// Estritamente fiel à paleta oficial KONDO: Navy (#142B4A), Teal (#167C80),
+// Mint (#42B8A5), Light (#F4F7FA), White (#FFFFFF) e neutros Slate — sem vermelho nem verde.
+//
 // Fonts:
 //  0: Base text (10pt #1E293B)
 //  1: Brand Banner Title (14pt Bold #FFFFFF)
 //  2: Context Ribbon (9.5pt #142B4A)
 //  3: Table Header (10pt Bold #FFFFFF)
 //  4: Primary Bold Navy (10pt Bold #142B4A)
-//  5: Secondary Muted (9.5pt #475569)
+//  5: Secondary Muted Bold (10pt Bold #475569)
 //  6: KPI Label (8.5pt Bold #536379)
 //  7: KPI Value Navy (13pt Bold #142B4A)
 //  8: KPI Value Teal (13pt Bold #167C80)
-//  9: KPI Value OK (13pt Bold #0E8A5F)
-// 10: KPI Value Warn (13pt Bold #B45309)
-// 11: KPI Value Err (13pt Bold #B42318)
-// 12: Status OK (10pt Bold #0E8A5F)
-// 13: Status Warn (10pt Bold #B45309)
-// 14: Status Err (10pt Bold #B42318)
-// 15: Status Teal (10pt Bold #167C80)
-// 16: Status Mint (10pt Bold #0F766E)
-// 17: Status Navy (10pt Bold #142B4A)
-// 18: Footer Note (8.5pt Italic #637792)
-// 19: Totals Row Bold (10.5pt Bold #142B4A)
+//  9: Status Teal Bold (10pt Bold #167C80)
+// 10: Footer Note (8.5pt Italic #637792)
+// 11: Totals Row Bold (10.5pt Bold #142B4A)
 
 // Fills (0 = none, 1 = gray125 required by OOXML):
 //  2: Navy (#142B4A)
 //  3: Context Soft Mint (#EDF7F6)
 //  4: Light Zebra / KPI (#F4F7FA)
 //  5: Pure White (#FFFFFF)
-//  6: Soft OK (#ECFDF5)
-//  7: Soft Warn (#FFFBEB)
-//  8: Soft Err (#FEF2F2)
-//  9: Soft Teal (#EDF8F8)
-// 10: Soft Mint (#EAFBF6)
-// 11: Soft Navy (#EEF2F7)
-// 12: Totals Band (#E6F3F3)
+//  6: Totals Band (#E6F3F3)
 
 // Borders:
 //  0: None
@@ -209,11 +198,9 @@ function formatNowAngolaWat(dateInput = new Date()) {
 //  5: KPI Top Card (thin #DCE5EE left/right/top)
 //  6: KPI Bottom Navy (thin #DCE5EE left/right, medium #142B4A bottom)
 //  7: KPI Bottom Teal (thin #DCE5EE left/right, medium #167C80 bottom)
-//  8: KPI Bottom OK (thin #DCE5EE left/right, medium #0E8A5F bottom)
-//  9: KPI Bottom Warn (thin #DCE5EE left/right, medium #B45309 bottom)
-// 10: KPI Bottom Err (thin #DCE5EE left/right, medium #B42318 bottom)
-// 11: Totals Row (medium #167C80 top, medium #142B4A bottom, thin #CBE3E0 sides)
-// 12: Footer Top (thin #DCE5EE top)
+//  8: KPI Bottom Mint (thin #DCE5EE left/right, medium #42B8A5 bottom)
+//  9: Totals Row (medium #167C80 top, medium #142B4A bottom, thin #CBE3E0 sides)
+// 10: Footer Top (thin #DCE5EE top)
 
 const STYLE_IDS = {
   DEFAULT: 0,
@@ -222,48 +209,46 @@ const STYLE_IDS = {
   KPI_LABEL: 3,
   KPI_VAL_NAVY: 4,
   KPI_VAL_TEAL: 5,
-  KPI_VAL_OK: 6,
-  KPI_VAL_WARN: 7,
-  KPI_VAL_ERR: 8,
-  TH_LEFT: 9,
-  TH_CENTER: 10,
-  TH_RIGHT: 11,
+  KPI_VAL_MINT: 6,
+  KPI_NUM_NAVY: 7,
+  KPI_NUM_TEAL: 8,
+  KPI_NUM_MINT: 9,
+  TH_LEFT: 10,
+  TH_CENTER: 11,
+  TH_RIGHT: 12,
   // Data text cells (white / zebra)
-  TD_LEFT_W: 12,
-  TD_LEFT_Z: 13,
-  TD_CENTER_W: 14,
-  TD_CENTER_Z: 15,
-  TD_RIGHT_W: 16,
-  TD_RIGHT_Z: 17,
-  // Primary bold text (white / zebra)
-  TD_BOLD_W: 18,
-  TD_BOLD_Z: 19,
+  TD_LEFT_W: 13,
+  TD_LEFT_Z: 14,
+  TD_CENTER_W: 15,
+  TD_CENTER_Z: 16,
+  TD_RIGHT_W: 17,
+  TD_RIGHT_Z: 18,
+  // Primary bold Navy text (white / zebra)
+  TD_BOLD_L_W: 19,
+  TD_BOLD_L_Z: 20,
+  TD_BOLD_C_W: 21,
+  TD_BOLD_C_Z: 22,
+  // Accent Teal bold text on clean zebra (white / zebra)
+  TD_TEAL_L_W: 23,
+  TD_TEAL_L_Z: 24,
+  TD_TEAL_C_W: 25,
+  TD_TEAL_C_Z: 26,
+  // Muted Slate bold text on clean zebra (white / zebra)
+  TD_MUTED_L_W: 27,
+  TD_MUTED_L_Z: 28,
+  TD_MUTED_C_W: 29,
+  TD_MUTED_C_Z: 30,
   // Numeric / Currency Kz (white / zebra)
-  TD_NUM_W: 20,
-  TD_NUM_Z: 21,
-  TD_KZ_W: 22,
-  TD_KZ_Z: 23,
-  TD_KZ_ERR_W: 24,
-  TD_KZ_ERR_Z: 25,
-  // Semantic status badges (soft tinted fills, bold semantic text)
-  TONE_OK_L: 26,
-  TONE_OK_C: 27,
-  TONE_WARN_L: 28,
-  TONE_WARN_C: 29,
-  TONE_ERR_L: 30,
-  TONE_ERR_C: 31,
-  TONE_TEAL_L: 32,
-  TONE_TEAL_C: 33,
-  TONE_MINT_L: 34,
-  TONE_MINT_C: 35,
-  TONE_NAVY_L: 36,
-  TONE_NAVY_C: 37,
+  TD_NUM_W: 31,
+  TD_NUM_Z: 32,
+  TD_KZ_W: 33,
+  TD_KZ_Z: 34,
   // Totals row
-  TOTAL_LABEL: 38,
-  TOTAL_NUM: 39,
-  TOTAL_KZ: 40,
+  TOTAL_LABEL: 35,
+  TOTAL_NUM: 36,
+  TOTAL_KZ: 37,
   // Footer
-  FOOTER: 41,
+  FOOTER: 38,
 };
 
 function buildStylesXml() {
@@ -320,21 +305,13 @@ function buildStylesXml() {
     font(9.5, '142B4A'), // 2
     font(10, 'FFFFFF', { bold: true }), // 3
     font(10, '142B4A', { bold: true }), // 4
-    font(9.5, '475569'), // 5
+    font(10, '475569', { bold: true }), // 5
     font(8.5, '536379', { bold: true }), // 6
     font(13, '142B4A', { bold: true }), // 7
     font(13, '167C80', { bold: true }), // 8
-    font(13, '0E8A5F', { bold: true }), // 9
-    font(13, 'B45309', { bold: true }), // 10
-    font(13, 'B42318', { bold: true }), // 11
-    font(10, '0E8A5F', { bold: true }), // 12
-    font(10, 'B45309', { bold: true }), // 13
-    font(10, 'B42318', { bold: true }), // 14
-    font(10, '167C80', { bold: true }), // 15
-    font(10, '0F766E', { bold: true }), // 16
-    font(10, '142B4A', { bold: true }), // 17
-    font(8.5, '637792', { italic: true }), // 18
-    font(10.5, '142B4A', { bold: true }), // 19
+    font(10, '167C80', { bold: true }), // 9
+    font(8.5, '637792', { italic: true }), // 10
+    font(10.5, '142B4A', { bold: true }), // 11
   ];
 
   const fills = [
@@ -344,13 +321,7 @@ function buildStylesXml() {
     solidFill('EDF7F6'), // 3 Context Mint tint
     solidFill('F4F7FA'), // 4 Light Zebra / KPI
     solidFill('FFFFFF'), // 5 White
-    solidFill('ECFDF5'), // 6 Soft OK
-    solidFill('FFFBEB'), // 7 Soft Warn
-    solidFill('FEF2F2'), // 8 Soft Err
-    solidFill('EDF8F8'), // 9 Soft Teal
-    solidFill('EAFBF6'), // 10 Soft Mint
-    solidFill('EEF2F7'), // 11 Soft Navy
-    solidFill('E6F3F3'), // 12 Totals Band
+    solidFill('E6F3F3'), // 6 Totals Band
   ];
 
   const thinLight = { style: 'thin', color: 'DCE5EE' };
@@ -366,16 +337,14 @@ function buildStylesXml() {
     border({ left: thinLight, right: thinLight, top: thinLight }), // 5 KPI top
     border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: '142B4A' } }), // 6 KPI bottom navy
     border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: '167C80' } }), // 7 KPI bottom teal
-    border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: '0E8A5F' } }), // 8 KPI bottom ok
-    border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: 'B45309' } }), // 9 KPI bottom warn
-    border({ left: thinLight, right: thinLight, bottom: { style: 'medium', color: 'B42318' } }), // 10 KPI bottom err
+    border({ left: thinLight, right: thinLight, bottom: medMint }), // 8 KPI bottom mint
     border({
       left: { style: 'thin', color: 'CBE3E0' },
       right: { style: 'thin', color: 'CBE3E0' },
       top: { style: 'medium', color: '167C80' },
       bottom: { style: 'medium', color: '142B4A' },
-    }), // 11 Totals row
-    border({ top: thinLight }), // 12 Footer
+    }), // 9 Totals row
+    border({ top: thinLight }), // 10 Footer
   ];
 
   const cellXfs = [
@@ -385,42 +354,39 @@ function buildStylesXml() {
     xf({ fontId: 6, fillId: 4, borderId: 5, horizontal: 'left', indent: 1 }), // 3 KPI_LABEL
     xf({ fontId: 7, fillId: 4, borderId: 6, horizontal: 'left', indent: 1 }), // 4 KPI_VAL_NAVY
     xf({ fontId: 8, fillId: 4, borderId: 7, horizontal: 'left', indent: 1 }), // 5 KPI_VAL_TEAL
-    xf({ fontId: 9, fillId: 4, borderId: 8, horizontal: 'left', indent: 1 }), // 6 KPI_VAL_OK
-    xf({ fontId: 10, fillId: 4, borderId: 9, horizontal: 'left', indent: 1 }), // 7 KPI_VAL_WARN
-    xf({ fontId: 11, fillId: 4, borderId: 10, horizontal: 'left', indent: 1 }), // 8 KPI_VAL_ERR
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'left', wrapText: true }), // 9 TH_LEFT
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'center', wrapText: true }), // 10 TH_CENTER
-    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'right', wrapText: true }), // 11 TH_RIGHT
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 12 TD_LEFT_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 13 TD_LEFT_Z
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 14 TD_CENTER_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 15 TD_CENTER_Z
-    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'right' }), // 16 TD_RIGHT_W
-    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'right' }), // 17 TD_RIGHT_Z
-    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 18 TD_BOLD_W
-    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 19 TD_BOLD_Z
-    xf({ numFmtId: 165, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 20 TD_NUM_W
-    xf({ numFmtId: 165, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 21 TD_NUM_Z
-    xf({ numFmtId: 164, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 22 TD_KZ_W
-    xf({ numFmtId: 164, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 23 TD_KZ_Z
-    xf({ numFmtId: 164, fontId: 14, fillId: 8, borderId: 4, horizontal: 'right' }), // 24 TD_KZ_ERR_W
-    xf({ numFmtId: 164, fontId: 14, fillId: 8, borderId: 4, horizontal: 'right' }), // 25 TD_KZ_ERR_Z
-    xf({ fontId: 12, fillId: 6, borderId: 4, horizontal: 'left', wrapText: true }), // 26 TONE_OK_L
-    xf({ fontId: 12, fillId: 6, borderId: 4, horizontal: 'center', wrapText: true }), // 27 TONE_OK_C
-    xf({ fontId: 13, fillId: 7, borderId: 4, horizontal: 'left', wrapText: true }), // 28 TONE_WARN_L
-    xf({ fontId: 13, fillId: 7, borderId: 4, horizontal: 'center', wrapText: true }), // 29 TONE_WARN_C
-    xf({ fontId: 14, fillId: 8, borderId: 4, horizontal: 'left', wrapText: true }), // 30 TONE_ERR_L
-    xf({ fontId: 14, fillId: 8, borderId: 4, horizontal: 'center', wrapText: true }), // 31 TONE_ERR_C
-    xf({ fontId: 15, fillId: 9, borderId: 4, horizontal: 'left', wrapText: true }), // 32 TONE_TEAL_L
-    xf({ fontId: 15, fillId: 9, borderId: 4, horizontal: 'center', wrapText: true }), // 33 TONE_TEAL_C
-    xf({ fontId: 16, fillId: 10, borderId: 4, horizontal: 'left', wrapText: true }), // 34 TONE_MINT_L
-    xf({ fontId: 16, fillId: 10, borderId: 4, horizontal: 'center', wrapText: true }), // 35 TONE_MINT_C
-    xf({ fontId: 17, fillId: 11, borderId: 4, horizontal: 'left', wrapText: true }), // 36 TONE_NAVY_L
-    xf({ fontId: 17, fillId: 11, borderId: 4, horizontal: 'center', wrapText: true }), // 37 TONE_NAVY_C
-    xf({ fontId: 19, fillId: 12, borderId: 11, horizontal: 'left' }), // 38 TOTAL_LABEL
-    xf({ numFmtId: 165, fontId: 19, fillId: 12, borderId: 11, horizontal: 'right' }), // 39 TOTAL_NUM
-    xf({ numFmtId: 164, fontId: 19, fillId: 12, borderId: 11, horizontal: 'right' }), // 40 TOTAL_KZ
-    xf({ fontId: 18, fillId: 5, borderId: 12, horizontal: 'left', indent: 1 }), // 41 FOOTER
+    xf({ fontId: 8, fillId: 4, borderId: 8, horizontal: 'left', indent: 1 }), // 6 KPI_VAL_MINT
+    xf({ numFmtId: 165, fontId: 7, fillId: 4, borderId: 6, horizontal: 'left', indent: 1 }), // 7 KPI_NUM_NAVY
+    xf({ numFmtId: 165, fontId: 8, fillId: 4, borderId: 7, horizontal: 'left', indent: 1 }), // 8 KPI_NUM_TEAL
+    xf({ numFmtId: 165, fontId: 8, fillId: 4, borderId: 8, horizontal: 'left', indent: 1 }), // 9 KPI_NUM_MINT
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'left', wrapText: true }), // 10 TH_LEFT
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'center', wrapText: true }), // 11 TH_CENTER
+    xf({ fontId: 3, fillId: 2, borderId: 3, horizontal: 'right', wrapText: true }), // 12 TH_RIGHT
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 13 TD_LEFT_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 14 TD_LEFT_Z
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 15 TD_CENTER_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 16 TD_CENTER_Z
+    xf({ fontId: 0, fillId: 5, borderId: 4, horizontal: 'right' }), // 17 TD_RIGHT_W
+    xf({ fontId: 0, fillId: 4, borderId: 4, horizontal: 'right' }), // 18 TD_RIGHT_Z
+    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 19 TD_BOLD_L_W
+    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 20 TD_BOLD_L_Z
+    xf({ fontId: 4, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 21 TD_BOLD_C_W
+    xf({ fontId: 4, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 22 TD_BOLD_C_Z
+    xf({ fontId: 9, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 23 TD_TEAL_L_W
+    xf({ fontId: 9, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 24 TD_TEAL_L_Z
+    xf({ fontId: 9, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 25 TD_TEAL_C_W
+    xf({ fontId: 9, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 26 TD_TEAL_C_Z
+    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'left', wrapText: true }), // 27 TD_MUTED_L_W
+    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'left', wrapText: true }), // 28 TD_MUTED_L_Z
+    xf({ fontId: 5, fillId: 5, borderId: 4, horizontal: 'center', wrapText: true }), // 29 TD_MUTED_C_W
+    xf({ fontId: 5, fillId: 4, borderId: 4, horizontal: 'center', wrapText: true }), // 30 TD_MUTED_C_Z
+    xf({ numFmtId: 165, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 31 TD_NUM_W
+    xf({ numFmtId: 165, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 32 TD_NUM_Z
+    xf({ numFmtId: 164, fontId: 4, fillId: 5, borderId: 4, horizontal: 'right' }), // 33 TD_KZ_W
+    xf({ numFmtId: 164, fontId: 4, fillId: 4, borderId: 4, horizontal: 'right' }), // 34 TD_KZ_Z
+    xf({ fontId: 11, fillId: 6, borderId: 9, horizontal: 'left' }), // 35 TOTAL_LABEL
+    xf({ numFmtId: 165, fontId: 11, fillId: 6, borderId: 9, horizontal: 'right' }), // 36 TOTAL_NUM
+    xf({ numFmtId: 164, fontId: 11, fillId: 6, borderId: 9, horizontal: 'right' }), // 37 TOTAL_KZ
+    xf({ fontId: 10, fillId: 5, borderId: 10, horizontal: 'left', indent: 1 }), // 38 FOOTER
   ];
 
   return [
@@ -440,41 +406,37 @@ function buildStylesXml() {
   ].join('');
 }
 
-function getToneStyleId(tone, align = 'left') {
+function getToneStyleId(tone, align = 'left', isZebra = false) {
+  if (!tone) return null;
   const isCenter = align === 'center';
   switch (tone) {
     case 'ok':
-      return isCenter ? STYLE_IDS.TONE_OK_C : STYLE_IDS.TONE_OK_L;
+    case 'teal':
+    case 'mint':
+      if (isCenter) return isZebra ? STYLE_IDS.TD_TEAL_C_Z : STYLE_IDS.TD_TEAL_C_W;
+      return isZebra ? STYLE_IDS.TD_TEAL_L_Z : STYLE_IDS.TD_TEAL_L_W;
     case 'warn':
-      return isCenter ? STYLE_IDS.TONE_WARN_C : STYLE_IDS.TONE_WARN_L;
+      if (isCenter) return isZebra ? STYLE_IDS.TD_MUTED_C_Z : STYLE_IDS.TD_MUTED_C_W;
+      return isZebra ? STYLE_IDS.TD_MUTED_L_Z : STYLE_IDS.TD_MUTED_L_W;
     case 'err':
     case 'danger':
-      return isCenter ? STYLE_IDS.TONE_ERR_C : STYLE_IDS.TONE_ERR_L;
-    case 'teal':
-      return isCenter ? STYLE_IDS.TONE_TEAL_C : STYLE_IDS.TONE_TEAL_L;
-    case 'mint':
-      return isCenter ? STYLE_IDS.TONE_MINT_C : STYLE_IDS.TONE_MINT_L;
     case 'navy':
-      return isCenter ? STYLE_IDS.TONE_NAVY_C : STYLE_IDS.TONE_NAVY_L;
+      if (isCenter) return isZebra ? STYLE_IDS.TD_BOLD_C_Z : STYLE_IDS.TD_BOLD_C_W;
+      return isZebra ? STYLE_IDS.TD_BOLD_L_Z : STYLE_IDS.TD_BOLD_L_W;
     default:
       return null;
   }
 }
 
-function getKpiValueStyleId(tone) {
+function getKpiValueStyleId(tone, isNumeric = false) {
   switch (tone) {
     case 'teal':
-    case 'mint':
-      return STYLE_IDS.KPI_VAL_TEAL;
     case 'ok':
-      return STYLE_IDS.KPI_VAL_OK;
-    case 'warn':
-      return STYLE_IDS.KPI_VAL_WARN;
-    case 'err':
-    case 'danger':
-      return STYLE_IDS.KPI_VAL_ERR;
+      return isNumeric ? STYLE_IDS.KPI_NUM_TEAL : STYLE_IDS.KPI_VAL_TEAL;
+    case 'mint':
+      return isNumeric ? STYLE_IDS.KPI_NUM_MINT : STYLE_IDS.KPI_VAL_MINT;
     default:
-      return STYLE_IDS.KPI_VAL_NAVY;
+      return isNumeric ? STYLE_IDS.KPI_NUM_NAVY : STYLE_IDS.KPI_VAL_NAVY;
   }
 }
 
@@ -592,7 +554,8 @@ export function buildKondoXlsxBytes({
 
     spans.forEach((span, idx) => {
       const item = visibleSummary[idx];
-      const valStyle = getKpiValueStyleId(item.tone);
+      const isNumericKpi = typeof item.value === 'number' && Number.isFinite(item.value);
+      const valStyle = getKpiValueStyleId(item.tone, isNumericKpi);
       for (let c = span.start; c <= span.end; c += 1) {
         labelCells.push(
           renderStringCell(
@@ -602,14 +565,18 @@ export function buildKondoXlsxBytes({
             STYLE_IDS.KPI_LABEL
           )
         );
-        valueCells.push(
-          renderStringCell(
-            c,
-            valueRowNum,
-            c === span.start ? String(item.value ?? '—') : '',
-            valStyle
-          )
-        );
+        if (c === span.start && isNumericKpi) {
+          valueCells.push(renderNumericCell(c, valueRowNum, item.value, valStyle));
+        } else {
+          valueCells.push(
+            renderStringCell(
+              c,
+              valueRowNum,
+              c === span.start ? String(item.value ?? '—') : '',
+              valStyle
+            )
+          );
+        }
       }
       if (span.end > span.start) {
         merges.push(`${cellRef(span.start, labelRowNum)}:${cellRef(span.end, labelRowNum)}`);
@@ -640,8 +607,8 @@ export function buildKondoXlsxBytes({
   rowXmlList.push(`<row r="${headerRowNum}" ht="26" customHeight="1">${headerCells.join('')}</row>`);
   rowNum += 1;
 
-  // ── Auto-compute column widths from header + content ───────────────────────
-  const maxCharLen = safeCols.map((col) => String(col.header || '').length + 3);
+  // ── Auto-compute column widths from header (+ espaço p/ seta do AutoFilter) + content
+  const maxCharLen = safeCols.map((col) => String(col.header || '').length + 6);
 
   // ── Data Rows (Zebra Striping + Semantic Colors + True Numbers) ────────────
   const firstDataRowNum = rowNum;
@@ -680,16 +647,14 @@ export function buildKondoXlsxBytes({
         const formattedLen = `${Math.round(safeNum).toLocaleString('pt-PT')}${colType === 'currency' ? ' Kz' : ''}`.length + 3;
         if (formattedLen > maxCharLen[c]) maxCharLen[c] = formattedLen;
 
-        let styleId;
-        if (colType === 'currency') {
-          if (tone === 'err' || tone === 'danger') {
-            styleId = isZebra ? STYLE_IDS.TD_KZ_ERR_Z : STYLE_IDS.TD_KZ_ERR_W;
-          } else {
-            styleId = isZebra ? STYLE_IDS.TD_KZ_Z : STYLE_IDS.TD_KZ_W;
-          }
-        } else {
-          styleId = isZebra ? STYLE_IDS.TD_NUM_Z : STYLE_IDS.TD_NUM_W;
-        }
+        const styleId =
+          colType === 'currency'
+            ? isZebra
+              ? STYLE_IDS.TD_KZ_Z
+              : STYLE_IDS.TD_KZ_W
+            : isZebra
+            ? STYLE_IDS.TD_NUM_Z
+            : STYLE_IDS.TD_NUM_W;
         return renderNumericCell(c, rowNum, safeNum, styleId);
       }
 
@@ -704,10 +669,10 @@ export function buildKondoXlsxBytes({
       );
       if (wrapped > maxWrappedLines) maxWrappedLines = Math.min(4, wrapped);
 
-      let styleId = getToneStyleId(tone, align);
+      let styleId = getToneStyleId(tone, align, isZebra);
       if (styleId === null) {
         if (forceBold && align === 'left') {
-          styleId = isZebra ? STYLE_IDS.TD_BOLD_Z : STYLE_IDS.TD_BOLD_W;
+          styleId = isZebra ? STYLE_IDS.TD_BOLD_L_Z : STYLE_IDS.TD_BOLD_L_W;
         } else if (align === 'center') {
           styleId = isZebra ? STYLE_IDS.TD_CENTER_Z : STYLE_IDS.TD_CENTER_W;
         } else if (align === 'right') {

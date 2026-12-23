@@ -147,8 +147,8 @@ export function FinancePayView({ searchQuery, onOpenModal }) {
           type: 'currency',
           sum: true,
           sumExclude: { colIndex: 8, value: 'Cancelado' },
-          minWidth: 19,
-          maxWidth: 22,
+          minWidth: 22,
+          maxWidth: 26,
         },
       ],
       rows: filtered.map((inv) => {
