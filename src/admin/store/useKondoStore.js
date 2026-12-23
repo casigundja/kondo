@@ -506,19 +506,19 @@ export function KondoStoreProvider({ children }) {
     [dbMode, state.activeRole, activeCondo, notify]
   );
 
-  const refreshAuditLogs = useCallback(async () => {
+  const refreshAuditLogs = useCallback(async ({ silent = false } = {}) => {
     if (!canPerformAction(state.activeRole, 'view_audit')) return { ok: false };
     if (dbMode === 'd1') {
       const res = await kondoApi.getAuditLogs();
       if (!res.ok) {
-        notify(res.data?.error || 'Erro ao atualizar registo de auditoria.', 'info');
+        if (!silent) notify(res.data?.error || 'Erro ao atualizar registo de auditoria.', 'info');
         return { ok: false };
       }
       setState((cur) => ({
         ...cur,
         auditLogs: Array.isArray(res.data?.auditLogs) ? res.data.auditLogs : [],
       }));
-      notify('Registo de auditoria atualizado.');
+      if (!silent) notify('Registo de auditoria atualizado.');
       return { ok: true };
     }
     return { ok: true };

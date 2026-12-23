@@ -611,7 +611,7 @@ function mapAuditLog(r) {
     entityType: r.entity_type,
     entityId: r.entity_id || '',
     metadata: parseJsonField(r.metadata, {}),
-    createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+    createdAt: normalizeDbUtcIso(r.created_at) || new Date().toISOString(),
   };
 }
 
@@ -1449,6 +1449,7 @@ export function createKondoApiMiddleware({
                    LEFT JOIN user_profiles up ON up.id = al.actor_user_id
                    LEFT JOIN condominiums c ON c.id = al.condominium_id
                   WHERE al.organization_id = $1
+                    AND al.actor_role <> 'SUPER_ADMIN'
                   ORDER BY al.created_at DESC
                   LIMIT 150`,
                 [session.organization_id]
@@ -2868,19 +2869,35 @@ export function createKondoApiMiddleware({
           return;
         }
         const logs = await withRlsTransaction(session, async (client) => {
-          const auditRes = await client.query(
-            `SELECT al.*,
-                    up.full_name AS actor_name,
-                    up.email AS actor_email,
-                    c.name AS condo_name
-               FROM audit_logs al
-               LEFT JOIN user_profiles up ON up.id = al.actor_user_id
-               LEFT JOIN condominiums c ON c.id = al.condominium_id
-              WHERE al.organization_id = $1
-              ORDER BY al.created_at DESC
-              LIMIT 200`,
-            [session.organization_id]
-          );
+          const isSup = session.role === 'SUPER_ADMIN';
+          const auditRes = isSup
+            ? await client.query(
+                `SELECT al.*,
+                        up.full_name AS actor_name,
+                        up.email AS actor_email,
+                        c.name AS condo_name
+                   FROM audit_logs al
+                   LEFT JOIN user_profiles up ON up.id = al.actor_user_id
+                   LEFT JOIN condominiums c ON c.id = al.condominium_id
+                  WHERE al.organization_id = $1
+                  ORDER BY al.created_at DESC
+                  LIMIT 200`,
+                [session.organization_id]
+              )
+            : await client.query(
+                `SELECT al.*,
+                        up.full_name AS actor_name,
+                        up.email AS actor_email,
+                        c.name AS condo_name
+                   FROM audit_logs al
+                   LEFT JOIN user_profiles up ON up.id = al.actor_user_id
+                   LEFT JOIN condominiums c ON c.id = al.condominium_id
+                  WHERE al.organization_id = $1
+                    AND al.actor_role <> 'SUPER_ADMIN'
+                  ORDER BY al.created_at DESC
+                  LIMIT 200`,
+                [session.organization_id]
+              );
           return auditRes.rows.map(mapAuditLog);
         }, pool);
         writeJson(res, 200, { auditLogs: logs });

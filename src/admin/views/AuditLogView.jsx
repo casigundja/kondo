@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  Download,
   RefreshCw,
   ScrollText,
   ShieldCheck,
@@ -11,10 +12,13 @@ import { Pagination } from '../components/Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { getRoleConfig } from '../rbac/roles';
 import { useKondoStore } from '../store/useKondoStore';
+import { normalizeUtcIso } from '../utils/angolaTime';
 
 const ACTION_META = {
   LOGIN: { label: 'Login autenticado', category: 'auth', tone: 'teal' },
   REGISTER_RESIDENT: { label: 'Auto-registo de morador', category: 'team', tone: 'mint' },
+  CREATE_ORGANIZATION: { label: 'Administradora criada', category: 'condos', tone: 'ok' },
+  UPDATE_ORGANIZATION: { label: 'Administradora editada', category: 'condos', tone: 'teal' },
   CREATE_CONDOMINIUM: { label: 'Condomínio criado', category: 'condos', tone: 'ok' },
   UPDATE_CONDOMINIUM: { label: 'Condomínio editado', category: 'condos', tone: 'teal' },
   ARCHIVE_CONDOMINIUM: { label: 'Condomínio arquivado', category: 'condos', tone: 'warn' },
@@ -34,8 +38,14 @@ const ACTION_META = {
   EMIT_BATCH_BILLING: { label: 'Lote mensal emitido', category: 'finance', tone: 'navy' },
   EMIT_BATCH_INVOICES: { label: 'Lote mensal emitido', category: 'finance', tone: 'navy' },
   UPDATE_INVOICE_STATUS: { label: 'Estado de quota alterado', category: 'finance', tone: 'ok' },
+  EMIS_GPO_INITIATE: { label: 'Pedido EMIS GPO iniciado', category: 'finance', tone: 'teal' },
+  EMIS_GPO_WEBHOOK_PAID: { label: 'Pagamento EMIS GPO confirmado', category: 'finance', tone: 'ok' },
+  SUBMIT_PAYMENT_PROOF: { label: 'Comprovativo submetido', category: 'finance', tone: 'warn' },
+  APPROVE_PAYMENT_PROOF: { label: 'Pagamento validado', category: 'finance', tone: 'ok' },
+  REJECT_PAYMENT_PROOF: { label: 'Comprovativo rejeitado', category: 'finance', tone: 'err' },
   CREATE_ACCESS_PASS: { label: 'Passe QR gerado', category: 'ops', tone: 'mint' },
   UPDATE_ACCESS_STATUS: { label: 'Movimento na portaria', category: 'ops', tone: 'teal' },
+  CREATE_ACCESS_TERMINAL: { label: 'Terminal físico registado', category: 'ops', tone: 'navy' },
   CREATE_RESERVATION: { label: 'Reserva criada', category: 'ops', tone: 'teal' },
   UPDATE_RESERVATION_STATUS: { label: 'Decisão em reserva', category: 'ops', tone: 'ok' },
   CREATE_TICKET: { label: 'Manutenção aberta', category: 'ops', tone: 'warn' },
@@ -44,6 +54,7 @@ const ACTION_META = {
   CREATE_ANNOUNCEMENT: { label: 'Comunicado publicado', category: 'ops', tone: 'navy' },
   REQUEST_SERVICE: { label: 'Ordem KONDO Services', category: 'ops', tone: 'teal' },
   UPDATE_SERVICE_PROVIDER: { label: 'Fornecedor editado', category: 'ops', tone: 'teal' },
+  SEND_WHATSAPP_AUTO: { label: 'WhatsApp automático enviado', category: 'ops', tone: 'mint' },
   CREATE_PARCEL: { label: 'Encomenda registada', category: 'ops', tone: 'teal' },
   DELIVER_PARCEL: { label: 'Encomenda entregue', category: 'ops', tone: 'ok' },
   CREATE_ASSEMBLY: { label: 'Assembleia criada', category: 'condos', tone: 'navy' },
@@ -51,6 +62,28 @@ const ACTION_META = {
   CLOSE_ASSEMBLY: { label: 'Assembleia encerrada', category: 'condos', tone: 'warn' },
   CREATE_DOCUMENT: { label: 'Documento publicado', category: 'condos', tone: 'ok' },
   DELETE_DOCUMENT: { label: 'Documento removido', category: 'condos', tone: 'err' },
+  UPDATE_LEAD_STATUS: { label: 'Solicitação atualizada', category: 'ops', tone: 'teal' },
+  DELETE_LEAD: { label: 'Solicitação removida', category: 'ops', tone: 'err' },
+};
+
+const ENTITY_LABELS = {
+  user_profiles: 'Utilizadores',
+  residents: 'Moradores',
+  condominiums: 'Condomínios',
+  organizations: 'Administradoras',
+  invoices: 'Quotas & KONDO Pay',
+  payment_transactions: 'Transações Pay',
+  access_logs: 'Portaria & Acessos',
+  access_terminals: 'Terminais Físicos',
+  parcels: 'Encomendas',
+  reservations: 'Reservas',
+  tickets: 'Manutenção',
+  announcements: 'Comunicados',
+  assemblies: 'Assembleias',
+  condo_documents: 'Documentos',
+  service_providers: 'KONDO Services',
+  notifications: 'Notificações',
+  leads: 'Solicitações GundjaTech',
 };
 
 const CATEGORY_TABS = [
@@ -62,14 +95,16 @@ const CATEGORY_TABS = [
   { id: 'ops', label: 'Operação' },
 ];
 
-function formatDateTime(iso) {
-  try {
-    const d = new Date(iso);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return String(iso || '');
-  }
+function pluralize(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function formatAngolaAuditDateTime(value) {
+  const iso = normalizeUtcIso(value);
+  if (!iso) return String(value || '—');
+  const wat = new Date(new Date(iso).getTime() + 60 * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(wat.getUTCDate())}/${pad(wat.getUTCMonth() + 1)}/${wat.getUTCFullYear()} ${pad(wat.getUTCHours())}:${pad(wat.getUTCMinutes())}`;
 }
 
 function summarizeMetadata(meta) {
@@ -82,42 +117,58 @@ function summarizeMetadata(meta) {
   if (meta.role) parts.push(getRoleConfig(meta.role).shortLabel);
   if (meta.moduleKey) parts.push(`Módulo: ${meta.moduleKey} (${meta.enabled ? 'Ativo' : 'Desativado'})`);
   if (meta.status) parts.push(`Estado: ${meta.status}`);
+  if (meta.paymentMethod) parts.push(`Canal: ${meta.paymentMethod}`);
+  if (meta.reference) parts.push(`Ref.: ${meta.reference}`);
   if (meta.biometricStatus) parts.push(`Biometria: ${meta.biometricStatus}`);
   if (typeof meta.isActive === 'boolean') parts.push(meta.isActive ? 'Conta reativada' : 'Conta bloqueada');
   if (meta.count) parts.push(`${meta.count} faturas`);
-  if (meta.monthlyFeeKz) parts.push(`Quota ${Number(meta.monthlyFeeKz).toLocaleString('pt-PT')} Kz`);
+  if (meta.amountKz) parts.push(`${Number(meta.amountKz).toLocaleString('pt-PT')} Kz`);
+  else if (meta.monthlyFeeKz) parts.push(`Quota ${Number(meta.monthlyFeeKz).toLocaleString('pt-PT')} Kz`);
   return parts.length > 0 ? parts.join(' • ') : 'Registo de auditoria gravado';
 }
 
+function csvCell(value) {
+  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+}
+
 export function AuditLogView({ searchQuery }) {
-  const { activeOrg, orgCondominiums, auditLogs, refreshAuditLogs } = useKondoStore();
+  const { activeOrg, activeRole, orgCondominiums, auditLogs, refreshAuditLogs, notify } = useKondoStore();
+  const isSuperAdmin = activeRole === 'SUPER_ADMIN';
+
   const [catFilter, setCatFilter] = useState('ALL');
   const [condoFilter, setCondoFilter] = useState('ALL');
+  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'TODAY' | '7D' | '30D'
   const [refreshing, setRefreshing] = useState(false);
 
-  // Pull fresh events from Cloudflare D1 whenever opening Auditoria
+  // Pull fresh events silently from Cloudflare D1 whenever opening Auditoria
   useEffect(() => {
-    refreshAuditLogs();
+    refreshAuditLogs({ silent: true });
   }, [refreshAuditLogs]);
 
-  const enriched = useMemo(
-    () =>
-      auditLogs.map((log) => {
-        const meta = ACTION_META[log.action] || {
-          label: log.action,
-          category: 'ops',
-          tone: 'navy',
-        };
-        return {
-          ...log,
-          actionLabel: meta.label,
-          category: meta.category,
-          tone: meta.tone,
-          details: summarizeMetadata(log.metadata),
-        };
-      }),
-    [auditLogs]
-  );
+  const enriched = useMemo(() => {
+    const visible = isSuperAdmin
+      ? auditLogs
+      : auditLogs.filter((l) => l.actorRole !== 'SUPER_ADMIN');
+    return visible.map((log) => {
+      const meta = ACTION_META[log.action] || {
+        label: log.action,
+        category: 'ops',
+        tone: 'navy',
+      };
+      const normIso = normalizeUtcIso(log.createdAt);
+      return {
+        ...log,
+        normIso,
+        tsMs: normIso ? new Date(normIso).getTime() : 0,
+        actionLabel: meta.label,
+        entityLabel: ENTITY_LABELS[log.entityType] || log.entityType,
+        category: meta.category,
+        tone: meta.tone,
+        details: summarizeMetadata(log.metadata),
+      };
+    });
+  }, [auditLogs, isSuperAdmin]);
 
   const counts = useMemo(() => {
     const map = { ALL: enriched.length, team: 0, condos: 0, finance: 0, auth: 0, ops: 0 };
@@ -129,29 +180,66 @@ export function AuditLogView({ searchQuery }) {
 
   const filtered = useMemo(() => {
     const q = (searchQuery || '').trim().toLowerCase();
+    const nowMs = Date.now();
+    const watNow = new Date(nowMs + 60 * 60 * 1000);
+    const todayStartUtcMs =
+      Date.UTC(watNow.getUTCFullYear(), watNow.getUTCMonth(), watNow.getUTCDate()) - 60 * 60 * 1000;
+
     return enriched.filter((l) => {
       if (catFilter !== 'ALL' && l.category !== catFilter) return false;
       if (condoFilter !== 'ALL' && l.condominium_id !== condoFilter) return false;
+      if (roleFilter !== 'ALL' && l.actorRole !== roleFilter) return false;
+      if (periodFilter === 'TODAY' && l.tsMs < todayStartUtcMs) return false;
+      if (periodFilter === '7D' && l.tsMs < nowMs - 7 * 86400 * 1000) return false;
+      if (periodFilter === '30D' && l.tsMs < nowMs - 30 * 86400 * 1000) return false;
       if (!q) return true;
       return (
         l.actionLabel.toLowerCase().includes(q) ||
+        l.entityLabel.toLowerCase().includes(q) ||
         l.actorName.toLowerCase().includes(q) ||
         l.actorEmail.toLowerCase().includes(q) ||
         l.condoName.toLowerCase().includes(q) ||
         l.details.toLowerCase().includes(q)
       );
     });
-  }, [enriched, catFilter, condoFilter, searchQuery]);
+  }, [enriched, catFilter, condoFilter, roleFilter, periodFilter, searchQuery]);
 
   const pagination = usePagination(filtered, { defaultPageSize: 10, pageSizeOptions: [8, 10, 20, 50] });
 
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await refreshAuditLogs();
+      await refreshAuditLogs({ silent: false });
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    if (filtered.length === 0) {
+      notify?.('Nenhum evento de auditoria para exportar no filtro atual.', 'info');
+      return;
+    }
+    const header = ['Data & Hora (WAT)', 'Ação', 'Módulo', 'Responsável', 'Perfil', 'E-mail', 'Condomínio / Escopo', 'Detalhes'];
+    const rows = filtered.map((l) => [
+      formatAngolaAuditDateTime(l.createdAt),
+      l.actionLabel,
+      l.entityLabel,
+      l.actorName,
+      getRoleConfig(l.actorRole).shortLabel,
+      l.actorEmail || '',
+      l.condoName,
+      l.details,
+    ]);
+    const csv = `\uFEFF${[header, ...rows].map((r) => r.map(csvCell).join(';')).join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `auditoria-${String(activeOrg.slug || 'kondo')}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify?.(`${pluralize(filtered.length, 'evento exportado', 'eventos exportados')} em CSV (Hora WAT).`, 'info');
   };
 
   return (
@@ -160,13 +248,19 @@ export function AuditLogView({ searchQuery }) {
         <div>
           <h1>Registo de Auditoria — {activeOrg.name}</h1>
           <p>
-            Rastro completo e imutável no Cloudflare D1 de quem criou, editou, bloqueou, liquidou ou excluiu dados na plataforma.
+            Rastro completo e imutável no Cloudflare D1 (Hora de Angola • <strong>WAT</strong>) de quem criou, editou, bloqueou, liquidou ou excluiu dados.
           </p>
         </div>
-        <button type="button" className="ka-btn ka-btn-outline" onClick={handleRefresh} disabled={refreshing}>
-          <RefreshCw size={15} />
-          {refreshing ? 'A atualizar...' : 'Atualizar Registos'}
-        </button>
+        <div className="ka-actions-row">
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleExportCsv}>
+            <Download size={15} />
+            Exportar CSV
+          </button>
+          <button type="button" className="ka-btn ka-btn-outline" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw size={15} />
+            {refreshing ? 'A atualizar...' : 'Atualizar Registos'}
+          </button>
+        </div>
       </div>
 
       {/* 4 Standardized Compact KPI Cards */}
@@ -202,7 +296,7 @@ export function AuditLogView({ searchQuery }) {
       </div>
 
       <section className="ka-card">
-        <div className="ka-card-head">
+        <div className="ka-card-head" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div className="ka-filter-bar">
             <div className="ka-tabs" role="tablist">
               {CATEGORY_TABS.map((t) => (
@@ -237,15 +331,51 @@ export function AuditLogView({ searchQuery }) {
                 </option>
               ))}
             </select>
+
+            <select
+              className="ka-select"
+              style={{ height: '36px', fontSize: '12.5px' }}
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value);
+                pagination.setPage(1);
+              }}
+              aria-label="Filtrar auditoria por perfil"
+            >
+              <option value="ALL">Todos os perfis</option>
+              {isSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
+              <option value="TENANT_ADMIN">KONDO Admin</option>
+              <option value="CONDO_MANAGER">KONDO Síndico</option>
+              <option value="STAFF_CONCIERGE">Portaria (Access)</option>
+              <option value="RESIDENT_OWNER">KONDO Morador</option>
+            </select>
+
+            <select
+              className="ka-select"
+              style={{ height: '36px', fontSize: '12.5px' }}
+              value={periodFilter}
+              onChange={(e) => {
+                setPeriodFilter(e.target.value);
+                pagination.setPage(1);
+              }}
+              aria-label="Filtrar auditoria por período"
+            >
+              <option value="ALL">Todo o histórico</option>
+              <option value="TODAY">Hoje (WAT)</option>
+              <option value="7D">Últimos 7 dias</option>
+              <option value="30D">Últimos 30 dias</option>
+            </select>
           </div>
-          <span className="ka-badge ka-badge-navy">{filtered.length} eventos</span>
+          <span className="ka-badge ka-badge-navy">
+            {pluralize(filtered.length, 'evento', 'eventos')}
+          </span>
         </div>
 
         <div className="ka-table-wrap">
           <table className="ka-table">
             <thead>
               <tr>
-                <th>Data &amp; Hora</th>
+                <th>Data &amp; Hora (WAT)</th>
                 <th>Ação Executada</th>
                 <th>Responsável &amp; Perfil</th>
                 <th>Condomínio / Escopo</th>
@@ -258,11 +388,11 @@ export function AuditLogView({ searchQuery }) {
                 return (
                   <tr key={l.id}>
                     <td className="ka-tabular" style={{ whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 700, color: '#536379' }}>
-                      {formatDateTime(l.createdAt)}
+                      {formatAngolaAuditDateTime(l.createdAt)}
                     </td>
                     <td>
                       <span className={`ka-badge ka-badge-${l.tone}`}>{l.actionLabel}</span>
-                      <div className="ka-cell-sub">{l.entityType}</div>
+                      <div className="ka-cell-sub">{l.entityLabel}</div>
                     </td>
                     <td>
                       <div className="ka-cell-main" style={{ fontSize: '13px' }}>{l.actorName}</div>
