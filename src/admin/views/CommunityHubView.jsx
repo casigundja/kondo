@@ -484,6 +484,15 @@ export function CommunityHubView({ searchQuery = '' }) {
           icon={<Package />}
           tone="warn"
           meta="Com código PIN de segurança"
+          actionLabel={effectiveSubTab !== 'parcels' ? 'Ver →' : undefined}
+          onAction={
+            effectiveSubTab !== 'parcels'
+              ? () => {
+                  setSubTab('parcels');
+                  setParcelStatusFilter('waiting');
+                }
+              : undefined
+          }
         />
         <KpiCard
           label="Total de Encomendas"
@@ -491,6 +500,15 @@ export function CommunityHubView({ searchQuery = '' }) {
           icon={<CheckCircle2 />}
           tone="teal"
           meta="Registo auditado na portaria"
+          actionLabel={effectiveSubTab !== 'parcels' ? 'Abrir →' : undefined}
+          onAction={
+            effectiveSubTab !== 'parcels'
+              ? () => {
+                  setSubTab('parcels');
+                  setParcelStatusFilter('all');
+                }
+              : undefined
+          }
         />
         {!isConcierge && assembliesEnabled && (
           <KpiCard
@@ -499,6 +517,8 @@ export function CommunityHubView({ searchQuery = '' }) {
             icon={<Vote />}
             tone="mint"
             meta={`${pluralize(totalVotesCast, 'voto registado', 'votos registados')}`}
+            actionLabel={effectiveSubTab !== 'assemblies' ? 'Abrir →' : undefined}
+            onAction={effectiveSubTab !== 'assemblies' ? () => setSubTab('assemblies') : undefined}
           />
         )}
         <KpiCard
@@ -507,6 +527,8 @@ export function CommunityHubView({ searchQuery = '' }) {
           icon={<FileText />}
           tone="navy"
           meta="Regulamentos, atas e balancetes"
+          actionLabel={effectiveSubTab !== 'documents' ? 'Abrir →' : undefined}
+          onAction={effectiveSubTab !== 'documents' ? () => setSubTab('documents') : undefined}
         />
       </div>
 
@@ -1029,29 +1051,24 @@ export function CommunityHubView({ searchQuery = '' }) {
               <div className="ka-card-title">Documentos &amp; Transparência do Condomínio</div>
               <div className="ka-card-sub">Regulamento interno, balancetes mensais, atas e contratos ativos.</div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <div className="ka-tabs" style={{ marginBottom: 0 }}>
-                <button
-                  type="button"
-                  className={`ka-tab${docCategoryFilter === 'all' ? ' active' : ''}`}
-                  onClick={() => setDocCategoryFilter('all')}
-                >
-                  Todos
-                </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <select
+                className="ka-select"
+                style={{ height: '34px', fontSize: '12.5px' }}
+                value={docCategoryFilter}
+                onChange={(e) => {
+                  setDocCategoryFilter(e.target.value);
+                  docPagination.setPage(1);
+                }}
+                aria-label="Filtrar documentos por categoria"
+              >
+                <option value="all">Categoria: Todas ({documents.length})</option>
                 {DOC_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`ka-tab${docCategoryFilter === cat ? ' active' : ''}`}
-                    onClick={() => setDocCategoryFilter(cat)}
-                  >
+                  <option key={cat} value={cat}>
                     {cat}
-                  </button>
+                  </option>
                 ))}
-              </div>
-              <span className="ka-badge ka-badge-navy">
-                {pluralize(filteredDocs.length, 'documento', 'documentos')}
-              </span>
+              </select>
             </div>
           </div>
 
