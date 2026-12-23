@@ -16,7 +16,6 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   QrCode,
   ScrollText,
   Search,
@@ -51,59 +50,11 @@ const VIEW_META = {
   resident_community: { title: 'Reservas, Avisos & Serviços', subtitle: 'KONDO Morador • Comunidade do condomínio' },
 };
 
-function getPrimaryAction(roleId, activeTab) {
-  if (roleId === 'RESIDENT_OWNER') {
-    if (activeTab === 'community_hub') return null;
-    if (activeTab === 'resident_community') {
-      return { label: 'Pedir Reserva', modal: 'reservation' };
-    }
-    return { label: 'Gerar Passe QR', modal: 'access' };
-  }
-
-  if (roleId === 'STAFF_CONCIERGE') {
-    if (activeTab === 'community_hub') return null;
-    if (activeTab === 'operations') {
-      return { label: 'Registar Ocorrência', modal: 'ticket' };
-    }
-    return { label: 'Gerar Passe QR', modal: 'access' };
-  }
-
-  if (roleId === 'CONDO_MANAGER') {
-    const syndicMap = {
-      dashboard: { label: 'Novo Comunicado', modal: 'announcement' },
-      residents: { label: 'Novo Morador', modal: 'resident' },
-      finance: { label: 'Emitir Referência Kz', modal: 'invoice' },
-      access: { label: 'Gerar Passe QR', modal: 'access' },
-      operations: { label: 'Nova Manutenção', modal: 'ticket' },
-      community_hub: null,
-      services: { label: 'Nova Ordem', modal: 'ticket' },
-    };
-    return activeTab in syndicMap ? syndicMap[activeTab] : syndicMap.dashboard;
-  }
-
-  const adminMap = {
-    organizations: null,
-    dashboard: { label: 'Nova Cobrança Kz', modal: 'invoice' },
-    condominiums: { label: 'Novo Condomínio', modal: 'condo' },
-    team: { label: 'Novo Síndico / Equipa', modal: 'team_user' },
-    residents: { label: 'Novo Morador', modal: 'resident' },
-    finance: { label: 'Emitir Referência Kz', modal: 'invoice' },
-    access: { label: 'Gerar Passe QR', modal: 'access' },
-    operations: { label: 'Nova Manutenção', modal: 'ticket' },
-    community_hub: null,
-    services: { label: 'Nova Ordem', modal: 'ticket' },
-    leads: null,
-    audit: null,
-  };
-  return activeTab in adminMap ? adminMap[activeTab] : adminMap.dashboard;
-}
-
 export function AdminShell({
   activeTab,
   setActiveTab,
   searchQuery,
   setSearchQuery,
-  onOpenModal,
   onLogout,
   theme = 'light',
   onToggleTheme,
@@ -389,7 +340,6 @@ export function AdminShell({
   };
 
   const meta = VIEW_META[activeTab] || VIEW_META[roleConfig.defaultTab] || VIEW_META.dashboard;
-  const primaryAction = getPrimaryAction(activeRole, activeTab);
 
   const handleNav = (tabId) => {
     if (!canSee(tabId)) return;
@@ -906,17 +856,6 @@ export function AdminShell({
                 <span>Sair</span>
               </button>
             </div>
-
-              {primaryAction && (
-                <button
-                  type="button"
-                  className="ka-btn ka-btn-mint"
-                  onClick={() => onOpenModal(primaryAction.modal)}
-                >
-                  <Plus size={16} />
-                  <span>{primaryAction.label}</span>
-                </button>
-              )}
             </div>
           </div>
         </header>
