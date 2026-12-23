@@ -980,6 +980,8 @@ export function AdminShell({
             </div>
           ))}
         </div>
+      )}
+
       {modalOverlay}
     </div>
   );
